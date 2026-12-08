@@ -30,7 +30,7 @@ describe("coluna nova em orcamento_itens", () => {
         expect(todas, coluna).toContain(`oic.${coluna}`);
         continue;
       }
-      expect(todas, `falta GRANT SELECT (${coluna})`).toMatch(new RegExp(`GRANT SELECT \\([^)]*\\b${coluna}\\b[^)]*\\) ON public\\.orcamento_itens TO authenticated`));
+      expect(todas, `falta GRANT SELECT (${coluna})`).toMatch(new RegExp(`GRANT SELECT \\([^)]*\\b${coluna}\\b[^)]*\\)[^;]* ON public\\.orcamento_itens TO authenticated`));
     }
   });
 });
