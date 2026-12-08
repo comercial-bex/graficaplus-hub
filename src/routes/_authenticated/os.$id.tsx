@@ -45,6 +45,7 @@ import { PDFHistoryCard } from "@/lib/pdf/PDFHistoryCard";
 import { BaixaEstoqueDialog } from "@/components/baixa-estoque-dialog";
 import { HistoricoEstoqueCard } from "@/components/historico-estoque-card";
 import { MateriaisPrevistosCard } from "@/components/materiais-previstos-card";
+import { motivosDaEstimativa } from "@/domain/os/materiais-da-os";
 import { TarefasDaOS } from "@/components/os/tarefas-card";
 import { ApontamentoDaOS } from "@/components/os/apontamento-card";
 import { QualidadeDaOS } from "@/components/os/qualidade-card";
@@ -237,6 +238,8 @@ function OSDetailPage() {
       detalhes: { anterior: statusAnterior, novo: novoStatus }, usuario_id: user?.id,
     });
     qc.invalidateQueries({ queryKey: ["os", id] });
+    qc.invalidateQueries({ queryKey: ["os-materiais", id] });
+    qc.invalidateQueries({ queryKey: ["historico-estoque", id] });
     qc.invalidateQueries({ queryKey: ["resultado-os", id] });
     qc.invalidateQueries({ queryKey: ["snapshot-os", id] });
   }
@@ -272,7 +275,7 @@ function OSDetailPage() {
             <StatusChip label={rotuloDe(os.status)} tone="cyan" />
             {os.fechamento_estimado && (
               <Dica
-                texto={`Fechada com estimativa: a margem real desta OS é a prevista, porque faltou registro. ${(Array.isArray(os.fechamento_estimativas) ? os.fechamento_estimativas : []).join(" ")}`}
+                texto={`Fechada com estimativa. ${motivosDaEstimativa(os.fechamento_estimativas).join(" ")}`}
               >
                 <span>
                   <StatusChip label="Fechada com estimativa" tone="amber" />
@@ -408,6 +411,18 @@ function OSDetailPage() {
         }
       />
 
+      {/* O motivo fica escrito na tela: a dica do chip não abre bem no celular e é pequena para ler. */}
+      {os.fechamento_estimado && (
+        <div role="status" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-base text-foreground">
+          <p className="font-semibold">Fechada com estimativa</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            {motivosDaEstimativa(os.fechamento_estimativas).map((motivo) => (
+              <li key={motivo}>{motivo}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {agendamento && (
         <ResultadoDoAgendamento
           resultado={agendamento}
@@ -486,7 +501,7 @@ function OSDetailPage() {
       {/* Depois da produção: é a conferência que libera o fechamento. */}
       <QualidadeDaOS osId={id} />
 
-      <MateriaisPrevistosCard osId={id} />
+      <MateriaisPrevistosCard osId={id} encerrada={["concluido", "faturado", "cancelado"].includes(os.status)} />
 
       <HistoricoEstoqueCard osId={id} />
 
@@ -506,6 +521,8 @@ function OSDetailPage() {
         onDone={() => {
           qc.invalidateQueries({ queryKey: ["os", id] });
           qc.invalidateQueries({ queryKey: ["historico-estoque", id] });
+          qc.invalidateQueries({ queryKey: ["os-materiais", id] });
+          qc.invalidateQueries({ queryKey: ["resultado-os", id] });
         }}
       />
     </div>

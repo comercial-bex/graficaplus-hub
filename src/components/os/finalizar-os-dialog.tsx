@@ -10,6 +10,7 @@ import { mensagemErro } from "@/lib/erros";
 import { rotuloBloqueio } from "@/domain/os/etapas";
 import { bloqueiosSemDinheiro } from "@/domain/os/bloqueio-sem-dinheiro";
 import { avisoDoStatus, ROTULO_DO_AVISO } from "@/domain/os/movimentos";
+import { AVISO_GRANDE, avisoDeMaterialSemBaixa } from "@/domain/os/materiais-da-os";
 import type { BloqueioOs } from "@/components/kanban/cartao-os";
 import { cn } from "@/lib/utils";
 
@@ -103,14 +104,14 @@ export function FinalizarOsDialog({
       }
       toast.success(`Pedido #${numero}: ${escolhido.titulo.toLowerCase()}`, {
         description:
-          (estimativas.length > 0
-            ? `Fechada com estimativa: a margem real é a prevista (${estimativas.length === 1 ? "1 registro" : `${estimativas.length} registros`} coberto pelo previsto). `
-            : "") +
+          (estimativas.length > 0 ? "Fechada com estimativa. Veja o motivo no topo do pedido. " : "") +
           (aviso
             ? `O cliente recebe "${ROTULO_DO_AVISO[aviso] ?? "aviso"}" no WhatsApp em até 2 minutos.`
             : "Esta etapa não avisa o cliente."),
       });
-      for (const chave of [["os", osId], ["resultado-os", osId], ["snapshot-os", osId], ["pag-os", osId], ["kanban-bloqueios"]]) {
+      const semBaixa = avisoDeMaterialSemBaixa(estimativas);
+      if (semBaixa) toast.warning("Material sem baixa", { description: semBaixa, ...AVISO_GRANDE });
+      for (const chave of [["os", osId], ["os-materiais", osId], ["historico-estoque", osId], ["resultado-os", osId], ["snapshot-os", osId], ["pag-os", osId], ["kanban-bloqueios"]]) {
         void qc.invalidateQueries({ queryKey: chave });
       }
       onFechar();
