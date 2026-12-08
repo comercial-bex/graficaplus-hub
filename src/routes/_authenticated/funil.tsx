@@ -1,4 +1,5 @@
 import { hojeBr, diasAntesDeHojeBr } from "@/lib/hoje-br";
+import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -365,7 +366,10 @@ function FunilPage() {
                         <SeloParceiro tipo={l.tipo} />
                         {l.cliente && (
                           <div className="text-xs text-muted-foreground">
-                            cliente: {l.cliente}
+                            cliente:{" "}
+                            <LinkDoRegistro tipo="cliente" id={l.cliente_id}>
+                              {l.cliente}
+                            </LinkDoRegistro>
                           </div>
                         )}
                       </TableCell>

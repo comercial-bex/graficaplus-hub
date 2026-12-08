@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -338,7 +339,9 @@ function AgendaPage() {
                               </div>
                               {a.ordens_servico?.numero && (
                                 <div className="text-xs text-muted-foreground">
-                                  OS-{a.ordens_servico.numero}
+                                  <LinkDoRegistro tipo="os" id={a.os_id}>
+                                    OS-{a.ordens_servico.numero}
+                                  </LinkDoRegistro>
                                 </div>
                               )}
                               {a.operador_id && (

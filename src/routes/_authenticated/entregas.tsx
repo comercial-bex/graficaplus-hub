@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { AvisoDoLink } from "@/components/relacionados/aviso-do-link";
+import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
+import { buscaPorId } from "@/domain/relacionados/filtro-do-link";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -40,6 +43,8 @@ import { DicaIcone } from "@/components/bex/Dica";
 import { dicaTela } from "@/lib/dicas";
 export const Route = createFileRoute("/_authenticated/entregas")({
   head: () => ({ meta: [{ title: "Entregas — BEX PRINT OS" }] }),
+  // `?os=<id>`: a agenda abre só com as entregas daquela OS.
+  validateSearch: (busca: Record<string, unknown>): { os?: string } => buscaPorId(busca, "os"),
   component: EntregasPage,
 });
 
@@ -82,6 +87,8 @@ function EntregasPage() {
   const { hasPermission } = useAuth();
   const podeGerenciar = hasPermission("entregas.manage");
 
+  const { os: osDoLink } = Route.useSearch();
+  const navegar = Route.useNavigate();
   const [osId, setOsId] = useState("");
   const [tipo, setTipo] = useState("entrega");
   const [endereco, setEndereco] = useState("");
@@ -93,7 +100,7 @@ function EntregasPage() {
     queryFn: async () => {
       const { data, error } = await db
         .from("entregas_instalacoes")
-        .select("*, ordens_servico(numero, titulo, clientes(nome))")
+        .select("*, ordens_servico(numero, titulo, cliente_id, clientes(nome))")
         .order("data_agendada", { ascending: true });
       if (error) throw error;
       return data;
@@ -168,6 +175,7 @@ function EntregasPage() {
   });
 
   const nomePorId = new Map(equipe.map((p: any) => [p.id, p.nome]));
+  const daAgenda = osDoLink ? entregas.filter((e: any) => e.os_id === osDoLink) : entregas;
 
   return (
     <div className="space-y-6">
@@ -271,14 +279,18 @@ function EntregasPage() {
         </Card>
       )}
 
+      {osDoLink && (
+        <AvisoDoLink onVerTudo={() => void navegar({ search: {} })}>Mostrando só as entregas de uma OS.</AvisoDoLink>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>Agenda</CardTitle>
         </CardHeader>
         <CardContent className="p-0 sm:p-6 sm:pt-0">
-          {entregas.length === 0 ? (
+          {daAgenda.length === 0 ? (
             <div className="p-6 text-sm text-muted-foreground">
-              Nenhuma entrega agendada.
+              {osDoLink ? "Nenhuma entrega registrada para esta OS." : "Nenhuma entrega agendada."}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -296,14 +308,22 @@ function EntregasPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {entregas.map((e: any) => {
+                  {daAgenda.map((e: any) => {
                     const fechada = entregaEstaEncerrada(e.status);
                     return (
                       <TableRow key={e.id}>
                         <TableCell className="font-medium">
-                          {e.ordens_servico?.numero ? `OS-${e.ordens_servico.numero}` : "—"}
+                          {e.ordens_servico?.numero ? (
+                            <LinkDoRegistro tipo="os" id={e.os_id}>{`OS-${e.ordens_servico.numero}`}</LinkDoRegistro>
+                          ) : (
+                            "—"
+                          )}
                         </TableCell>
-                        <TableCell>{e.ordens_servico?.clientes?.nome || "—"}</TableCell>
+                        <TableCell>
+                          <LinkDoRegistro tipo="cliente" id={e.ordens_servico?.clientes?.nome ? e.ordens_servico.cliente_id : null}>
+                            {e.ordens_servico?.clientes?.nome || "—"}
+                          </LinkDoRegistro>
+                        </TableCell>
                         <TableCell>
                           {TIPOS.find((t) => t.valor === e.tipo)?.rotulo ?? e.tipo}
                         </TableCell>

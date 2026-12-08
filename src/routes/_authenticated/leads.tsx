@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -383,7 +384,11 @@ function LeadsPage() {
                     return (
                       <TableRow key={l.id}>
                         <TableCell className={ehLeadParceiro(l.tipo) ? "border-l-4 border-l-lead-parceiro" : undefined}>
-                          <div className="font-medium">{l.nome}</div>
+                          <div className="font-medium">
+                            <LinkDoRegistro tipo="cliente" id={l.cliente_id}>
+                              {l.nome}
+                            </LinkDoRegistro>
+                          </div>
                           <SeloParceiro tipo={l.tipo} />
                           {l.empresa && (
                             <div className="text-xs text-muted-foreground">{l.empresa}</div>

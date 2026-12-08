@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -78,7 +79,7 @@ function OcorrPage() {
     queryFn: async () => {
       const { data, error } = await db
         .from("ocorrencias")
-        .select("*, ordens_servico(numero, clientes(nome))")
+        .select("*, ordens_servico(numero, cliente_id, clientes(nome))")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
@@ -356,10 +357,16 @@ function OcorrPage() {
                   {ocorrencias.map((o: any) => (
                     <TableRow key={o.id}>
                       <TableCell className="font-medium">
-                        {o.ordens_servico?.numero ? `OS-${o.ordens_servico.numero}` : "—"}
+                        {o.ordens_servico?.numero ? (
+                          <LinkDoRegistro tipo="os" id={o.os_id}>{`OS-${o.ordens_servico.numero}`}</LinkDoRegistro>
+                        ) : (
+                          "—"
+                        )}
                         {o.ordens_servico?.clientes?.nome && (
                           <div className="text-xs text-muted-foreground">
-                            {o.ordens_servico.clientes.nome}
+                            <LinkDoRegistro tipo="cliente" id={o.ordens_servico.cliente_id}>
+                              {o.ordens_servico.clientes.nome}
+                            </LinkDoRegistro>
                           </div>
                         )}
                       </TableCell>

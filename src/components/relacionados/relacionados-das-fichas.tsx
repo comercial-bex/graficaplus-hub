@@ -60,7 +60,7 @@ function FaixaDoCliente({ clienteId }: { clienteId: string }) {
   const abre = useAbre();
   const contas = useContasDoClienteLidas(clienteId, canSeeFinancials);
   const parceiro = useParceiroDoCliente(clienteId, hasPermission("parceiros.read"));
-  const elos = aplicarAcesso(elosDoCliente({ contas, parceiro }), abre);
+  const elos = aplicarAcesso(elosDoCliente({ clienteId, contas, parceiro }), abre);
   return <RelacionadosDoRegistro elos={elos} />;
 }
 

@@ -323,7 +323,7 @@ describe("elosDaOs", () => {
     expect(e?.texto).toBe("Retirada concluída");
     expect(e?.detalhe).toMatch(/21\/11\/2026/);
     expect(e?.detalhe).toMatch(/2 registros/);
-    expect(e?.destino).toEqual({ rota: "entregas" });
+    expect(e?.destino).toEqual({ rota: "entregas", osId: base.osId });
   });
 
   it("para quem não lê o financeiro não existe o elo 'A receber'; para quem lê, existe", () => {
@@ -439,7 +439,7 @@ describe("elosDoCliente", () => {
     const pa = porChave(elos, "parceiro");
     expect(pa?.texto).toBe("Parceiro: Gráfica Alfa");
     expect(pa?.detalhe).toBe("Cadastro ativo");
-    expect(pa?.destino).toEqual({ rota: "parceiros" });
+    expect(pa?.destino).toEqual({ rota: "parceiros", parceiroId: "pa1" });
   });
 
   it("erro na leitura das contas aparece como erro, não como 'nada a receber'", () => {

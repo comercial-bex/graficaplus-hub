@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -152,11 +153,16 @@ function PosVendaPage() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-medium text-sm truncate">
-                        OS #{p.ordens_servico?.numero ?? "—"} ·{" "}
-                        {p.ordens_servico?.titulo ?? ""}
+                        <LinkDoRegistro tipo="os" id={p.ordens_servico?.numero ? p.os_id : null}>
+                          OS #{p.ordens_servico?.numero ?? "—"}
+                        </LinkDoRegistro>{" "}
+                        · {p.ordens_servico?.titulo ?? ""}
                       </div>
                       <div className="text-xs text-muted-foreground font-mono">
-                        {p.clientes?.nome ?? "—"} · {p.tipo} · agendada{" "}
+                        <LinkDoRegistro tipo="cliente" id={p.clientes?.nome ? p.cliente_id : null}>
+                          {p.clientes?.nome ?? "—"}
+                        </LinkDoRegistro>{" "}
+                        · {p.tipo} · agendada{" "}
                         {p.agendada_para
                           ? new Date(p.agendada_para).toLocaleDateString("pt-BR")
                           : "—"}
@@ -285,7 +291,12 @@ function PosVendaPage() {
                         />
                       </div>
                       <span className="text-xs text-muted-foreground font-mono">
-                        OS #{r.pos_venda_pesquisas?.ordens_servico?.numero ?? "—"}
+                        <LinkDoRegistro
+                          tipo="os"
+                          id={r.pos_venda_pesquisas?.ordens_servico?.numero ? r.pos_venda_pesquisas.os_id : null}
+                        >
+                          OS #{r.pos_venda_pesquisas?.ordens_servico?.numero ?? "—"}
+                        </LinkDoRegistro>
                       </span>
                     </div>
                     {r.comentario && (
