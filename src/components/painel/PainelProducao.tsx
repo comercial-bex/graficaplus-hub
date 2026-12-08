@@ -403,7 +403,6 @@ function LinhaOS({
 
       {(passo || impressao.length > 0 || (quem?.podeFinalizar && abertos.length > 0)) && (
         <div className="flex flex-col gap-1.5 md:w-56 md:shrink-0">
-          {quem && <BotoesTerminar abertos={abertos} />}
           {passo && (
             <>
             {/* Fora do Link (botão dentro de <a> é HTML inválido) e com stopPropagation
@@ -454,6 +453,8 @@ function LinhaOS({
             )}
             </>
           )}
+          {/* Abaixo do passo: quando o "Terminar" some, nenhum botão sobe para o lugar do dedo. */}
+          {quem && <BotoesTerminar abertos={abertos} />}
           {/* O arquivo que vai para a máquina, baixado de verdade (14/11/2026).
               Mais de um (frente e verso, várias peças): um botão para cada. */}
           {impressao.map((a) => (

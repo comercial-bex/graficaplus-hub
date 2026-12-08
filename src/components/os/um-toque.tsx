@@ -3,6 +3,16 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, PackageCheck, Play } from "lucide-react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { SeletorDeMaquina } from "@/components/painel/SeletorDeMaquina";
 import { supabase } from "@/integrations/supabase/client";
@@ -164,6 +174,7 @@ export function ApontamentoDeUmToque({ os }: { os: OsDoToque }) {
   const reler = useReler();
   const { ocupado, tocar } = useToque();
   const [escolhendo, setEscolhendo] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
 
   const consulta = useQuery({
     // A mesma chave e o mesmo formato da ficha do quadro.
@@ -254,20 +265,43 @@ export function ApontamentoDeUmToque({ os }: { os: OsDoToque }) {
             type="button"
             className={BOTAO_GRANDE}
             disabled={ocupado || retiradaFeita.isLoading}
-            onClick={() =>
-              tocar<ClienteRetirou>(
-                os.id,
-                "cliente_retirou",
-                { p_os_id: os.id },
-                avisoDeClienteRetirou,
-              )
-            }
+            onClick={() => setConfirmando(true)}
           >
             <PackageCheck className="mr-2 h-5 w-5" aria-hidden />
             {ocupado ? "Aguarde..." : "Cliente retirou"}
           </Button>
         )}
       </div>
+
+      {/* Pergunta antes: a retirada pode fechar a OS, que não reabre, e o cliente é avisado. */}
+      <AlertDialog open={confirmando} onOpenChange={setConfirmando}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              O cliente retirou a OS{os.numero ? ` ${os.numero}` : ""}?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-base">
+              A retirada fica registrada com a data e a hora de agora. Se não houver pendência, a OS
+              pode ser concluída, sem volta, e o cliente receber o aviso por WhatsApp.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Voltar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() =>
+                tocar<ClienteRetirou>(
+                  os.id,
+                  "cliente_retirou",
+                  { p_os_id: os.id },
+                  avisoDeClienteRetirou,
+                )
+              }
+            >
+              Sim, retirou
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <SeletorDeMaquina
         os={escolhendo ? { id: os.id, numero: os.numero ?? null, titulo: os.titulo ?? null } : null}

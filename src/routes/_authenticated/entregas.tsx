@@ -95,7 +95,11 @@ function EntregasPage() {
   const [quando, setQuando] = useState(() => agoraLocal());
   const [responsavel, setResponsavel] = useState("");
 
-  const { data: entregas = [] } = useQuery({
+  const {
+    data: entregas = [],
+    isPending: lendoEntregas,
+    isError: falhouEntregas,
+  } = useQuery({
     queryKey: ["entregas-instalacoes"],
     queryFn: async () => {
       const { data, error } = await db
@@ -290,7 +294,13 @@ function EntregasPage() {
         <CardContent className="p-0 sm:p-6 sm:pt-0">
           {daAgenda.length === 0 ? (
             <div className="p-6 text-sm text-muted-foreground">
-              {osDoLink ? "Nenhuma entrega registrada para esta OS." : "Nenhuma entrega agendada."}
+              {lendoEntregas
+                ? "Carregando..."
+                : falhouEntregas
+                  ? "Não foi possível ler as entregas. Recarregue a página."
+                  : osDoLink
+                    ? "Nenhuma entrega registrada para esta OS."
+                    : "Nenhuma entrega agendada."}
             </div>
           ) : (
             <div className="overflow-x-auto">

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { cabeComecarNaMaquina } from "../src/domain/os/comecar-na-maquina";
 
 /**
  * Apontamento de um toque e a data real da entrega (08/12/2026). Medido no banco: 61 OS, nenhuma com
@@ -43,6 +44,25 @@ describe("Começar e Terminar de um toque", () => {
     const agenda = ler("src/routes/_authenticated/maquinas-agenda.tsx");
     expect(agenda).toContain("<BotoesTerminar abertos={rodando} />");
     expect(agenda).toContain("<BotaoComecarNaMaquina");
+  });
+});
+
+describe("toque que não pode sair por engano", () => {
+  it("a agenda só oferece Começar em OS que ainda pede máquina", () => {
+    for (const s of ["arte_aprovada", "aguardando_producao", "em_producao", "em_impressao"]) {
+      expect(cabeComecarNaMaquina(s), s).toBe(true);
+    }
+    for (const s of ["em_acabamento", "aguardando_retirada", "concluido", "cancelado", "", null]) {
+      expect(cabeComecarNaMaquina(s), String(s)).toBe(false);
+    }
+    expect(ler("src/routes/_authenticated/maquinas-agenda.tsx")).toContain(
+      "cabeComecarNaMaquina(a.ordens_servico?.status)",
+    );
+  });
+
+  it("Cliente retirou pergunta antes de gravar", () => {
+    expect(TOQUE).toContain("onClick={() => setConfirmando(true)}");
+    expect(TOQUE.lastIndexOf('"cliente_retirou"')).toBeGreaterThan(TOQUE.indexOf("<AlertDialogAction\n"));
   });
 });
 

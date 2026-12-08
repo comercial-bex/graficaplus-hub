@@ -804,3 +804,10 @@ export function erroDeMaquina(
 
   return { codigo: "outro", titulo: mensagemErro(erro), descricao: null, listaMudou: false };
 }
+
+/** A etapa da OS ainda pede máquina? A mesma regra dos botões da ficha e do painel; sem status, não. */
+export function cabeComecarNaMaquina(status: string | null | undefined): boolean {
+  if (!status) return false;
+  const p = passosDaOs({ status }, { podeApontar: true, podeFinalizar: true });
+  return [p.principal?.acao, p.secundario?.acao].includes("escolher_maquina");
+}

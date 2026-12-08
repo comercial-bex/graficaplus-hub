@@ -21,7 +21,7 @@ import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
 import { mensagemErro } from "@/lib/erros";
 import { BotaoComecarNaMaquina, BotoesTerminar } from "@/components/os/um-toque";
-import { horaDaOficina, type ApontamentoAberto } from "@/domain/os/comecar-na-maquina";
+import { cabeComecarNaMaquina, horaDaOficina, type ApontamentoAberto } from "@/domain/os/comecar-na-maquina";
 
 import { DicaIcone } from "@/components/bex/Dica";
 import { dicaTela } from "@/lib/dicas";
@@ -91,7 +91,7 @@ function AgendaPage() {
     queryFn: async () => {
       const { data, error } = await db
         .from("maquinas_agenda")
-        .select("*, maquinas(nome), ordens_servico(numero, titulo)")
+        .select("*, maquinas(nome), ordens_servico(numero, titulo, status)")
         .order("inicio");
       if (error) throw error;
       return data;
@@ -368,8 +368,8 @@ function AgendaPage() {
                             </div>
                           )}
 
-                          {/* Máquina livre e reserva de OS: um toque começa. Sem a lista de abertos não se oferece. */}
-                          {a.os_id && abertos.data && rodando.length === 0 && !["concluido", "cancelado"].includes(a.status) && (
+                          {/* Máquina livre e OS na arte, na fila ou em produção: um toque começa. Reserva antiga de peça já pronta não oferece, para a OS não voltar de etapa. */}
+                          {a.os_id && abertos.data && rodando.length === 0 && !["concluido", "cancelado"].includes(a.status) && cabeComecarNaMaquina(a.ordens_servico?.status) && (
                             <div className="mt-2">
                               <BotaoComecarNaMaquina osId={a.os_id} maquinaId={m.id} />
                             </div>
