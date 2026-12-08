@@ -20,8 +20,12 @@ const ARQUIVOS = readdirSync(DIR).filter(
     f.endsWith(".sql") &&
     readFileSync(`${DIR}/${f}`, "utf8").includes("FUNCTION public.transferir_carteira("),
 );
-const CODIGO =
+const ARQUIVO =
   ARQUIVOS.length === 1 ? readFileSync(`${DIR}/${ARQUIVOS[0]}`, "utf8").replace(/--.*$/gm, "") : "";
+// A migração aplicada junta outras correções de tela: aqui vale só o trecho da carteira, que vai até o fim.
+const CODIGO = ARQUIVO.slice(
+  Math.max(0, ARQUIVO.indexOf("CREATE OR REPLACE FUNCTION public._carteira_itens(")),
+);
 const TELA = readFileSync("src/routes/_authenticated/transferir-carteira.tsx", "utf8");
 
 function corpo(nome: string): string {
