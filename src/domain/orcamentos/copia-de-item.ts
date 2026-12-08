@@ -33,6 +33,8 @@ export type LinhaParaCopiar = {
   valor_unitario?: Numeravel;
   valor_total?: Numeravel;
   custo_unitario?: Numeravel;
+  /** Só a view financeira traz: de onde veio o custo do original. */
+  custo_origem?: string | null;
   area_minima?: Numeravel;
   produto_id?: string | null;
   arquivo_id?: string | null;
@@ -122,7 +124,12 @@ export function copiaDoItem(
   };
   if (o.arquivoId !== undefined) copia.arquivo_id = o.arquivoId;
   // Custo só existe na view financeira; sem ele, o banco usa o custo do produto (e, com o preço por m², a área).
-  if (item.custo_unitario != null) copia.custo_unitario = item.custo_unitario;
+  // O que veio do cadastro não é copiado: a cópia usa o custo de hoje. Origem desconhecida (item antigo) vai junto,
+  // porque há produto sem custo no cadastro (peça 3D) e a cópia nasceria com custo zero.
+  if (item.custo_unitario != null && item.custo_origem !== "produto") copia.custo_unitario = item.custo_unitario;
+  if (item.custo_origem === "manual" || item.custo_origem === "motor" || item.custo_origem === "calculado") {
+    copia.custo_origem = item.custo_origem;
+  }
   return copia;
 }
 
