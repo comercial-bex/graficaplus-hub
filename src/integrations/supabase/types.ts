@@ -4829,6 +4829,8 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          liberada_em: string | null
+          liberada_motivo: string | null
           lote_id: string | null
           material_id: string
           os_id: string
@@ -4843,6 +4845,8 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          liberada_em?: string | null
+          liberada_motivo?: string | null
           lote_id?: string | null
           material_id: string
           os_id: string
@@ -4856,6 +4860,8 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          liberada_em?: string | null
+          liberada_motivo?: string | null
           lote_id?: string | null
           material_id?: string
           os_id?: string
@@ -26592,6 +26598,10 @@ export type Database = {
       }
       lembretes_da_equipe: { Args: Record<PropertyKey, never>; Returns: Json }
       ler_item_3d: { Args: { p_orcamento_3d_id: string }; Returns: Json }
+      liberar_reservas_da_os: {
+        Args: { p_motivo: string; p_os_id: string }
+        Returns: number
+      }
       logo_do_cliente: { Args: { _cliente_id: string }; Returns: string }
       mandar_para_acabamento: {
         Args: { p_os_id: string; p_quantidade?: number }
@@ -26798,6 +26808,20 @@ export type Database = {
         Returns: boolean
       }
       os_ids_de_venda: { Args: Record<PropertyKey, never>; Returns: string[] }
+      os_material_sem_baixa: {
+        Args: { p_os_id: string }
+        Returns: {
+          custo_unitario: number
+          falta: number
+          material: string
+          material_id: string
+          unidade: string
+        }[]
+      }
+      os_material_sem_baixa_texto: {
+        Args: { p_os_id: string }
+        Returns: string
+      }
       os_saiu_fisicamente: { Args: { p_os_id: string }; Returns: boolean }
       os_sem_colunas_privadas: {
         Args: {
