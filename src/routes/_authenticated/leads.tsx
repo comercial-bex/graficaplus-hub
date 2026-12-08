@@ -467,7 +467,8 @@ function LeadsPage() {
                                   size="sm"
                                   onClick={() => {
                                     setConverter(l);
-                                    setComOrcamento(true);
+                                    // Quem está em "Orçamento" costuma já ter um: a caixa marcada abriria outro.
+                                    setComOrcamento(l.status !== "orcamento");
                                   }}
                                 >
                                   <UserCheck className="mr-1 h-4 w-4" />
@@ -509,16 +510,22 @@ function LeadsPage() {
               existirem, o cliente é reaproveitado em vez de duplicado.
             </DialogDescription>
           </DialogHeader>
-          <label className="flex items-start gap-2 text-sm">
+          <label className="flex items-start gap-2 text-base">
             <Checkbox
               checked={comOrcamento}
               onCheckedChange={(c) => setComOrcamento(c === true)}
-              className="mt-0.5"
+              className="mt-1"
             />
             <span>
               Já abrir o orçamento
               {converter?.valor_potencial ? ` de ${brl(converter.valor_potencial)}` : ""}
-              <span className="block text-xs text-muted-foreground">
+              {/* Não afirma que o orçamento existe: a etapa também pode ser escolhida à mão. */}
+              {converter?.status === "orcamento" && (
+                <span className="block text-base text-foreground">
+                  Este lead está na etapa Orçamento. Marque só se precisar abrir outro.
+                </span>
+              )}
+              <span className="block text-base text-muted-foreground">
                 O orçamento nasce amarrado a este lead — é assim que a origem chega até a OS.
               </span>
             </span>
