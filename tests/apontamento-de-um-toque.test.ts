@@ -31,6 +31,7 @@ describe("Começar e Terminar de um toque", () => {
   it("não oferece de novo a retirada já registrada e relê o histórico da OS", () => {
     expect(TOQUE).toContain("retirada && !entregue && !retiradaFeita.data");
     expect(TOQUE).toContain('["historico-os", osId]');
+    expect(TOQUE).toContain('["relacionados", "entregas-da-os", osId]');
   });
 
   it("está na OS, no painel da oficina, na ficha do quadro e na agenda de máquinas", () => {

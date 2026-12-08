@@ -59,6 +59,7 @@ function useReler() {
       ["resultado-os", osId],
       ["snapshot-os", osId],
       ["os-reservas-vivas", osId],
+      ["relacionados", "entregas-da-os", osId],
     ]) {
       void qc.invalidateQueries({ queryKey });
     }
