@@ -67,6 +67,7 @@ import { CampoDeCep } from "@/components/cliente/campo-de-cep";
 import { bandeira, ehBrasil, paisPorCodigo, trocarDePais } from "@/domain/clientes/paises";
 import type { DadosCNPJ } from "@/lib/api/cnpj.server";
 import { mensagemErro } from "@/lib/erros";
+import { useAuth } from "@/lib/auth-context";
 
 import { DicaIcone } from "@/components/bex/Dica";
 import { dicaTela } from "@/lib/dicas";
@@ -114,6 +115,8 @@ const emptyForm: FormState = {
 };
 
 function ClientesPage() {
+  const { hasAnyRole } = useAuth();
+  const podeTransferirCarteira = hasAnyRole(["admin", "gestor"]);
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [filtroTipo, setFiltroTipo] = useState<"todos" | "pf" | "pj">("todos");
@@ -321,6 +324,11 @@ function ClientesPage() {
         description="Cadastro, histórico e responsáveis de cada cliente."
         actions={
           <>
+            {podeTransferirCarteira && (
+              <Button variant="outline" className="h-11 text-base" asChild>
+                <Link to="/transferir-carteira">Transferir carteira</Link>
+              </Button>
+            )}
             <Button onClick={() => setPassosAberto(true)}>
               <Plus className="h-4 w-4 mr-2" /> Novo cliente
             </Button>
