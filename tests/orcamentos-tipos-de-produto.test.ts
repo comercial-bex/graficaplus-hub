@@ -330,9 +330,12 @@ describe("a tela", () => {
 
   it("o que vai gravado não mudou: as mesmas colunas de sempre, sem coluna nova", () => {
     const campos = TELA.slice(TELA.indexOf("const campos: Record<string, unknown> = {"), TELA.indexOf("if (canSeePrices) {"));
-    for (const coluna of ["descricao", "quantidade", "unidade", "largura", "altura", "acabamento", "tipo_produto", "especificacao", "produto_id", "origem_calculo"]) {
+    for (const coluna of ["descricao", "quantidade", "unidade", "largura", "altura", "acabamento", "tipo_produto", "especificacao", "produto_id"]) {
       expect(campos).toContain(`${coluna}:`);
     }
+    // `origem_calculo` vai só no item novo e com a calculadora (07/12/2026): na edição apagava a origem gravada.
+    expect(campos).not.toContain("origem_calculo:");
+    expect(TELA).toContain("...camposDoCustoNoItemNovo(form, custoUnitarioForm),");
     expect(campos).not.toMatch(/tipo_chave|tipo_icone|chave_do_tipo/);
   });
 

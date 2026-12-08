@@ -121,6 +121,8 @@ function useGravarOrcamento(orcamentoId: string) {
     onSuccess: (_r, vars) => {
       if (vars.aviso) toast.success(vars.aviso);
       void qc.invalidateQueries({ queryKey: ["orcamento", orcamentoId] });
+      // "O Pix chegou" grava na condição: a frase da conferência de comprovante muda junto.
+      if ("condicao_pagamento" in vars.campos) void qc.invalidateQueries({ queryKey: ["orcamento-comprovantes"] });
     },
     onError: (e: unknown) => toast.error(mensagemErro(e)),
   });

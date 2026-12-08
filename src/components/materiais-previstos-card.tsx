@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, Package, PackageCheck, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
+import { consumoPorMaterial } from "@/domain/os/materiais-da-os";
 
 type Falta = {
   material_id: string;
@@ -16,8 +17,6 @@ type Falta = {
   faltante: number;
 };
 
-type Consumo = { material_id: string; consumido: number; reservado: number };
-
 const n2 = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
 /**
@@ -27,8 +26,11 @@ const n2 = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 }
  * A falta precisa aparecer ANTES de separar — descobrir que acabou a lona na hora
  * de imprimir é tarde para comprar. Por isso o card mostra necessário × disponível
  * mesmo antes de qualquer reserva.
+ *
+ * Em OS `encerrada` (concluída, faturada ou cancelada) o card só conta o que houve: sem reservar e sem avisos de
+ * compra, que comparam com o saldo de hoje. "Baixar estoque", no topo da OS, continua valendo.
  */
-export function MateriaisPrevistosCard({ osId }: { osId: string }) {
+export function MateriaisPrevistosCard({ osId, encerrada = false }: { osId: string; encerrada?: boolean }) {
   const qc = useQueryClient();
   const { hasPermission } = useAuth();
   const podeReservar = hasPermission("estoque.reserve");
@@ -53,25 +55,7 @@ export function MateriaisPrevistosCard({ osId }: { osId: string }) {
       ]);
 
       const faltas = (faltaRes.data ?? []) as Falta[];
-      const porMaterial = new Map<string, Consumo>();
-      for (const m of (movRes.data ?? []) as any[]) {
-        const atual = porMaterial.get(m.material_id) ?? {
-          material_id: m.material_id,
-          consumido: 0,
-          reservado: 0,
-        };
-        if (m.tipo === "saida") atual.consumido += Number(m.quantidade ?? 0);
-        porMaterial.set(m.material_id, atual);
-      }
-      for (const r of (resRes.data ?? []) as any[]) {
-        const atual = porMaterial.get(r.material_id) ?? {
-          material_id: r.material_id,
-          consumido: 0,
-          reservado: 0,
-        };
-        atual.reservado += Number(r.quantidade ?? 0) - Number(r.quantidade_baixada ?? 0);
-        porMaterial.set(r.material_id, atual);
-      }
+      const porMaterial = consumoPorMaterial(movRes.data ?? [], resRes.data ?? []);
       return { faltas, porMaterial };
     },
   });
@@ -165,7 +149,7 @@ export function MateriaisPrevistosCard({ osId }: { osId: string }) {
             <Package className="h-4 w-4 text-[color:var(--bex-cyan)]" />
             Materiais da OS
           </CardTitle>
-          {podeReservar && !jaReservado && (
+          {!encerrada && podeReservar && !jaReservado && (
             <Button size="sm" variant="outline" disabled={reservar.isPending} onClick={() => reservar.mutate()}>
               <PackageCheck className="h-4 w-4 mr-1" />
               {reservar.isPending ? "Reservando…" : "Reservar estoque"}
@@ -175,7 +159,7 @@ export function MateriaisPrevistosCard({ osId }: { osId: string }) {
       </CardHeader>
 
       <CardContent className="space-y-2">
-        {semSaldo.length > 0 && (
+        {!encerrada && semSaldo.length > 0 && (
           <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm flex gap-2">
             <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
             <div>
@@ -209,7 +193,7 @@ export function MateriaisPrevistosCard({ osId }: { osId: string }) {
                 <span>precisa {n2(Number(f.necessario))} {f.unidade}</span>
                 {c && c.reservado > 0 && <span>reservado {n2(c.reservado)}</span>}
                 {c && c.consumido > 0 && <span>baixado {n2(c.consumido)}</span>}
-                {falta > 0 ? (
+                {encerrada ? null : falta > 0 ? (
                   <Badge variant="destructive" className="font-normal">
                     falta {n2(falta)}
                   </Badge>

@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { fromFinancialView } from "@/lib/supabase-financial-views";
+import { resumoDaBaixa } from "@/domain/os/materiais-da-os";
 
 export type LinhaConsumo = {
   material_id: string;
@@ -112,6 +113,8 @@ export type ResultadoBaixa = {
   ok: boolean;
   mensagem: string;
   movimentos: number;
+  /** Baixou, mas parte do previsto ficou sem sair do estoque. */
+  parcial?: boolean;
   /** Linhas que ficariam negativas — sempre vazio quando ok===true */
   insuficientes: {
     material: string;
@@ -153,7 +156,7 @@ export async function aplicarBaixaEstoque(
   if (error) {
     return {
       ok: false,
-      mensagem: error.message ?? "Falha ao baixar estoque pela RPC transacional.",
+      mensagem: error.message ?? "Falha ao baixar o estoque.",
       movimentos: 0,
       insuficientes: [],
     };
@@ -163,7 +166,7 @@ export async function aplicarBaixaEstoque(
 
   return {
     ok: true,
-    mensagem: `${movimentos} material(is) baixado(s) com sucesso pela RPC transacional.`,
+    ...resumoDaBaixa(movimentos, data?.sem_baixa),
     movimentos,
     insuficientes: [],
   };
