@@ -120,6 +120,13 @@
       "when": 1794847138690,
       "tag": "0016_parceiro_nunca_esquecido",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796697496641,
+      "tag": "0017_restringir_acesso_por_permissao",
+      "breakpoints": true
     }
   ]
 }
