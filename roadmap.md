@@ -1,5 +1,8 @@
 # Roadmap
 
+## Verificação de tipos após a migração telas (08/12)
+- [x] Corrigida a expansão excessiva de tipos nas consultas de WhatsApp, A receber e Relatórios, preservando o cliente e as permissões; verificação automática sem erros e 3 testes de ligação dos métodos aprovados.
+
 ## Troféu: "Ler a ficha" corrigida e o modelo JariCross 10 Anos (27/11)
 - [x] A leitura da imagem da ficha falhava SEMPRE com "o serviço de IA respondeu HTTP 400". Causa, achada lendo a documentação do provedor e o pedido que o sistema montava: o pedido forçava a ferramenta (`tool_choice: {type: "tool"}`), e o `claude-sonnet-5-5` (como o Opus 5.5 e o Fable) RECUSA ferramenta forçada com 400. Por isso a leitura nunca chegou a ler imagem nenhuma: a tela não tinha como acertar, e a imagem em si estava boa. Agora o pedido oferece a ferramenta (`tool_choice: auto`) e a instrução manda chamá-la uma única vez; `normalizarFichaDaIa` segue sendo o filtro do que volta. `max_tokens` subiu de 4096 para 16000 (o raciocínio do modelo também conta nele e podia cortar a ferramenta no meio) e o limite de espera para 90 s, abaixo do corte de 100 s do proxy.
 - [x] Quando o provedor responde erro, a tela mostra só o TIPO ("HTTP 400 (invalid_request_error)", de um vocabulário fechado) e o texto livre dele vai para o log do servidor, sem a chave (é a regra de 22/11: o corpo do erro não chega à tela). Resposta 200 em que o modelo recusou ou foi cortado pelo limite vira falha com o motivo, em vez de uma ficha pela metade.

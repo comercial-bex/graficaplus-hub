@@ -161,7 +161,8 @@ type RpcSemTipo = (
 // undefined (reading 'rest')" — a tela nunca mostrou a conta de R$ 121,15
 // vencida desde 04/09/2026 (achado em 07/10/2026). A guarda
 // `tests/cliente-supabase-sem-metodo-solto.test.ts` segura a volta.
-const rpc = supabase.rpc.bind(supabase) as unknown as RpcSemTipo;
+// Limita a assinatura antes do bind, sem expandir todo o catálogo de RPCs.
+const rpc = (supabase as unknown as { rpc: RpcSemTipo }).rpc.bind(supabase);
 
 /**
  * Contas a receber.

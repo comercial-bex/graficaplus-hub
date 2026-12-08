@@ -82,6 +82,13 @@ describe("cliente Supabase: método solto perde o this", () => {
 
     const preso = cliente.rpc.bind(cliente) as unknown as (nome: string) => unknown;
     expect(() => preso("qualquer")).not.toThrow();
+
+    // A assinatura estreita antes do bind evita TS2589 com o catálogo gerado,
+    // mas o método continua preso ao cliente real e conserva o this.
+    const assinaturaEstreita = (
+      cliente as unknown as { rpc: (nome: string) => unknown }
+    ).rpc.bind(cliente);
+    expect(() => assinaturaEstreita("qualquer")).not.toThrow();
   });
 
   it("os padrões da guarda reconhecem o defeito e deixam passar o certo", () => {

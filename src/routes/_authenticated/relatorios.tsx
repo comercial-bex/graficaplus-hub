@@ -378,7 +378,8 @@ function RelatPage() {
     queryFn: async () => {
       // `.bind(supabase)`: solto, o método perde o `this` e a chamada lança
       // antes de sair do navegador (achado em 07/10/2026).
-      const rpc = supabase.rpc.bind(supabase) as unknown as RelatoriosRpc;
+      // Limita a assinatura antes do bind, sem expandir todo o catálogo de RPCs.
+      const rpc = (supabase as unknown as { rpc: RelatoriosRpc }).rpc.bind(supabase);
       const { data: result, error: rpcError } = await rpc("get_relatorios_prioritarios", {
         p_inicio: inicio,
         p_fim: fim,
