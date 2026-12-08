@@ -9028,6 +9028,7 @@ export type Database = {
       orcamento_item_custos: {
         Row: {
           custo_formulas: number
+          custo_origem: string | null
           custo_unitario: number
           orcamento_item_id: string
           updated_at: string
@@ -9037,6 +9038,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           custo_formulas?: number
+          custo_origem?: string | null
           custo_unitario?: number
           orcamento_item_id: string
           updated_at?: string
@@ -9045,6 +9047,7 @@ export type Database = {
         }
         Update: {
           custo_formulas?: number
+          custo_origem?: string | null
           custo_unitario?: number
           orcamento_item_id?: string
           updated_at?: string
@@ -9093,6 +9096,7 @@ export type Database = {
           arquivo_id: string | null
           created_at: string
           custo_formulas: number
+          custo_origem: string | null
           custo_previsto: number
           custo_unitario: number
           desconto: number
@@ -9129,6 +9133,7 @@ export type Database = {
           arquivo_id?: string | null
           created_at?: string
           custo_formulas?: number
+          custo_origem?: string | null
           custo_previsto?: number
           custo_unitario?: number
           desconto?: number
@@ -9164,6 +9169,7 @@ export type Database = {
           arquivo_id?: string | null
           created_at?: string
           custo_formulas?: number
+          custo_origem?: string | null
           custo_previsto?: number
           custo_unitario?: number
           desconto?: number
@@ -22014,6 +22020,7 @@ export type Database = {
           arquivo_id: string | null
           created_at: string | null
           custo_formulas: number | null
+          custo_origem: string | null
           custo_unitario: number | null
           descricao: string | null
           especificacao: string | null
