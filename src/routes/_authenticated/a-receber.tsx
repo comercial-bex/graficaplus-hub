@@ -19,6 +19,7 @@ import { mensagemErro } from "@/lib/erros";
 import { invalidarPainelDoCaixa } from "@/lib/invalidar-caixa";
 import { SectionHeader } from "@/components/bex/SectionHeader";
 import { ComprovantesAConferir } from "@/components/pagamento/conferencia-de-comprovantes";
+import { FilaDeParcelasVencidas } from "@/components/financeiro/fila-de-parcelas-vencidas";
 import { KpiCard } from "@/components/bex/KpiCard";
 import { StatusChip } from "@/components/bex/StatusChip";
 import { Card, CardContent } from "@/components/ui/card";
@@ -434,6 +435,15 @@ function AReceberPage() {
           tone="muted"
         />
       </div>
+
+      {resumo && (
+        <FilaDeParcelasVencidas
+          contas={resumo.contas}
+          hoje={resumo.hoje}
+          podeDarBaixa={podeDarBaixa}
+          onBaixa={abrirBaixa}
+        />
+      )}
 
       <ComprovantesAConferir />
 
