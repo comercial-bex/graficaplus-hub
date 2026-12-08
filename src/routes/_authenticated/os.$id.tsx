@@ -48,6 +48,7 @@ import { MateriaisPrevistosCard } from "@/components/materiais-previstos-card";
 import { motivosDaEstimativa } from "@/domain/os/materiais-da-os";
 import { TarefasDaOS } from "@/components/os/tarefas-card";
 import { ApontamentoDaOS } from "@/components/os/apontamento-card";
+import { ApontamentoDeUmToque } from "@/components/os/um-toque";
 import { QualidadeDaOS } from "@/components/os/qualidade-card";
 import { ItensDaOS } from "@/components/os/itens-da-os";
 import { FichaDoTrofeuDaOs } from "@/components/trofeus/ficha-do-trofeu";
@@ -410,6 +411,9 @@ function OSDetailPage() {
           </div>
         }
       />
+
+      {/* O toque de quem está na oficina fica no alto, antes de qualquer leitura. */}
+      <ApontamentoDeUmToque os={os} />
 
       {/* O motivo fica escrito na tela: a dica do chip não abre bem no celular e é pequena para ler. */}
       {os.fechamento_estimado && (

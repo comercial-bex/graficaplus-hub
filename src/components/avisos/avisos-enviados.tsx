@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
+import { Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +40,9 @@ export type AvisoEnviado = {
   lido_em: string | null;
   observacao: string | null;
   variaveis: Record<string, unknown> | null;
+  cliente_id: string | null;
+  entidade: string | null;
+  entidade_id: string | null;
   cliente: { nome: string } | null;
 };
 
@@ -57,7 +62,7 @@ export function AvisosEnviados() {
       const { data, error } = await (supabase as any)
         .from("notificacoes_fila")
         .select(
-          "id, evento, destinatario, enviado_em, enviado_manualmente, provider_status, entregue_em, lido_em, observacao, variaveis, cliente:clientes(nome)",
+          "id, evento, destinatario, enviado_em, enviado_manualmente, provider_status, entregue_em, lido_em, observacao, variaveis, cliente_id, entidade, entidade_id, cliente:clientes(nome)",
         )
         .eq("status", "enviado")
         .order("enviado_em", { ascending: false, nullsFirst: false })
@@ -113,7 +118,11 @@ export function AvisosEnviados() {
             <CardContent className="flex flex-wrap items-start gap-3 p-4">
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{cliente}</span>
+                  <span className="font-medium">
+                    <LinkDoRegistro tipo="cliente" id={a.cliente?.nome ? a.cliente_id : null}>
+                      {cliente}
+                    </LinkDoRegistro>
+                  </span>
                   <Badge variant="outline" className="font-normal">
                     {ROTULO[a.evento] ?? a.evento}
                   </Badge>
@@ -122,14 +131,31 @@ export function AvisosEnviados() {
                 <p className="text-sm text-muted-foreground">
                   {[
                     (a.variaveis?.os_titulo as string | undefined) || null,
-                    a.variaveis?.os_numero ? `OS ${String(a.variaveis.os_numero)}` : null,
-                    a.variaveis?.orcamento_numero
-                      ? `orçamento nº ${String(a.variaveis.orcamento_numero)}`
-                      : null,
+                    a.entidade === "ordem_servico" || a.variaveis?.os_numero ? (
+                      <LinkDoRegistro key="os" tipo="os" id={a.entidade === "ordem_servico" ? a.entidade_id : null}>
+                        {a.variaveis?.os_numero ? `OS ${String(a.variaveis.os_numero)}` : "OS"}
+                      </LinkDoRegistro>
+                    ) : null,
+                    a.entidade === "orcamento" || a.variaveis?.orcamento_numero ? (
+                      <LinkDoRegistro
+                        key="orcamento"
+                        tipo="orcamento"
+                        id={a.entidade === "orcamento" ? a.entidade_id : null}
+                      >
+                        {a.variaveis?.orcamento_numero
+                          ? `orçamento nº ${String(a.variaveis.orcamento_numero)}`
+                          : "orçamento"}
+                      </LinkDoRegistro>
+                    ) : null,
                     a.destinatario || null,
                   ]
                     .filter(Boolean)
-                    .join(" · ")}
+                    .map((parte, i) => (
+                      <Fragment key={i}>
+                        {i > 0 && " · "}
+                        {parte}
+                      </Fragment>
+                    ))}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   Saiu em {diaEHora(a.enviado_em)}

@@ -1,4 +1,7 @@
 import { hojeBr } from "@/lib/hoje-br";
+import { AvisoDoLink } from "@/components/relacionados/aviso-do-link";
+import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
+import { buscaPorId, contasDoLink } from "@/domain/relacionados/filtro-do-link";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -19,6 +22,7 @@ import { mensagemErro } from "@/lib/erros";
 import { invalidarPainelDoCaixa } from "@/lib/invalidar-caixa";
 import { SectionHeader } from "@/components/bex/SectionHeader";
 import { ComprovantesAConferir } from "@/components/pagamento/conferencia-de-comprovantes";
+import { FilaDeParcelasVencidas } from "@/components/financeiro/fila-de-parcelas-vencidas";
 import { KpiCard } from "@/components/bex/KpiCard";
 import { StatusChip } from "@/components/bex/StatusChip";
 import { Card, CardContent } from "@/components/ui/card";
@@ -78,6 +82,8 @@ const ROTULO_DA_SITUACAO_A_RECEBER: Record<string, string> = { a_vencer: "A venc
 
 export const Route = createFileRoute("/_authenticated/a-receber")({
   head: () => ({ meta: [{ title: "Contas a receber — BEX PRINT OS" }] }),
+  // `?os=<id>` e `?cliente=<id>`: a lista abre só com a conta de onde a pessoa veio.
+  validateSearch: (busca: Record<string, unknown>): { os?: string; cliente?: string } => buscaPorId(busca, "os", "cliente"),
   component: AReceberPage,
 });
 
@@ -182,7 +188,11 @@ function AReceberPage() {
   const { canSeeFinancials, hasPermission } = useAuth();
   const podeDarBaixa = hasPermission("pagamentos.confirm");
 
-  const [incluirQuitadas, setIncluirQuitadas] = useState(false);
+  const link = Route.useSearch();
+  const veioDeLink = !!(link.os || link.cliente);
+  const navegar = Route.useNavigate();
+  // Vindo de um link entram as quitadas também: a conta já paga não pode parecer que não existe.
+  const [incluirQuitadas, setIncluirQuitadas] = useState(veioDeLink);
   const [filtro, setFiltro] = useState<FiltroAReceber>(FILTRO_A_RECEBER_VAZIO);
 
   // Parcela escolhida para baixa + a conta dela (para o diálogo mostrar de quem é).
@@ -229,7 +239,10 @@ function AReceberPage() {
   // Filtros da lista (Onda 3): busca, situação, período do vencimento, cliente e origem do
   // cliente. Os hooks ficam aqui em cima porque a tela sem visão financeira sai mais abaixo.
   const hojeDaTela = resumo?.hoje ?? hojeISO();
-  const todasAsContas = useMemo(() => resumo?.contas ?? [], [resumo]);
+  const todasAsContas = useMemo(
+    () => contasDoLink(resumo?.contas ?? [], { os: link.os, cliente: link.cliente }),
+    [resumo, link.os, link.cliente],
+  );
   const periodos = useMemo(() => periodosDaLista(hojeDaTela), [hojeDaTela]);
   const clientesDaLista = useMemo(() => clientesDasContas(todasAsContas), [todasAsContas]);
   const origensDaLista = useMemo(() => origensDasContas(todasAsContas), [todasAsContas]);
@@ -409,6 +422,18 @@ function AReceberPage() {
         }
       />
 
+      {veioDeLink && (
+        <AvisoDoLink
+          onVerTudo={() => {
+            setIncluirQuitadas(false);
+            void navegar({ search: {} });
+          }}
+        >
+          A lista abaixo mostra só {link.os ? "a conta desta OS" : "as contas deste cliente"}. Os quadros de cima são
+          da gráfica inteira.
+        </AvisoDoLink>
+      )}
+
       {/* Enquanto a função não respondeu (carregando ou erro) os cartões mostram
           "—", nunca R$ 0,00: zero aqui seria a gráfica ler "ninguém me deve"
           quando na verdade a consulta não voltou. */}
@@ -434,6 +459,15 @@ function AReceberPage() {
           tone="muted"
         />
       </div>
+
+      {resumo && (
+        <FilaDeParcelasVencidas
+          contas={resumo.contas}
+          hoje={resumo.hoje}
+          podeDarBaixa={podeDarBaixa}
+          onBaixa={abrirBaixa}
+        />
+      )}
 
       <ComprovantesAConferir />
 
@@ -572,7 +606,7 @@ function AReceberPage() {
               {filtrando && (
                 <AvisoDeFiltro
                   mostrando={visiveis.length}
-                  total={contas.length}
+                  total={todasAsContas.length}
                   onLimpar={() => setFiltro(FILTRO_A_RECEBER_VAZIO)}
                 />
               )}
@@ -767,7 +801,11 @@ function ContaCard({
           />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-semibold">{conta.cliente ?? "Cliente sem nome"}</h3>
+              <h3 className="font-semibold">
+                <LinkDoRegistro tipo="cliente" id={conta.cliente_id}>
+                  {conta.cliente ?? "Cliente sem nome"}
+                </LinkDoRegistro>
+              </h3>
               {seloDaConta(conta.status)}
             </div>
             <p className="text-sm text-muted-foreground">

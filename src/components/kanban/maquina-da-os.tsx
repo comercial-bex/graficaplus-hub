@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SeloDaMaquina } from "@/components/kanban/icone-da-maquina";
 import { SeletorDeMaquina } from "@/components/painel/SeletorDeMaquina";
+import { BOTAO_GRANDE, BotoesTerminar } from "@/components/os/um-toque";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { mensagemErro } from "@/lib/erros";
@@ -138,10 +139,11 @@ export function MaquinaDaOs({ os }: { os: OsDaFicha }) {
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
+        <BotoesTerminar abertos={abertos.data ?? []} />
         {podeComecar && (
-          <Button type="button" size="sm" variant={ehMeu ? "default" : "outline"} onClick={() => setEscolhendo(true)}>
-            <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-            {rodando.length > 0 ? "Outra máquina ou terminar" : "Escolher a máquina e começar"}
+          <Button type="button" className={BOTAO_GRANDE} variant={ehMeu && rodando.length === 0 ? "default" : "outline"} onClick={() => setEscolhendo(true)}>
+            <Play className="mr-2 h-5 w-5" aria-hidden />
+            {rodando.length > 0 ? "Outra máquina" : "Escolher a máquina e começar"}
           </Button>
         )}
         {naFila && podePorNaFila && (

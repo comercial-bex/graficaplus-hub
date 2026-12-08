@@ -1,4 +1,5 @@
 import { mesBr } from "@/lib/hoje-br";
+import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -319,7 +320,12 @@ function PerdasPage() {
                         : ""}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {p.ordens_servico?.numero ? `OS ${p.ordens_servico.numero} · ` : ""}
+                      {p.ordens_servico?.numero ? (
+                        <>
+                          <LinkDoRegistro tipo="os" id={p.os_id}>{`OS ${p.ordens_servico.numero}`}</LinkDoRegistro>
+                          {" · "}
+                        </>
+                      ) : null}
                       {p.maquinas?.nome ?? "sem máquina"} ·{" "}
                       {new Date(String(p.created_at)).toLocaleDateString("pt-BR")}
                     </div>

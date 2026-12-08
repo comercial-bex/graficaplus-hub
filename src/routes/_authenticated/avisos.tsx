@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -191,7 +192,11 @@ function AvisosPage() {
               <CardContent className="p-4 flex flex-wrap items-start gap-3">
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{a.cliente ?? "sem cliente"}</span>
+                    <span className="font-medium">
+                      <LinkDoRegistro tipo="cliente" id={a.cliente_visivel ? a.cliente_id : null}>
+                        {a.cliente ?? "sem cliente"}
+                      </LinkDoRegistro>
+                    </span>
                     <Badge variant="outline" className="font-normal">
                       {ROTULO[a.evento] ?? a.evento}
                     </Badge>
@@ -211,7 +216,25 @@ function AvisosPage() {
                   </div>
                   <p className="text-sm text-muted-foreground">
                     {a.titulo && a.titulo !== "—" ? a.titulo : "—"}
-                    {a.os_numero && ` · OS ${a.os_numero}`}
+                    {a.os_numero && (
+                      <>
+                        {" · "}
+                        <LinkDoRegistro
+                          tipo="os"
+                          id={a.entidade === "ordem_servico" && a.entidade_existe ? a.entidade_id : null}
+                        >
+                          OS {a.os_numero}
+                        </LinkDoRegistro>
+                      </>
+                    )}
+                    {a.entidade === "orcamento" && a.entidade_existe && (
+                      <>
+                        {" · "}
+                        <LinkDoRegistro tipo="orcamento" id={a.entidade_id}>
+                          Orçamento
+                        </LinkDoRegistro>
+                      </>
+                    )}
                     {a.destinatario && ` · ${a.destinatario}`}
                   </p>
                   <p className="text-xs text-muted-foreground">

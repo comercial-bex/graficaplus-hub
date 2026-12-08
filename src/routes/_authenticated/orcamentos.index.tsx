@@ -6,6 +6,9 @@ import { fromFinancialView } from "@/lib/supabase-financial-views";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FunilDoOrcamento } from "@/components/orcamento/funil-do-orcamento";
+import { FilaAprovadosSemOs } from "@/components/orcamento/fila-aprovados-sem-os";
+import { filaSemOs } from "@/domain/orcamentos/fila-sem-os";
+import { hojeBr } from "@/lib/hoje-br";
 import { OrcamentoComIa } from "@/components/orcamento/orcamento-com-ia";
 import { QuadroDeOrcamentos } from "@/components/orcamento/quadro-de-orcamentos";
 import { ETAPAS_DO_ENVIADO, etapaParaGravar, type EtapaDoEnviado } from "@/domain/orcamentos/quadro";
@@ -129,7 +132,12 @@ function OrcamentosPage() {
   // Peça 3D (27/10/2026): o orçamento nasce igual aos outros e a calculadora abre em cima.
   const [comecarPelo3d, setComecarPelo3d] = useState(false);
 
-  const { data: orcamentos = [], isLoading } = useQuery({
+  const {
+    data: orcamentos = [],
+    isLoading,
+    isSuccess: listaChegou,
+    isError: listaFalhou,
+  } = useQuery({
     queryKey: ["orcamentos", nivelDeVisao],
     queryFn: async () => {
       // select("*") se adapta à view do nível: nunca pede coluna que ela não tem.
@@ -140,6 +148,28 @@ function OrcamentosPage() {
       return data;
     },
   });
+
+  // Quais aprovados esperam a OS: o mesmo filtro do aviso e do lembrete do banco. `sem_os_motivo`
+  // (histórico que o dono mandou não cobrar) não existe nas visões, por isso a leitura é à parte.
+  const filaDaOs = useQuery({
+    queryKey: ["orcamentos", "fila-sem-os"],
+    queryFn: async (): Promise<string[]> => {
+      const { data, error } = await (supabase as any)
+        .from("orcamentos")
+        .select("id")
+        .eq("status", "aprovado")
+        .is("os_id", null)
+        .is("sem_os_motivo", null);
+      if (error) throw error;
+      return ((data ?? []) as { id: string }[]).map((o) => o.id);
+    },
+  });
+  const linhasSemOs = useMemo(
+    () => filaSemOs(orcamentos as any[], filaDaOs.data ?? [], hojeBr()),
+    [orcamentos, filaDaOs.data],
+  );
+  // As linhas saem do cruzamento das duas leituras: sem uma delas, "0" seria mentira.
+  const filaChegou = listaChegou && !!filaDaOs.data;
 
   const { data: clientes = [] } = useQuery({
     queryKey: ["clientes-select"],
@@ -216,13 +246,10 @@ function OrcamentosPage() {
     // de 07/10/2026 apareciam como se esperassem o cliente, quando esperavam
     // a gráfica converter. E "Valor total" somava rejeitado e convertido.
     const comCliente = lista.filter((o) => o.status === "enviado");
-    const aprovadosSemOs = lista.filter((o) => o.status === "aprovado" && !o.os_id);
     return {
       abertos: abertos.length,
       comCliente: comCliente.length,
       valorComCliente: soma(comCliente),
-      aprovadosSemOs: aprovadosSemOs.length,
-      valorAprovadosSemOs: soma(aprovadosSemOs),
       convertidos: viraramOs.length,
       valorEmAberto: soma(abertos),
     };
@@ -511,6 +538,12 @@ function OrcamentosPage() {
         }
       />
 
+      <FilaAprovadosSemOs
+        linhas={linhasSemOs}
+        mostrarValores={canSeePrices}
+        falhou={filaDaOs.isError || listaFalhou}
+      />
+
       {podeConverter && <FunilDoOrcamento />}
 
       <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
@@ -527,11 +560,13 @@ function OrcamentosPage() {
         />
         <KpiCard
           label="Aprovados sem OS"
-          value={kpis.aprovadosSemOs}
+          value={filaChegou ? linhasSemOs.length : "—"}
           tone="magenta"
           hint={
             `O cliente aprovou e a produção ainda não foi avisada: falta "Converter em OS".` +
-            (canSeePrices ? ` Total ${moeda(kpis.valorAprovadosSemOs)}.` : "") +
+            (canSeePrices && filaChegou
+              ? ` Total ${moeda(linhasSemOs.reduce((a, o) => a + Number(o.valor_total ?? 0), 0))}.`
+              : "") +
             ` Já viraram OS: ${kpis.convertidos}.`
           }
         />

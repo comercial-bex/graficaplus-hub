@@ -212,8 +212,8 @@ export const GUIA_PENDENCIAS: Record<string, GuiaPendencia> = {
   orcamento_aprovado_sem_os: {
     acao: 'Abrir orçamentos',
     passos: [
-      'Abra Vendas › Orçamentos e filtre por "aprovado".',
-      'Abra o orçamento e use "Converter em OS".',
+      'Abra Vendas › Orçamentos: a fila "Aprovados esperando OS" fica no alto da tela.',
+      'Toque em "Abrir orçamento" e use "Converter em OS".',
       'A OS já nasce com o material previsto, o estoque reservado, a conta a receber e a máquina agendada — por isso converter é o passo que solta tudo.',
       'Se o cliente desistiu depois de aprovar, marque como rejeitado em vez de deixar parado.',
     ],

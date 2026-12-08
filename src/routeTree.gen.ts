@@ -89,6 +89,7 @@ import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authentic
 import { Route as AuthenticatedRespostasRapidasRouteImport } from './routes/_authenticated/respostas-rapidas'
 import { Route as AuthenticatedTabelaDePrecosRouteImport } from './routes/_authenticated/tabela-de-precos'
 import { Route as AuthenticatedTelasRouteImport } from './routes/_authenticated/telas'
+import { Route as AuthenticatedTransferirCarteiraRouteImport } from './routes/_authenticated/transferir-carteira'
 import { Route as AuthenticatedUsuariosRouteImport } from './routes/_authenticated/usuarios'
 import { Route as AuthenticatedVendasDiretasRouteImport } from './routes/_authenticated/vendas-diretas'
 import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticated/whatsapp'
@@ -577,6 +578,12 @@ const AuthenticatedTelasRoute = AuthenticatedTelasRouteImport.update({
   path: '/telas',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTransferirCarteiraRoute =
+  AuthenticatedTransferirCarteiraRouteImport.update({
+    id: '/transferir-carteira',
+    path: '/transferir-carteira',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedUsuariosRoute = AuthenticatedUsuariosRouteImport.update({
   id: '/usuarios',
   path: '/usuarios',
@@ -921,6 +928,7 @@ export interface FileRoutesByFullPath {
   '/respostas-rapidas': typeof AuthenticatedRespostasRapidasRoute
   '/tabela-de-precos': typeof AuthenticatedTabelaDePrecosRoute
   '/telas': typeof AuthenticatedTelasRoute
+  '/transferir-carteira': typeof AuthenticatedTransferirCarteiraRoute
   '/usuarios': typeof AuthenticatedUsuariosRoute
   '/vendas-diretas': typeof AuthenticatedVendasDiretasRoute
   '/whatsapp': typeof AuthenticatedWhatsappRoute
@@ -1051,6 +1059,7 @@ export interface FileRoutesByTo {
   '/respostas-rapidas': typeof AuthenticatedRespostasRapidasRoute
   '/tabela-de-precos': typeof AuthenticatedTabelaDePrecosRoute
   '/telas': typeof AuthenticatedTelasRoute
+  '/transferir-carteira': typeof AuthenticatedTransferirCarteiraRoute
   '/usuarios': typeof AuthenticatedUsuariosRoute
   '/vendas-diretas': typeof AuthenticatedVendasDiretasRoute
   '/whatsapp': typeof AuthenticatedWhatsappRoute
@@ -1184,6 +1193,7 @@ export interface FileRoutesById {
   '/_authenticated/respostas-rapidas': typeof AuthenticatedRespostasRapidasRoute
   '/_authenticated/tabela-de-precos': typeof AuthenticatedTabelaDePrecosRoute
   '/_authenticated/telas': typeof AuthenticatedTelasRoute
+  '/_authenticated/transferir-carteira': typeof AuthenticatedTransferirCarteiraRoute
   '/_authenticated/usuarios': typeof AuthenticatedUsuariosRoute
   '/_authenticated/vendas-diretas': typeof AuthenticatedVendasDiretasRoute
   '/_authenticated/whatsapp': typeof AuthenticatedWhatsappRoute
@@ -1317,6 +1327,7 @@ export interface FileRouteTypes {
     | '/respostas-rapidas'
     | '/tabela-de-precos'
     | '/telas'
+    | '/transferir-carteira'
     | '/usuarios'
     | '/vendas-diretas'
     | '/whatsapp'
@@ -1447,6 +1458,7 @@ export interface FileRouteTypes {
     | '/respostas-rapidas'
     | '/tabela-de-precos'
     | '/telas'
+    | '/transferir-carteira'
     | '/usuarios'
     | '/vendas-diretas'
     | '/whatsapp'
@@ -1579,6 +1591,7 @@ export interface FileRouteTypes {
     | '/_authenticated/respostas-rapidas'
     | '/_authenticated/tabela-de-precos'
     | '/_authenticated/telas'
+    | '/_authenticated/transferir-carteira'
     | '/_authenticated/usuarios'
     | '/_authenticated/vendas-diretas'
     | '/_authenticated/whatsapp'
@@ -2230,6 +2243,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTelasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/transferir-carteira': {
+      id: '/_authenticated/transferir-carteira'
+      path: '/transferir-carteira'
+      fullPath: '/transferir-carteira'
+      preLoaderRoute: typeof AuthenticatedTransferirCarteiraRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/usuarios': {
       id: '/_authenticated/usuarios'
       path: '/usuarios'
@@ -2655,6 +2675,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRespostasRapidasRoute: typeof AuthenticatedRespostasRapidasRoute
   AuthenticatedTabelaDePrecosRoute: typeof AuthenticatedTabelaDePrecosRoute
   AuthenticatedTelasRoute: typeof AuthenticatedTelasRoute
+  AuthenticatedTransferirCarteiraRoute: typeof AuthenticatedTransferirCarteiraRoute
   AuthenticatedUsuariosRoute: typeof AuthenticatedUsuariosRoute
   AuthenticatedVendasDiretasRoute: typeof AuthenticatedVendasDiretasRoute
   AuthenticatedWhatsappRoute: typeof AuthenticatedWhatsappRoute
@@ -2751,6 +2772,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRespostasRapidasRoute: AuthenticatedRespostasRapidasRoute,
   AuthenticatedTabelaDePrecosRoute: AuthenticatedTabelaDePrecosRoute,
   AuthenticatedTelasRoute: AuthenticatedTelasRoute,
+  AuthenticatedTransferirCarteiraRoute: AuthenticatedTransferirCarteiraRoute,
   AuthenticatedUsuariosRoute: AuthenticatedUsuariosRoute,
   AuthenticatedVendasDiretasRoute: AuthenticatedVendasDiretasRoute,
   AuthenticatedWhatsappRoute: AuthenticatedWhatsappRoute,

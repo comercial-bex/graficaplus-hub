@@ -1,4 +1,5 @@
 import { hojeBr } from "@/lib/hoje-br";
+import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -84,7 +85,7 @@ function FinanceiroPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("pagamentos")
-        .select("*, ordens_servico(numero, titulo, clientes(nome))")
+        .select("*, ordens_servico(numero, titulo, cliente_id, clientes(nome))")
         .order("data_vencimento", { ascending: true });
       if (error) throw error;
       return data;
@@ -368,8 +369,19 @@ function FinanceiroPage() {
                 const status = atrasado ? "atrasado" : p.status;
                 return (
                   <TableRow key={p.id}>
-                    <TableCell>#{p.ordens_servico?.numero}</TableCell>
-                    <TableCell>{p.ordens_servico?.clientes?.nome}</TableCell>
+                    <TableCell>
+                      <LinkDoRegistro tipo="os" id={p.ordens_servico?.numero ? p.os_id : null}>
+                        #{p.ordens_servico?.numero}
+                      </LinkDoRegistro>
+                    </TableCell>
+                    <TableCell>
+                      <LinkDoRegistro
+                        tipo="cliente"
+                        id={p.ordens_servico?.clientes?.nome ? p.ordens_servico.cliente_id : null}
+                      >
+                        {p.ordens_servico?.clientes?.nome}
+                      </LinkDoRegistro>
+                    </TableCell>
                     <TableCell>R$ {Number(p.valor).toFixed(2)}</TableCell>
                     <TableCell>
                       {p.parcela}/{p.total_parcelas}

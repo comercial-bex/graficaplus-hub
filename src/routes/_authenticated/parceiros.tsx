@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { AvisoDoLink } from "@/components/relacionados/aviso-do-link";
+import { buscaPorId } from "@/domain/relacionados/filtro-do-link";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -68,6 +70,8 @@ export const Route = createFileRoute("/_authenticated/parceiros")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  // `?parceiro=<id>`: a rede abre só com aquele parceiro.
+  validateSearch: (busca: Record<string, unknown>): { parceiro?: string } => buscaPorId(busca, "parceiro"),
   component: ParceirosPage,
 });
 
@@ -84,6 +88,8 @@ function ParceirosPage() {
   const { hasPermission, canSeeFinancials, canSeePrices, nivelDeVisao } = useAuth();
   const qc = useQueryClient();
   const podeEditar = hasPermission("parceiros.manage");
+  const { parceiro: parceiroDoLink } = Route.useSearch();
+  const navegar = Route.useNavigate();
   const [novo, setNovo] = useState(false);
   const [acesso, setAcesso] = useState<ResumoDoParceiro | null>(null);
   const [credito, setCredito] = useState<ResumoDoParceiro | null>(null);
@@ -304,8 +310,16 @@ function ParceirosPage() {
               >
                 A validar
               </Button>
+              {parceiroDoLink && (
+                <AvisoDoLink onVerTudo={() => void navegar({ search: {} })}>
+                  {comSinal.some(({ parceiro: p }) => p.id === parceiroDoLink)
+                    ? "Mostrando só um parceiro."
+                    : "Esse parceiro não está nesta lista."}
+                </AvisoDoLink>
+              )}
               <ul className="space-y-3">
                 {comSinal
+                  .filter(({ parceiro: p }) => !parceiroDoLink || p.id === parceiroDoLink)
                   .filter(({ parceiro: p }) => !aValidar || !ramoPorId.get(p.id)?.validado_em)
                   .map(({ parceiro: p, sinal }) => (
                     <li key={p.id} className="rounded-xl border border-border bg-card p-4">

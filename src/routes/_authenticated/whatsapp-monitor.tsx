@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -306,6 +307,23 @@ function WhatsappMonitorPage() {
                 ))}
               </SelectContent>
             </Select>
+          )}
+          {os && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 text-base">
+              <LinkDoRegistro tipo="os" id={os.id}>
+                OS #{os.numero}
+              </LinkDoRegistro>
+              {os.cliente_id && (
+                <LinkDoRegistro tipo="cliente" id={os.cliente_id}>
+                  {os.cliente_nome ?? "Cliente"}
+                </LinkDoRegistro>
+              )}
+              {os.orcamento_id && (
+                <LinkDoRegistro tipo="orcamento" id={os.orcamento_id}>
+                  Orçamento de origem
+                </LinkDoRegistro>
+              )}
+            </div>
           )}
         </CardContent>
       </Card>

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -210,7 +211,10 @@ function Producao3DPage() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-medium truncate">
-                        OS #{j.ordens_servico?.numero ?? "—"} · {j.ordens_servico?.titulo}
+                        <LinkDoRegistro tipo="os" id={j.ordens_servico?.numero ? j.os_id : null}>
+                          OS #{j.ordens_servico?.numero ?? "—"}
+                        </LinkDoRegistro>{" "}
+                        · {j.ordens_servico?.titulo}
                       </div>
                       <div className="text-xs text-muted-foreground font-mono">
                         {j.maquinas?.nome ?? "sem máquina"} · repetição {j.repeticao}
