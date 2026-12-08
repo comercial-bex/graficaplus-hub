@@ -25416,6 +25416,19 @@ export type Database = {
         }[]
       }
       _integridade_brl: { Args: { p_valor: number }; Returns: string }
+      _lead_avancar_pelos_orcamentos: {
+        Args: { p_lead_id: string }
+        Returns: string
+      }
+      _lead_do_orcamento: {
+        Args: {
+          p_cliente: string
+          p_contato: string
+          p_conversa: string
+          p_criado_em: string
+        }
+        Returns: string
+      }
       _lembrete_custos_enfileirar: {
         Args: {
           p_chave: string
