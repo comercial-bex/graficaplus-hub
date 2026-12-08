@@ -19,6 +19,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
 import { mensagemErro } from "@/lib/erros";
+import { BotaoComecarNaMaquina, BotoesTerminar } from "@/components/os/um-toque";
+import { horaDaOficina, type ApontamentoAberto } from "@/domain/os/comecar-na-maquina";
 
 import { DicaIcone } from "@/components/bex/Dica";
 import { dicaTela } from "@/lib/dicas";
@@ -92,6 +94,20 @@ function AgendaPage() {
         .order("inicio");
       if (error) throw error;
       return data;
+    },
+  });
+
+  // O que está rodando agora, para o "Terminar" ficar na própria máquina.
+  const abertos = useQuery({
+    queryKey: ["painel-producao", "apontamentos-abertos"],
+    queryFn: async (): Promise<ApontamentoAberto[]> => {
+      const { data, error } = await (supabase as any)
+        .from("apontamentos_producao")
+        .select("id, os_id, maquina_id, iniciado_em, maquinas(nome, tipo)")
+        .is("finalizado_em", null)
+        .order("iniciado_em", { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as ApontamentoAberto[];
     },
   });
 
@@ -279,11 +295,30 @@ function AgendaPage() {
           <CardTitle>Agenda atual</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
+          {abertos.isError && (
+            <p role="alert" className="text-base text-destructive">
+              Não deu para ver o que está rodando: {mensagemErro(abertos.error)}
+            </p>
+          )}
           {maquinas.map((m: any) => {
             const daMaquina = agenda.filter((a: any) => a.maquina_id === m.id);
+            const rodando = (abertos.data ?? []).filter((a) => a.maquina_id === m.id);
             return (
               <div key={m.id} className="rounded-lg border p-3">
                 <div className="mb-2 font-medium">{m.nome}</div>
+                {rodando.map((r) => {
+                  const numero = agenda.find((a: any) => a.os_id === r.os_id)?.ordens_servico?.numero;
+                  return (
+                    <p key={r.id} className="mb-2 text-base font-medium">
+                      Rodando{numero ? ` a OS-${numero}` : ""} desde {horaDaOficina(r.iniciado_em)}
+                    </p>
+                  );
+                })}
+                {rodando.length > 0 && (
+                  <div className="mb-2 max-w-sm space-y-2">
+                    <BotoesTerminar abertos={rodando} />
+                  </div>
+                )}
                 {daMaquina.length === 0 ? (
                   <div className="text-sm text-muted-foreground">Sem reservas</div>
                 ) : (
@@ -327,6 +362,13 @@ function AgendaPage() {
                                   {atrasou ? ` (+${a.minutos_reais - a.minutos_previstos})` : ""}
                                 </span>
                               )}
+                            </div>
+                          )}
+
+                          {/* Máquina livre e reserva de OS: um toque começa. Sem a lista de abertos não se oferece. */}
+                          {a.os_id && abertos.data && rodando.length === 0 && !["concluido", "cancelado"].includes(a.status) && (
+                            <div className="mt-2">
+                              <BotaoComecarNaMaquina osId={a.os_id} maquinaId={m.id} />
                             </div>
                           )}
 

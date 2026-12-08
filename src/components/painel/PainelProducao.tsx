@@ -31,6 +31,7 @@ import {
 import type { BloqueioOs } from "@/components/kanban/cartao-os";
 import { SeloDaMaquina } from "@/components/kanban/icone-da-maquina";
 import { SeletorDeMaquina } from "./SeletorDeMaquina";
+import { BOTAO_GRANDE, BotoesTerminar } from "@/components/os/um-toque";
 import { PendenciasDoMeuPapel } from "./PendenciasDoMeuPapel";
 import { MinhasComissoes } from "./MinhasComissoes";
 import { MinhaMeta } from "@/components/metas/minha-meta";
@@ -400,8 +401,9 @@ function LinhaOS({
         </span>
       </Link>
 
-      {(passo || impressao.length > 0) && (
-        <div className="flex flex-col gap-1.5 md:w-48 md:shrink-0">
+      {(passo || impressao.length > 0 || (quem?.podeFinalizar && abertos.length > 0)) && (
+        <div className="flex flex-col gap-1.5 md:w-56 md:shrink-0">
+          {quem && <BotoesTerminar abertos={abertos} />}
           {passo && (
             <>
             {/* Fora do Link (botão dentro de <a> é HTML inválido) e com stopPropagation
@@ -409,7 +411,7 @@ function LinhaOS({
             <Button
               type="button"
               variant={travada || passos?.impedimento ? "outline" : "default"}
-              className="h-11 w-full"
+              className={BOTAO_GRANDE}
               disabled={travada || Boolean(passos?.impedimento) || movendo}
               onClick={(e) => {
                 e.preventDefault();
