@@ -134,6 +134,13 @@
       "when": 1796697634444,
       "tag": "0018_senha_provisoria_some_sozinha",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796702154047,
+      "tag": "0019_comprovantes",
+      "breakpoints": true
     }
   ]
 }

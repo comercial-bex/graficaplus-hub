@@ -26036,6 +26036,10 @@ export type Database = {
           valor: number
         }[]
       }
+      comprovantes_para_conferir: {
+        Args: { p_orcamento_id?: string }
+        Returns: Json
+      }
       conciliar_extrato_com_pagamentos: {
         Args: { p_aplicar?: boolean }
         Returns: Json
@@ -26093,6 +26097,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      conferir_comprovante_do_orcamento: {
+        Args: { p_conferido?: boolean; p_id: string }
+        Returns: Json
       }
       conferir_retirada_compra: {
         Args: { p_id: string; p_obs?: string }
