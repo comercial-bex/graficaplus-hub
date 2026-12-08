@@ -7,9 +7,12 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth-context";
 import { mensagemErro } from "@/lib/erros";
 import { pedirEnvioDoComprovante, registrarComprovante, urlDoComprovante } from "@/lib/api/orcamento-comprovante.functions";
 import { problemaNoComprovante } from "@/domain/pagamento/comprovante";
+import { situacaoDoPagamento } from "@/domain/pagamento/conferencia";
+import { BotaoConferi, useConferenciaDeComprovantes } from "@/components/pagamento/conferencia-de-comprovantes";
 import { VisualizadorDeArquivo } from "@/components/arquivos/visualizador-de-arquivo";
 
 export type ComprovanteDoOrcamento = {
@@ -40,6 +43,13 @@ export function useComprovantesDoOrcamento(orcamentoId: string) {
 export function ComprovantesDoOrcamento({ orcamentoId, podeAnexar }: { orcamentoId: string; podeAnexar: boolean }) {
   const qc = useQueryClient();
   const lista = useComprovantesDoOrcamento(orcamentoId);
+  const { hasPermission } = useAuth();
+  const conferencia = useConferenciaDeComprovantes(
+    orcamentoId,
+    hasPermission("pagamentos.confirm") || hasPermission("financeiro.read"),
+  );
+  const grupo = conferencia.data?.[0];
+  const situacao = grupo ? situacaoDoPagamento(grupo) : null;
   const entrada = useRef<HTMLInputElement>(null);
   const [enviando, setEnviando] = useState(false);
   const [vendo, setVendo] = useState<{ titulo: string; nome: string; url: string } | null>(null);
@@ -79,7 +89,7 @@ export function ComprovantesDoOrcamento({ orcamentoId, podeAnexar }: { orcamento
   return (
     <div className="space-y-2" data-testid="comprovantes-do-orcamento">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium">Comprovante do pagamento</p>
+        <p className="text-base font-medium">Comprovante do pagamento</p>
         {podeAnexar && (
           <>
             <input
@@ -89,7 +99,7 @@ export function ComprovantesDoOrcamento({ orcamentoId, podeAnexar }: { orcamento
               className="hidden"
               onChange={(e) => e.target.files?.[0] && void enviar(e.target.files[0])}
             />
-            <Button type="button" size="sm" variant="outline" disabled={enviando} onClick={() => entrada.current?.click()}>
+            <Button type="button" variant="outline" className="min-h-11 text-base" disabled={enviando} onClick={() => entrada.current?.click()}>
               {enviando ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Paperclip className="mr-1.5 h-4 w-4" />}
               Anexar comprovante
             </Button>
@@ -97,26 +107,47 @@ export function ComprovantesDoOrcamento({ orcamentoId, podeAnexar }: { orcamento
         )}
       </div>
       {itens.length === 0 ? (
-        <p className="text-xs text-muted-foreground">Nenhum comprovante anexado. Pix pago por fora precisa do comprovante.</p>
+        <p className="text-base text-foreground">Nenhum comprovante anexado. Pix pago por fora precisa do comprovante.</p>
       ) : (
         <ul className="space-y-1">
-          {itens.map((c) => (
-            <li key={c.id} className="flex items-center justify-between gap-2 rounded border p-2 text-sm">
-              <span className="min-w-0 truncate">
-                {c.nome}{" "}
-                <Badge variant={c.origem === "cliente" ? "default" : "secondary"} className="ml-1 font-normal">
-                  {c.origem === "cliente" ? "enviado pelo cliente" : "anexado pela equipe"}
-                </Badge>
-                <span className="ml-2 text-xs text-muted-foreground">
-                  {new Date(c.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+          {itens.map((c) => {
+            const quem = grupo?.comprovantes.find((x) => x.id === c.id)?.conferido_por_nome;
+            return (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2 text-base">
+                <span className="min-w-0 break-words">
+                  {c.nome}{" "}
+                  <Badge variant={c.origem === "cliente" ? "default" : "secondary"} className="ml-1 text-base font-normal">
+                    {c.origem === "cliente" ? "enviado pelo cliente" : "anexado pela equipe"}
+                  </Badge>
+                  <span className="ml-2 text-base text-foreground">
+                    {new Date(c.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+                  </span>
+                  {c.conferido_em && (
+                    <span className="block text-base text-foreground">
+                      Conferido em {new Date(c.conferido_em).toLocaleDateString("pt-BR")}
+                      {quem ? ` por ${quem}` : ""}
+                    </span>
+                  )}
                 </span>
-              </span>
-              <Button type="button" size="sm" variant="ghost" aria-label="Ver o comprovante" onClick={() => void ver(c)}>
-                <Eye className="h-4 w-4" />
-              </Button>
-            </li>
-          ))}
+                <span className="flex items-center gap-2">
+                  <Button type="button" variant="ghost" className="min-h-11 min-w-11" aria-label="Ver o comprovante" onClick={() => void ver(c)}>
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                  <BotaoConferi id={c.id} conferido={!!c.conferido_em} />
+                </span>
+              </li>
+            );
+          })}
         </ul>
+      )}
+      {situacao && (
+        <p className="text-base text-foreground">
+          {situacao.texto}
+          {situacao.tipo !== "registrado" && hasPermission("pagamentos.confirm") && " Conferi não registra pagamento."}
+        </p>
+      )}
+      {conferencia.isError && (
+        <p className="text-base text-destructive">Não consegui ver se já há pagamento: {mensagemErro(conferencia.error)}</p>
       )}
       <VisualizadorDeArquivo alvo={vendo} onFechar={() => setVendo(null)} />
     </div>

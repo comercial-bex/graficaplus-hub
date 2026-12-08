@@ -18,6 +18,7 @@ import { useAuth } from "@/lib/auth-context";
 import { mensagemErro } from "@/lib/erros";
 import { invalidarPainelDoCaixa } from "@/lib/invalidar-caixa";
 import { SectionHeader } from "@/components/bex/SectionHeader";
+import { ComprovantesAConferir } from "@/components/pagamento/conferencia-de-comprovantes";
 import { KpiCard } from "@/components/bex/KpiCard";
 import { StatusChip } from "@/components/bex/StatusChip";
 import { Card, CardContent } from "@/components/ui/card";
@@ -318,6 +319,8 @@ function AReceberPage() {
         toast.success(n ? `Parcela ${n} recebida` : "Parcela recebida");
       }
       qc.invalidateQueries({ queryKey: ["contas-a-receber"] });
+      // A conferência de comprovante diz se já há pagamento: a baixa muda a frase.
+      qc.invalidateQueries({ queryKey: ["orcamento-comprovantes"] });
       // O painel de pendências usa a chave longa; a curta fica aqui porque é a
       // combinada com as outras telas desta onda.
       qc.invalidateQueries({ queryKey: ["pendencias"] });
@@ -430,6 +433,8 @@ function AReceberPage() {
           tone="muted"
         />
       </div>
+
+      <ComprovantesAConferir />
 
       {!podeDarBaixa && (
         <p className="text-sm text-muted-foreground">

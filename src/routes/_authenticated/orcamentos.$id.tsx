@@ -1637,8 +1637,8 @@ function OrcamentoDetailPage() {
           </p>
         )}
         {comprovanteDoCliente && (
-          <p className="md:pl-12 text-xs text-amber-500">
-            O cliente enviou um comprovante de pagamento. Confira em Condições, na parte do Pix, e marque como recebido.
+          <p className="md:pl-12 text-base text-foreground">
+            {hasPermission("pagamentos.confirm") ? "O cliente enviou um comprovante. Em Condições, na parte do Pix, veja o arquivo e toque em Conferi. Se o dinheiro chegou, marque também 'O Pix chegou' (ou dê a baixa): Conferi não registra pagamento." : "O cliente enviou um comprovante. O financeiro ainda não conferiu."}
           </p>
         )}
         {(condicao as any)?.pix_enviado && !(condicao as any)?.pix_recebido && !fechado && (
