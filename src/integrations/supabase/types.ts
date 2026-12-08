@@ -25397,6 +25397,22 @@ export type Database = {
         Returns: boolean
       }
       _apply_pending_migration: { Args: { p_sql: string }; Returns: undefined }
+      _carteira_exigir_gestor: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      _carteira_itens: {
+        Args: { p_de: string }
+        Returns: {
+          id: string
+          tipo: string
+        }[]
+      }
+      _carteira_pode_receber: { Args: { p_usuario: string }; Returns: boolean }
+      _carteira_trocar_vendedor_do_orcamento: {
+        Args: { p_de: string; p_id: string; p_para: string }
+        Returns: boolean
+      }
       _citacao_no_texto: { Args: { p_usuario: string }; Returns: string }
       _contexto_conta_pagar: { Args: { p_conta_id: string }; Returns: Json }
       _custo_texto_limpo: { Args: { p_texto: string }; Returns: string }
@@ -25961,6 +25977,8 @@ export type Database = {
         Args: { p_fim?: string; p_inicio?: string }
         Returns: Json
       }
+      carteira_pessoas: { Args: Record<PropertyKey, never>; Returns: Json }
+      carteira_previa: { Args: { p_de: string }; Returns: Json }
       catalogo_adicionar_ao_orcamento: {
         Args: {
           p_cliente_id?: string
@@ -26338,6 +26356,10 @@ export type Database = {
       }
       desconto_situacao_interna: {
         Args: { p_informado?: number; p_modo?: string; p_orcamento_id: string }
+        Returns: Json
+      }
+      desfazer_transferencia_de_carteira: {
+        Args: { p_registro: string }
         Returns: Json
       }
       eh_gestor: { Args: { p_usuario: string }; Returns: boolean }
@@ -27916,6 +27938,10 @@ export type Database = {
           status_producao: Database["public"]["Enums"]["status_os"]
           tipo: string
         }[]
+      }
+      transferir_carteira: {
+        Args: { p_assinatura: string; p_de: string; p_para: string }
+        Returns: Json
       }
       triagem_aplicar: {
         Args: { p_resultado: Json; p_triagem_id: string; p_versao: number }
