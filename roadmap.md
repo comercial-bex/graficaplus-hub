@@ -1,5 +1,10 @@
 # Roadmap
 
+## Adesivo impresso: um produto, dois preços (10/12)
+- [x] "Adesivo vinil branco impresso" virou "Adesivo impresso" (migração `20261210100000_adesivo_impresso_nome_do_produto.sql`). Era UM produto (SKU ADE-VIN) com dois preços, o de balcão e o da tabela do parceiro, que o WhatsApp chama de "Adesivo TOP"; a tela mostrava o mesmo nome com um valor numa tabela e outro na outra, e parecia que eram dois produtos. O dono confirmou: é o mesmo adesivo, só mais barato para o parceiro. A migração só troca o nome, deixa uma nota interna ("na tabela do parceiro é o Adesivo TOP") e acrescenta apelidos (adesivo top, adesivo vinil branco, vinil branco impresso e o nome antigo) para a busca, o Orçamento com IA e o atendente do WhatsApp acharem o produto por qualquer nome que a equipe use. Confere dentro da migração que nenhum preço, custo, margem ou situação mudou.
+- [x] O cartão "Branco TOP" do "Material do adesivo" casa o produto pelo NOME; passou a aceitar os dois (`tambemChamado`), então a ordem de publicar a tela e aplicar a migração não faz o cartão sumir. Os 66 itens de orçamento, 25 de OS, versões e mensagens que já trazem o nome antigo NÃO foram reescritos: é o que foi mostrado ao cliente.
+- Visto ao ensaiar: o preço de parceiro do produto já estava em R$ 40,90 nos dois degraus (alterado em 10/12/2026 às 12h54, não por esta migração); o balcão segue em R$ 69,90. Em aberto: "Adesivo impresso + recorte" (R$ 44,90 do WhatsApp) está ligado ao "Adesivo vinil recortado", que no cadastro é vinil de recorte eletrônico, cor sólida; falta o dono dizer a qual produto esse preço pertence.
+
 ## Verificação de tipos após a migração telas (08/12)
 - [x] Corrigida a expansão excessiva de tipos nas consultas de WhatsApp, A receber e Relatórios, preservando o cliente e as permissões; verificação automática sem erros e 3 testes de ligação dos métodos aprovados.
 

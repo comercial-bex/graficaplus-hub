@@ -24,7 +24,7 @@ const prod = (p: Partial<Produto>): Produto => ({
 
 describe("impressão em bobina", () => {
   it("lona e adesivo impresso vão para a impressora", () => {
-    for (const nome of ["Lona 280g impressa", "Adesivo vinil branco impresso", "Fachada luminosa em lona"]) {
+    for (const nome of ["Lona 280g impressa", "Adesivo impresso", "Adesivo vinil branco impresso", "Fachada luminosa em lona"]) {
       const s = sugerirMaquina(prod({ nome, categoria: "impressao_grande_formato" }), PARQUE);
       expect(s.tipo === "maquina" && s.maquinaId).toBe("i");
     }
