@@ -15,9 +15,20 @@ describe("finalizar a OS, guiado", () => {
     expect(avisoDoStatus("aguardando_entrega")).toBe("os_pronta_entrega");
     expect(avisoDoStatus("concluido")).toBe("os_concluida");
   });
-  it("mostra as travas do banco antes e não deixa concluir com trava", () => {
+  it("mostra as travas do banco PARA O CAMINHO ESCOLHIDO e não deixa confirmar com trava", () => {
     expect(DIALOGO).toContain("os_bloqueios_para");
-    expect(DIALOGO).toContain('caminho === "concluir" && (travas.data?.length ?? 0) > 0');
+    // OS 238 (10/12/2026): antes lia sempre "concluido" e dizia que retirada/entrega estavam liberadas.
+    expect(DIALOGO).toContain("novo_status: statusDoCaminho");
+    expect(DIALOGO).not.toContain('novo_status: "concluido"');
+    expect(DIALOGO).not.toContain("segue liberado");
+    expect(DIALOGO).toContain("const bloqueado = (travas.data?.length ?? 0) > 0;");
+  });
+  it("a trava de atendimento traz a saída: o gestor valida ali, os outros pedem ao gestor", () => {
+    expect(DIALOGO).toContain("acaoDaTrava(b.codigo, hasRole(\"gestor\"))");
+    expect(DIALOGO).toContain("<ValidarAtendimento");
+    expect(DIALOGO).toContain('<PedirAoGestor osId={osId} assunto="atendimento"');
+    // depois de validar, a conferência das travas é refeita
+    expect(DIALOGO).toContain("aoValidar={() => void travas.refetch()}");
   });
   it("o dinheiro só aparece para quem vê preço", () => {
     expect(DIALOGO).toContain("canSeePrices");

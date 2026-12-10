@@ -164,7 +164,16 @@ function EscolherPessoa({
  * Atendimento validado
  * ------------------------------------------------------------------ */
 
-export function ValidarAtendimento({ os, rotulo = "Validar atendimento" }: { os: OsResumo; rotulo?: string }) {
+export function ValidarAtendimento({
+  os,
+  rotulo = "Validar atendimento",
+  aoValidar,
+}: {
+  os: OsResumo;
+  rotulo?: string;
+  /** Depois que o banco gravou a validação (o diálogo de finalizar refaz a conferência das travas). */
+  aoValidar?: () => void;
+}) {
   const [aberto, setAberto] = useState(false);
   return (
     <>
@@ -172,7 +181,7 @@ export function ValidarAtendimento({ os, rotulo = "Validar atendimento" }: { os:
         <BadgeCheck className="mr-1.5 h-3.5 w-3.5" aria-hidden />
         {rotulo}
       </Button>
-      <ValidarAtendimentoDialog os={os} aberto={aberto} onAberto={setAberto} />
+      <ValidarAtendimentoDialog os={os} aberto={aberto} onAberto={setAberto} aoValidar={aoValidar} />
     </>
   );
 }
@@ -181,10 +190,12 @@ export function ValidarAtendimentoDialog({
   os,
   aberto,
   onAberto,
+  aoValidar,
 }: {
   os: OsResumo;
   aberto: boolean;
   onAberto: (aberto: boolean) => void;
+  aoValidar?: () => void;
 }) {
   const invalidar = useInvalidarQuadro();
   const equipe = useEquipeDaProducao(aberto);
@@ -214,6 +225,7 @@ export function ValidarAtendimentoDialog({
         description: "A OS foi para “Atendimento validado” e o grupo da equipe recebeu o aviso.",
       });
       invalidar();
+      aoValidar?.();
       onAberto(false);
     },
     onError: (e) => setRecusa(textoDaRecusa(e)),
