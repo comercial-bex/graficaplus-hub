@@ -43,7 +43,7 @@ describe("tipos e variações", () => {
     for (const n of [
       "Lona 280g impressa",
       "Lona 440g reforçada impressa",
-      "Adesivo vinil branco impresso",
+      "Adesivo impresso",
       "Banner com bastão e corda",
     ]) {
       expect(nomes).toContain(n);

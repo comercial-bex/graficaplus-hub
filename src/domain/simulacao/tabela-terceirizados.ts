@@ -63,7 +63,7 @@ export const TABELA_DE_TERCEIRIZADOS: readonly ProdutoDaTabela[] = [
     precoM2: 29.9,
     precoM2Acima: 27.9,
     material: "vinil_branco",
-    noCatalogo: "Adesivo vinil branco impresso",
+    noCatalogo: "Adesivo impresso",
   },
   {
     chave: "adesivo_recorte",
@@ -182,7 +182,7 @@ export function precoDoM2(p: ProdutoDaTabela, areaM2: number): number {
  */
 export const PRECO_DO_PARCEIRO_NO_SISTEMA: Record<string, number> = {
   // Desde a migração 20261025200000 o sistema cobra o preço da tabela (e a faixa acima de 6 m²).
-  "Adesivo vinil branco impresso": 29.9,
+  "Adesivo impresso": 29.9,
   "Adesivo vinil recortado": 44.9,
   "Adesivo perfurado (one way)": 54.9,
   "Banner com bastão e corda": 37.9,

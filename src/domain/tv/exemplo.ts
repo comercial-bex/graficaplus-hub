@@ -137,7 +137,7 @@ export const EXEMPLO_CHEIO: PainelDaOficina = {
           },
           {
             os_numero: 214,
-            produto: "Adesivo vinil branco impresso",
+            produto: "Adesivo impresso",
             item: "produto",
             itens_na_os: 2,
             dias_atraso: null,
