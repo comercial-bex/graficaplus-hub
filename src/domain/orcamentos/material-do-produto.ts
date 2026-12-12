@@ -8,7 +8,16 @@
  * custo, área mínima e tamanhos vêm do produto escolhido — nenhum preço novo nasce aqui.
  */
 
-export type VarianteDeMaterial = { nome: string; rotulo: string };
+export type VarianteDeMaterial = {
+  nome: string;
+  rotulo: string;
+  /**
+   * Nomes que este produto já teve ou tem no catálogo de uma cópia antiga. O cartão continua aparecendo se o catálogo ainda
+   * trouxer um deles: o nome do produto muda no banco e a tela publicada não precisa mudar no mesmo minuto (10/12/2026, o
+   * "Adesivo vinil branco impresso" virou "Adesivo impresso").
+   */
+  tambemChamado?: readonly string[];
+};
 
 export type FamiliaDeMaterial = {
   chave: string;
@@ -32,7 +41,7 @@ export const FAMILIAS_DE_MATERIAL: readonly FamiliaDeMaterial[] = [
     titulo: "Material do adesivo",
     variantes: [
       { nome: "Adesivo PROMO", rotulo: "Promo" },
-      { nome: "Adesivo vinil branco impresso", rotulo: "Branco TOP" },
+      { nome: "Adesivo impresso", rotulo: "Branco TOP", tambemChamado: ["Adesivo vinil branco impresso"] },
       { nome: "Adesivo transparente", rotulo: "Transparente" },
       { nome: "Adesivo fosco", rotulo: "Fosco" },
       { nome: "Adesivo blackout", rotulo: "Blackout" },
@@ -50,6 +59,9 @@ export const FAMILIAS_DE_MATERIAL: readonly FamiliaDeMaterial[] = [
 
 const chaveDoNome = (n: string) => n.trim().toLowerCase();
 
+/** O nome da variação e os que ela já teve, na chave de comparação. */
+const chavesDaVariante = (v: VarianteDeMaterial): string[] => [v.nome, ...(v.tambemChamado ?? [])].map(chaveDoNome);
+
 export type OpcaoDeMaterial<T> = { produto: T; rotulo: string; atual: boolean };
 
 /**
@@ -63,13 +75,14 @@ export function variantesDoMaterial<T extends { nome: string }>(
   if (!nomeAtual) return null;
   const atual = chaveDoNome(nomeAtual);
   const familia = FAMILIAS_DE_MATERIAL.find((f) =>
-    f.variantes.some((v) => chaveDoNome(v.nome) === atual),
+    f.variantes.some((v) => chavesDaVariante(v).includes(atual)),
   );
   if (!familia) return null;
   const opcoes: OpcaoDeMaterial<T>[] = [];
   for (const v of familia.variantes) {
-    const produto = catalogo.find((p) => chaveDoNome(p.nome) === chaveDoNome(v.nome));
-    if (produto) opcoes.push({ produto, rotulo: v.rotulo, atual: chaveDoNome(v.nome) === atual });
+    const chaves = chavesDaVariante(v);
+    const produto = catalogo.find((p) => chaves.includes(chaveDoNome(p.nome)));
+    if (produto) opcoes.push({ produto, rotulo: v.rotulo, atual: chaves.includes(atual) });
   }
   return opcoes.length >= 2 ? { titulo: familia.titulo, opcoes } : null;
 }

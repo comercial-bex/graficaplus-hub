@@ -75,10 +75,16 @@ describe("editar um item com área mínima não infla o preço", () => {
 describe("o formulário", () => {
   const F = readFileSync("src/routes/_authenticated/orcamentos.$id.tsx", "utf8");
 
+  // O campo e a conta saíram da rota em 07/12/2026 (teto de linhas).
+  const CAMPO = readFileSync("src/components/orcamento/campo-do-custo-do-item.tsx", "utf8");
+  const CONTA = readFileSync("src/domain/orcamentos/custo-do-item.ts", "utf8");
+
   it("com medida, o campo é Custo/m² e o custo da peça é derivado", () => {
-    expect(F).toContain('{custoPorArea ? "Custo/m²" : "Custo un."}');
-    expect(F).toContain("custoDaPecaPorArea(dimensoesForm, paraNumero(form.custo_m2), form.area_minima)");
-    expect(F).toContain("value={custoPorArea ? custoM2NoCampo : form.custo_unitario}");
+    expect(CAMPO).toContain('{conta.porArea ? "Custo/m²" : "Custo un."}');
+    expect(CAMPO).toContain("value={conta.noCampo}");
+    expect(CONTA).toContain("custoDaPecaPorArea(dimensoes, paraNumero(form.custo_m2), form.area_minima)");
+    expect(F).toContain("<CampoDoCustoDoItem");
+    expect(F).toContain("const custoUnitarioForm = custo.unitario;");
   });
 
   it("produto por área traz o custo como custo/m²; editar e a calculadora voltam o custo/m² embutido", () => {
@@ -89,8 +95,8 @@ describe("o formulário", () => {
   });
 
   it("o banco recebe o custo da PEÇA (custo_m2 nunca vai ao banco)", () => {
-    expect(F).toContain("campos.custo_unitario = custoUnitarioForm;");
-    expect(F).toContain("custo_unitario: custoUnitarioForm,");
+    expect(F).toContain("camposDoCustoNaEdicao(form, custoUnitarioForm, canSeeFinancials)");
+    expect(F).toContain("...camposDoCustoNoItemNovo(form, custoUnitarioForm),");
     const campos = F.slice(F.indexOf("const campos: Record<string, unknown> = {"), F.indexOf("setSalvandoItem(true);"));
     expect(campos).not.toContain("custo_m2");
   });

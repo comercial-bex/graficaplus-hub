@@ -526,6 +526,10 @@ export const dicas = {
     menu: "Pedidos de mudança de preço, com o piso e a margem em barras, para aprovar ou recusar.",
     tela: "Cada cartão é um produto com um pedido de mudança de preço. Nenhum pedido nasce sozinho quando um preço cai. Cada pedido vem de uma proposta registrada pela equipe técnica ou do botão Propor preço em Preços por produto. Três barras na mesma escala mostram o piso da margem, a margem de hoje e a margem se o preço novo for aprovado. Vermelho é margem abaixo do mínimo do produto, amarelo é menos de cinco pontos acima dele e verde é cinco pontos ou mais acima. Toque no ponto de interrogação de cada barra para ler o que ela quer dizer. Aprovar grava o preço novo no produto e não mexe em orçamento. Recusar pede o motivo. Só administrador e gerente decidem; quem não vê custo não abre a tela.",
   },
+  "/transferir-carteira": {
+    menu: "Passar o que está em aberto de uma pessoa da equipe para outra.",
+    tela: "Escolha de quem sai e quem recebe, confira as listas e só então confirme. Passam os clientes, os orçamentos em rascunho ou enviados, os leads em aberto, as conversas abertas e as tarefas por fazer. Orçamento aprovado, convertido, recusado ou vencido, ordens de serviço e histórico continuam como estão. Nenhum preço muda e nenhuma mensagem é enviada. Cada transferência fica registrada e pode ser desfeita no fim da tela. Só administrador e gestor.",
+  },
   "/vendas-diretas": {
     menu: "Compras dos parceiros direto com a gráfica.",
     tela: "Cada compra direta de parceiro, com o total recalculado pela tabela do nível dele e a forma de pagamento: sinal de 50% (metade agora, restante na entrega) ou à vista. Com OS aberta, o link leva à produção; sem OS, converta o pedido em Orçamentos.",

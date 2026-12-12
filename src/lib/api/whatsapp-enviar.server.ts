@@ -178,11 +178,12 @@ type SituacaoDoTokenNoBanco = "sem_segredo" | "configurado" | "confere" | "nao_c
  * respondeu.
  */
 async function situacaoDoTokenNoBanco(token: string | null): Promise<SituacaoDoTokenNoBanco | null> {
-  // A função é nova e o types.ts gerado ainda não a conhece.
-  const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
+  // Limita a assinatura antes do bind, sem expandir todo o catálogo de RPCs.
+  type RpcDoToken = (
     nome: string,
     args: Record<string, unknown>,
   ) => Promise<{ data: unknown; error: { message: string } | null }>;
+  const rpc = (supabaseAdmin as unknown as { rpc: RpcDoToken }).rpc.bind(supabaseAdmin);
   const { data, error } = await rpc("whatsapp_despachante_token_situacao", { p_token: token });
   if (error) return null;
   return data === "sem_segredo" || data === "configurado" || data === "confere" || data === "nao_confere"

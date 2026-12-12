@@ -141,7 +141,8 @@ describe("a tela do item e o banco", () => {
     for (const v of ["orcamento_itens", "orcamento_itens_operacional", "orcamento_itens_comercial", "orcamento_itens_financeiro"]) {
       const inicio = tipos.indexOf(`      ${v}: {`);
       expect(inicio, v).toBeGreaterThan(0);
-      expect(tipos.slice(inicio, inicio + 2600).includes("respostas: Json"), v).toBe(true);
+      // o gerador do Lovable passou a escrever NonNullable<Json> em coluna NOT NULL (08/12/2026)
+      expect(/respostas: (NonNullable<Json>|Json)/.test(tipos.slice(inicio, inicio + 2600)), v).toBe(true);
     }
   });
 });

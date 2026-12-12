@@ -4,11 +4,13 @@ Escritas a partir da simulação de balcão ([simulacao-balcao-2026-10-24.md](si
 
 ## 1. Preço da tabela
 
+> **Atualização de 10/12/2026.** (1) O "Adesivo TOP" da tabela do WhatsApp e o "Adesivo impresso" do sistema são o MESMO produto (SKU ADE-VIN), só com preço de parceiro menor que o de balcão: o dono confirmou e o produto foi renomeado de "Adesivo vinil branco impresso" para "Adesivo impresso" (migração 20261210100000; o material, vinil branco brilho, é um campo à parte). Os valores da tabela acima são os de 24/10/2026: o cadastro de produtos é quem manda, e em 10/12/2026 ele já mostrava R$ 40,90 de parceiro nos dois degraus (alterado às 12h54 daquele dia). (2) "Adesivo impresso + recorte" (R$ 44,90) continua ligado ao "Adesivo vinil recortado", que no cadastro é vinil de recorte eletrônico, cor sólida; se o preço do WhatsApp é de adesivo impresso e recortado, essa ligação merece conferência do dono.
+
 O sistema cobra do parceiro o preço da tabela publicada, que é o que a Bex já cobra por fora. Vale para os produtos que já existem no sistema:
 
 | Tabela do WhatsApp | Produto no sistema | R$/m² | Acima de 6 m² (na linha) |
 |---|---|---:|---:|
-| Adesivo TOP | Adesivo vinil branco impresso | 29,90 | 27,90 |
+| Adesivo TOP | Adesivo impresso (antes "Adesivo vinil branco impresso") | 29,90 | 27,90 |
 | Adesivo impresso + recorte | Adesivo vinil recortado | 44,90 | 41,90 |
 | Adesivo perfurado TOP | Adesivo perfurado (one way) | 54,90 | 52,90 |
 | Banner | Banner com bastão e corda | 37,90 | — |

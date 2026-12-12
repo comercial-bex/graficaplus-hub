@@ -84,6 +84,8 @@ import { MaterialPorFormula, useCustoDosMateriais, useFormulasDoProduto, useTerc
 import { custoDasFormulas, formulasParaGravar, materiaisPorFormula, medidasDoItem, type LeituraDasFormulas } from "@/domain/orcamentos/material-por-formula";
 import { AVISO_FORMULAS_FALTANDO, copiaDaCobranca, copiaDoItem, formulasParaCopiar } from "@/domain/orcamentos/copia-de-item";
 import { custoDosTerceirizados } from "@/domain/orcamentos/terceirizados";
+import { camposDoCustoNaEdicao, camposDoCustoNoItemNovo, contaDoCustoDoItem, itemGravadoDe, type CustoDigitado, type ItemGravado } from "@/domain/orcamentos/custo-do-item";
+import { CampoDoCustoDoItem } from "@/components/orcamento/campo-do-custo-do-item";
 import { fraseDoPrecoEspecial, precoDoProdutoNoItem } from "@/domain/precos/preco-especial-do-cliente";
 import {
   CobrancaDasRespostas,
@@ -148,7 +150,6 @@ import { bloqueioDeAreaSemPreco } from "@/domain/orcamentos/trava-de-area-sem-pr
 import {
   areaCobrada,
   areaUnitaria,
-  custoDaPecaPorArea,
   custoM2Implicito,
   descreverMetragem,
   ehUnidadeDeArea,
@@ -244,6 +245,8 @@ const itemVazio = {
   // Item com medida: o custo é digitado por m², como o preço, e o da peça sai
   // da área cobrada. Vazio = o custo da peça vale como está (custo_unitario).
   custo_m2: "",
+  // O que a pessoa fez no custo nesta edição. Nulo = não mexeu, e o banco decide.
+  custo_digitado: null as CustoDigitado,
   produto_id: null as string | null,
   area_minima: null as number | null,
   margem_minima: null as number | null,
@@ -304,7 +307,7 @@ function OrcamentoDetailPage() {
   // Artes do item ainda não gravado: já estão no Storage, esperando o item.
   const [layoutsRascunho, setLayoutsRascunho] = useState<LayoutRascunho[]>([]);
   // Item em edição: o mesmo formulário, preenchido, com "Salvar alterações".
-  const [editando, setEditando] = useState<{ id: string; numero: number } | null>(null);
+  const [editando, setEditando] = useState<{ id: string; numero: number; gravado: ItemGravado } | null>(null);
   const [novoItemAberto, setNovoItemAberto] = useState(false);
   const continuarLancando = useRef(false);
   // Passos da janela "Novo item": a escolha diz se está no tipo (1) ou no produto (2);
@@ -695,14 +698,12 @@ function OrcamentoDetailPage() {
   // preço). Era o custo/m² do produto comparado ao preço da PEÇA: placa de
   // R$ 11,25 com "custo" de R$ 78,00 e margem de −593%.
   const custoPorArea = vendidoPorArea;
-  const custoUnitarioForm =
-    custoPorArea && form.custo_m2.trim() !== ""
-      ? custoDaPecaPorArea(dimensoesForm, paraNumero(form.custo_m2), form.area_minima)
-      : paraNumero(form.custo_unitario);
-  const custoM2NoCampo =
-    form.custo_m2.trim() !== ""
-      ? form.custo_m2
-      : String(custoM2Implicito(dimensoesForm, paraNumero(form.custo_unitario), form.area_minima) ?? "");
+  // Sem digitar, quem decide o custo é o banco: a tela mostra a conta que ele vai fazer (custo-do-item.ts).
+  const custo = contaDoCustoDoItem({
+    form, gravado: editando?.gravado ?? null, orcamento: orc,
+    produto: produtoDoForm, dimensoes: dimensoesForm, precoM2: precoM2Form,
+  });
+  const custoUnitarioForm = custo.unitario;
   // A margem na hora conta o material por fórmula junto: é o que o banco vai somar ao custo do item.
   const margemItem =
     valorUnitarioEfetivo > 0
@@ -801,6 +802,7 @@ function OrcamentoDetailPage() {
       valor_unitario: atual.produto_id ? "0" : atual.valor_unitario,
       custo_unitario: atual.produto_id ? "0" : atual.custo_unitario,
       custo_m2: atual.produto_id ? "" : atual.custo_m2,
+      custo_digitado: atual.produto_id ? null : atual.custo_digitado,
     }));
   }
 
@@ -871,7 +873,7 @@ function OrcamentoDetailPage() {
     setItemLivre(!i.produto_id);
     setMedidasAbertas(false);
     setQuantidadesAoEditar(i.id as string);
-    setEditando({ id: i.id as string, numero });
+    setEditando({ id: i.id as string, numero, gravado: itemGravadoDe(i, dims, areaMinima) });
     setPassoDoDetalhe(3);
     setNovoItemAberto(true);
   }
@@ -1015,7 +1017,6 @@ function OrcamentoDetailPage() {
       tipo_produto: form.tipo_produto.trim() || null,
       especificacao: form.especificacao.trim() || null,
       produto_id: form.produto_id,
-      origem_calculo: form.origem_calculo,
     };
     // Sem o catálogo carregado não dá para saber se é instalação: não mexe no vínculo gravado.
     if (!form.produto_id || catalogo.produtos.length > 0) {
@@ -1031,14 +1032,7 @@ function OrcamentoDetailPage() {
       let itemSalvoId: string;
       if (editando) {
         itemSalvoId = editando.id;
-        // Na edição, custo só vai quando quem edita enxerga custo: o vendedor
-        // gravaria 0 por cima do custo que o financeiro calculou.
-        if (canSeeFinancials) {
-          campos.custo_unitario = custoUnitarioForm;
-          campos.custo_previsto = form.custo_previsto ?? 0;
-          campos.margem_prevista = form.margem_prevista;
-          campos.parametros = form.parametros ?? {};
-        }
+        Object.assign(campos, camposDoCustoNaEdicao(form, custoUnitarioForm, canSeeFinancials));
         const { data, error } = await (supabase as any)
           .from("orcamento_itens")
           .update(campos)
@@ -1055,7 +1049,7 @@ function OrcamentoDetailPage() {
             orcamento_id: id,
             ordem: itens.length,
             valor_unitario: canSeePrices ? valorUnitarioEfetivo : 0,
-            custo_unitario: custoUnitarioForm,
+            ...camposDoCustoNoItemNovo(form, custoUnitarioForm),
             arquivo_id: layoutsRascunho[0]?.arquivo_id ?? null,
             // `custo_previsto` e `parametros` são NOT NULL com padrão no banco,
             // e o formulário começa os dois em null (só o motor de custo os
@@ -1218,7 +1212,8 @@ function OrcamentoDetailPage() {
           materiaisPorFormula: formulas.porItem.get(item.id),
         }),
       );
-      const { error } = await (supabase as any).from("orcamento_itens").insert(linhas);
+      // Nem toda linha leva custo (o que veio do cadastro fica de fora): sem isto o lote grava NULL na coluna que falta.
+      const { error } = await (supabase as any).from("orcamento_itens").insert(linhas, { defaultToNull: false });
       if (error) return toast.error(mensagemErro(error));
       toast.success(`Itens do orçamento #${base.numero} copiados. Confira medidas e preços.`);
       await qc.invalidateQueries({ queryKey: ["orc-itens", id] });
@@ -1637,8 +1632,8 @@ function OrcamentoDetailPage() {
           </p>
         )}
         {comprovanteDoCliente && (
-          <p className="md:pl-12 text-xs text-amber-500">
-            O cliente enviou um comprovante de pagamento. Confira em Condições, na parte do Pix, e marque como recebido.
+          <p className="md:pl-12 text-base text-foreground">
+            {hasPermission("pagamentos.confirm") ? "O cliente enviou um comprovante. Em Condições, na parte do Pix, veja o arquivo e toque em Conferi. Se o dinheiro chegou, marque também 'O Pix chegou' (ou dê a baixa): Conferi não registra pagamento." : "O cliente enviou um comprovante. O financeiro ainda não conferiu."}
           </p>
         )}
         {(condicao as any)?.pix_enviado && !(condicao as any)?.pix_recebido && !fechado && (
@@ -2122,34 +2117,11 @@ function OrcamentoDetailPage() {
                           </>
                         )}
                         {canSeeFinancials && (
-                          <div className="col-span-6 md:col-span-3">
-                            <div className="flex items-center justify-between gap-1">
-                              <Label htmlFor="item-custo-un">{custoPorArea ? "Custo/m²" : "Custo un."}</Label>
-                              {/* Material, máquina e mão de obra viram custo com a conta à vista. */}
-                              <button
-                                type="button"
-                                className="text-xs text-link hover:underline"
-                                onClick={() => setCalculadoraAberta(true)}
-                              >
-                                calcular
-                              </button>
-                            </div>
-                            <Input
-                              id="item-custo-un"
-                              type="number"
-                              step="0.01"
-                              inputMode="decimal"
-                              value={custoPorArea ? custoM2NoCampo : form.custo_unitario}
-                              onChange={(e) =>
-                                // Digitou à mão: o custo deixa de ser "calculado".
-                                setForm(
-                                  custoPorArea
-                                    ? { ...form, custo_m2: e.target.value, origem_calculo: "manual" }
-                                    : { ...form, custo_unitario: e.target.value, origem_calculo: "manual" },
-                                )
-                              }
-                            />
-                          </div>
+                          <CampoDoCustoDoItem
+                            conta={custo}
+                            onCalcular={() => setCalculadoraAberta(true)}
+                            onMudar={(mudanca) => setForm((atual) => ({ ...atual, ...mudanca }))}
+                          />
                         )}
                         {canSeePrices && (
                           <div className="col-span-6 md:col-span-3">
@@ -2272,6 +2244,7 @@ function OrcamentoDetailPage() {
                             margem_prevista: resultado.margemPct,
                             parametros: parametros as unknown as Record<string, unknown>,
                             origem_calculo: "motor",
+                            custo_digitado: "motor",
                             // Só sugere preço em campo ainda no zero: sobrescrever preço
                             // já negociado com o cliente é pior que não sugerir nada.
                             valor_unitario:

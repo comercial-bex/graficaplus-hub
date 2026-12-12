@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -53,6 +54,7 @@ type Movimentacao = {
   motivo: string | null;
   material_nome: string;
   lote_codigo: string | null;
+  os_id: string | null;
   os_numero: number | null;
   usuario_nome: string | null;
 };
@@ -313,7 +315,11 @@ function MovimentacoesPage() {
                       {Number(m.quantidade).toLocaleString("pt-BR")} {m.unidade ?? ""}
                     </TableCell>
                     <TableCell>
-                      {m.os_numero ? `#${m.os_numero}` : <span className="text-muted-foreground">—</span>}
+                      {m.os_numero ? (
+                        <LinkDoRegistro tipo="os" id={m.os_id}>{`#${m.os_numero}`}</LinkDoRegistro>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
                     </TableCell>
                     <TableCell className="text-sm">
                       {m.usuario_nome ?? <span className="text-muted-foreground">—</span>}

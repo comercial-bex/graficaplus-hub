@@ -74,7 +74,7 @@ export const TIPOS_DE_BASE: readonly TipoDeBase[] = [
         chave: "branco",
         titulo: "Vinil branco",
         detalhe: "impresso",
-        nome: "Adesivo vinil branco impresso",
+        nome: "Adesivo impresso",
         familia: "Adesivos impressos",
         codigo: "VIN",
         palavrasDoMaterial: ["vinil", "branco"],

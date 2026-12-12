@@ -246,6 +246,7 @@ const COBRA_RPC: Record<string, string[]> = {
   conciliar_transacao: ["pagamentos.confirm"],
   comissoes_pagar: ["pagamentos.confirm"],
   portal_conferir_comprovante: ["pagamentos.confirm"],
+  conferir_comprovante_do_orcamento: ["pagamentos.confirm"],
   // Contas a pagar, fase 1 (migração 20261116160000). Estornar e remover anexo são só do admin
   // (PAPEL, não chave): conferidos em contas-a-pagar-fase-1.test.ts.
   pagar_conta_pagar: ["pagamentos.confirm"],

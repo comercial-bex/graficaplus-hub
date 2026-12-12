@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -152,7 +153,10 @@ export function UsoDasImpressoras({ jobs }: { jobs: any[] }) {
               <div key={o.id} className="flex items-center justify-between gap-2 rounded border p-2">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-medium">
-                    OS #{o.numero ?? "—"} · {o.titulo}
+                    <LinkDoRegistro tipo="os" id={o.id}>
+                      OS #{o.numero ?? "—"}
+                    </LinkDoRegistro>{" "}
+                    · {o.titulo}
                   </div>
                   <div className="text-xs text-muted-foreground">
                     {o.planejados} job(s) planejado(s) · hoje em: {[...o.maquinas].join(", ")}

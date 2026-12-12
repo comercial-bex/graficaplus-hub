@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
 import { Badge } from "@/components/ui/badge";
 import { DicaIcone } from "@/components/bex/Dica";
 import { dicaCampo } from "@/lib/dicas";
@@ -19,6 +20,7 @@ import { ehLeadParceiro, filtrarParceiros } from "@/domain/crm/tipo-do-lead";
 
 export type LeadDoCartao = LeadDoQuadro & {
   nome: string;
+  cliente_id?: string | null;
   campanha: string | null;
   dias_parado: number;
   prazo: string | null;
@@ -144,7 +146,11 @@ export function QuadroDeLeads({
                         key={l.lead_id}
                         className={`rounded-md border bg-card p-2 text-sm shadow-sm ${ehLeadParceiro(l.tipo) ? "border-l-4 border-l-lead-parceiro" : ""}`}
                       >
-                        <div className="font-medium leading-tight">{l.nome}</div>
+                        <div className="font-medium leading-tight">
+                          <LinkDoRegistro tipo="cliente" id={l.cliente_id}>
+                            {l.nome}
+                          </LinkDoRegistro>
+                        </div>
                         <SeloParceiro tipo={l.tipo} />
                         <div className="text-xs text-muted-foreground">
                           {origemAgrupada(l.origem)}

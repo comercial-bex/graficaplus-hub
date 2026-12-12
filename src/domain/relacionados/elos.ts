@@ -41,9 +41,10 @@ export type Destino =
   | { rota: "os"; id: string }
   | { rota: "produto"; id: string }
   | { rota: "conversa"; id: string }
-  | { rota: "a-receber" }
-  | { rota: "entregas" }
-  | { rota: "parceiros" };
+  /* As três listas levam o filtro no endereço, para abrirem só com o registro de onde a pessoa veio. */
+  | { rota: "a-receber"; osId?: string; clienteId?: string }
+  | { rota: "entregas"; osId?: string }
+  | { rota: "parceiros"; parceiroId?: string };
 
 /** O caminho cuja permissão decide se a pessoa abre o destino (as chaves estão em `routePermissions`). */
 export function caminhoDeAcesso(destino: Destino): string {
@@ -220,8 +221,9 @@ export function contasDaOs(contas: ContaLida[], osId: string): ContaLida[] {
 type Escopo = "os" | "cliente";
 
 /** O elo "A receber". `null` quando a pessoa não vê o financeiro: nada a afirmar. */
-export function eloDeRecebimento(leitura: Leitura<ContaLida[]>, escopo: Escopo): Elo | null {
-  const base = { chave: "a-receber", rotulo: "A receber", destino: { rota: "a-receber" } as Destino };
+export function eloDeRecebimento(leitura: Leitura<ContaLida[]>, escopo: Escopo, id?: string): Elo | null {
+  const destino: Destino = { rota: "a-receber", ...(escopo === "os" ? { osId: id } : { clienteId: id }) };
+  const base = { chave: "a-receber", rotulo: "A receber", destino };
   if (leitura.estado === "sem_acesso") return null;
   if (leitura.estado === "carregando") return { ...base, texto: "Carregando…", tom: "carregando", destino: undefined };
   if (leitura.estado === "erro") {
@@ -437,7 +439,7 @@ export function elosDaOs(p: {
         texto: "Sem registro de entrega ou retirada",
         detalhe: devia ? "A OS já saiu da produção e ninguém registrou a saída." : undefined,
         tom: devia ? "atencao" : "vazio",
-        destino: { rota: "entregas" },
+        destino: { rota: "entregas", osId: p.osId },
       });
     } else {
       const ultima = [...entregas].sort((a, b) =>
@@ -453,12 +455,12 @@ export function elosDaOs(p: {
         texto: `${tipo} ${situacao}`,
         detalhe: [quando, entregas.length > 1 ? `${entregas.length} registros` : null].filter(Boolean).join(" · ") || undefined,
         tom: "normal",
-        destino: { rota: "entregas" },
+        destino: { rota: "entregas", osId: p.osId },
       });
     }
   }
 
-  const receber = eloDeRecebimento(p.contas, "os");
+  const receber = eloDeRecebimento(p.contas, "os", p.osId);
   if (receber) elos.push(receber);
   return elos;
 }
@@ -607,11 +609,12 @@ export interface ParceiroResumo {
 }
 
 export function elosDoCliente(p: {
+  clienteId?: string;
   contas: Leitura<ContaLida[]>;
   parceiro: Leitura<ParceiroResumo | null>;
 }): Elo[] {
   const elos: Elo[] = [];
-  const receber = eloDeRecebimento(p.contas, "cliente");
+  const receber = eloDeRecebimento(p.contas, "cliente", p.clienteId);
   if (receber) elos.push(receber);
   // É parceiro: aparece só quando é. Quem não lê parceiros não vê, e não ser parceiro não precisa de aviso.
   if (p.parceiro.estado === "ok" && p.parceiro.dados) {
@@ -622,7 +625,7 @@ export function elosDoCliente(p: {
       texto: pa.marca_nome?.trim() ? `Parceiro: ${pa.marca_nome.trim()}` : "É parceiro da casa",
       detalhe: pa.status ? `Cadastro ${pa.status}` : undefined,
       tom: "normal",
-      destino: { rota: "parceiros" },
+      destino: { rota: "parceiros", parceiroId: pa.id },
     });
   }
   return elos;

@@ -448,6 +448,10 @@ export const FORA_DO_MENU: Record<string, { titulo: string; motivo: string }> = 
     motivo:
       "fase 1 do plano do Flexi (24/10/2026): a árvore aprovada não muda sem o dono. Abre pelo endereço até ele decidir o lugar; a proposta é uma aba de Máquinas e manutenção",
   },
+  "/transferir-carteira": {
+    titulo: "Transferir carteira",
+    motivo: "é uma ação de admin ou gestor: o botão Transferir carteira em Clientes",
+  },
   "/meus-reembolsos": {
     titulo: "Meus reembolsos",
     motivo:

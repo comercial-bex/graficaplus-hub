@@ -218,6 +218,8 @@ export const routePermissions: { path: string; permissions: readonly Permission[
   // oficina: sem os.read na lista, o operador deixa de ver (06/10/2026).
   { path: "/pos-venda", permissions: ["orcamentos.read"] },
   { path: "/logs", permissions: ["logs.read"] },
+  // Transferir carteira: as funções exigem o PAPEL admin ou gestor; na matriz, `logs.read` é desses dois (como /telas).
+  { path: "/transferir-carteira", permissions: ["logs.read"] },
   { path: "/usuarios", permissions: ["usuarios.read"] },
   { path: "/matriz-permissoes", permissions: ["usuarios.read"] },
   // Casos de uso e Mapa do sistema são documentação técnica: só o admin

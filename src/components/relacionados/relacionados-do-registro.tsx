@@ -57,19 +57,19 @@ function LinkDoElo({ destino, className, children }: { destino: Destino; classNa
       );
     case "a-receber":
       return (
-        <Link to="/a-receber" className={className}>
+        <Link to="/a-receber" search={{ os: destino.osId, cliente: destino.clienteId }} className={className}>
           {children}
         </Link>
       );
     case "entregas":
       return (
-        <Link to="/entregas" className={className}>
+        <Link to="/entregas" search={{ os: destino.osId }} className={className}>
           {children}
         </Link>
       );
     case "parceiros":
       return (
-        <Link to="/parceiros" className={className}>
+        <Link to="/parceiros" search={{ parceiro: destino.parceiroId }} className={className}>
           {children}
         </Link>
       );

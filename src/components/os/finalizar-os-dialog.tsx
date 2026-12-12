@@ -9,7 +9,10 @@ import { useAuth } from "@/lib/auth-context";
 import { mensagemErro } from "@/lib/erros";
 import { rotuloBloqueio } from "@/domain/os/etapas";
 import { bloqueiosSemDinheiro } from "@/domain/os/bloqueio-sem-dinheiro";
+import { acaoDaTrava } from "@/domain/os/acao-da-trava";
+import { PedirAoGestor, ValidarAtendimento } from "@/components/kanban/aval-do-gestor";
 import { avisoDoStatus, ROTULO_DO_AVISO } from "@/domain/os/movimentos";
+import { AVISO_GRANDE, avisoDeMaterialSemBaixa } from "@/domain/os/materiais-da-os";
 import type { BloqueioOs } from "@/components/kanban/cartao-os";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +28,13 @@ import { cn } from "@/lib/utils";
  *      aviso que o cliente recebe em cada um.
  * Retirada e entrega não concluem: deixam o pedido pronto e avisam o cliente.
  * Só "já foi entregue" fecha a OS.
+ *
+ * Correção de 10/12/2026 (OS 238): as travas são lidas PARA O CAMINHO ESCOLHIDO, não
+ * sempre para "concluído". O texto antigo ("isso só impede concluir; retirada e entrega
+ * seguem liberadas") era falso para "Atendimento não validado pelo gestor": o banco
+ * recusa essa saída do Atendimento para qualquer etapa adiante (`os_bloqueios_para` e o
+ * gatilho `tg_os_atendimento_sem_atalho`). E a trava agora traz a saída: o gestor valida
+ * ali mesmo; quem não é gestor pede ao gestor.
  */
 
 type Caminho = "retirada" | "entrega" | "concluir";
@@ -51,16 +61,17 @@ export function FinalizarOsDialog({
   onFechar: () => void;
 }) {
   const qc = useQueryClient();
-  const { canSeeFinancials, canSeePrices } = useAuth();
+  const { canSeeFinancials, canSeePrices, hasRole } = useAuth();
   const [caminho, setCaminho] = useState<Caminho>("retirada");
   const [trabalhando, setTrabalhando] = useState(false);
+  const statusDoCaminho = CAMINHOS.find((c) => c.chave === caminho)!.status;
 
   const travas = useQuery({
-    queryKey: ["finalizar-travas", osId],
+    queryKey: ["finalizar-travas", osId, statusDoCaminho],
     enabled: aberto,
     staleTime: 0,
     queryFn: async () => {
-      const { data, error } = await (supabase.rpc as any)("os_bloqueios_para", { os_id: osId, novo_status: "concluido" });
+      const { data, error } = await (supabase.rpc as any)("os_bloqueios_para", { os_id: osId, novo_status: statusDoCaminho });
       if (error) throw error;
       return bloqueiosSemDinheiro((data ?? []) as BloqueioOs[], canSeeFinancials, canSeePrices);
     },
@@ -79,7 +90,7 @@ export function FinalizarOsDialog({
 
   const escolhido = CAMINHOS.find((c) => c.chave === caminho)!;
   const aviso = avisoDoStatus(escolhido.status);
-  const bloqueado = caminho === "concluir" && (travas.data?.length ?? 0) > 0;
+  const bloqueado = (travas.data?.length ?? 0) > 0;
   const falta = valorTotal != null && recebido.data != null ? Math.max(valorTotal - recebido.data, 0) : null;
 
   async function confirmar() {
@@ -103,14 +114,14 @@ export function FinalizarOsDialog({
       }
       toast.success(`Pedido #${numero}: ${escolhido.titulo.toLowerCase()}`, {
         description:
-          (estimativas.length > 0
-            ? `Fechada com estimativa: a margem real é a prevista (${estimativas.length === 1 ? "1 registro" : `${estimativas.length} registros`} coberto pelo previsto). `
-            : "") +
+          (estimativas.length > 0 ? "Fechada com estimativa. Veja o motivo no topo do pedido. " : "") +
           (aviso
             ? `O cliente recebe "${ROTULO_DO_AVISO[aviso] ?? "aviso"}" no WhatsApp em até 2 minutos.`
             : "Esta etapa não avisa o cliente."),
       });
-      for (const chave of [["os", osId], ["resultado-os", osId], ["snapshot-os", osId], ["pag-os", osId], ["kanban-bloqueios"]]) {
+      const semBaixa = avisoDeMaterialSemBaixa(estimativas);
+      if (semBaixa) toast.warning("Material sem baixa", { description: semBaixa, ...AVISO_GRANDE });
+      for (const chave of [["os", osId], ["finalizar-travas", osId],["os-materiais", osId], ["historico-estoque", osId], ["resultado-os", osId], ["snapshot-os", osId], ["pag-os", osId], ["kanban-bloqueios"]]) {
         void qc.invalidateQueries({ queryKey: chave });
       }
       onFechar();
@@ -131,29 +142,37 @@ export function FinalizarOsDialog({
 
         <section aria-labelledby="fin-faltas" className="space-y-1.5">
           <h3 id="fin-faltas" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            O que o sistema exige para concluir
+            {caminho === "concluir" ? "O que o sistema exige para concluir" : "O que o sistema exige para deixar pronto"}
           </h3>
           {travas.isLoading ? (
             <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Conferindo…</p>
           ) : travas.error ? (
             <p className="text-sm text-destructive" role="alert">Não consegui conferir agora: {mensagemErro(travas.error)}</p>
           ) : (travas.data ?? []).length === 0 ? (
-            <p className="flex items-center gap-2 text-sm text-[color:var(--bex-lime)]"><CheckCircle2 className="h-4 w-4" /> Nada pendente: pode concluir.</p>
+            <p className="flex items-center gap-2 text-sm text-[color:var(--bex-lime)]"><CheckCircle2 className="h-4 w-4" /> Nada pendente: pode confirmar.</p>
           ) : (
             <ul className="space-y-1.5">
-              {(travas.data ?? []).map((b) => (
-                <li key={b.codigo} className="flex gap-2 rounded-md border border-[color:var(--bex-amber)]/40 bg-[color:var(--bex-amber)]/10 p-2 text-sm">
-                  <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--bex-amber)]" aria-hidden />
-                  <span>
-                    <strong>{b.titulo}</strong>
-                    {b.resolver && <span className="block text-xs text-muted-foreground">{b.resolver}</span>}
-                  </span>
-                </li>
-              ))}
+              {(travas.data ?? []).map((b) => {
+                const acao = acaoDaTrava(b.codigo, hasRole("gestor"));
+                return (
+                  <li key={b.codigo} className="flex gap-2 rounded-md border border-[color:var(--bex-amber)]/40 bg-[color:var(--bex-amber)]/10 p-2 text-sm">
+                    <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--bex-amber)]" aria-hidden />
+                    <span className="min-w-0 flex-1 space-y-1.5">
+                      <span className="block">
+                        <strong>{b.titulo}</strong>
+                        {b.resolver && <span className="block text-xs text-muted-foreground">{b.resolver}</span>}
+                      </span>
+                      {acao === "validar_atendimento" && (
+                        <ValidarAtendimento os={{ id: osId, numero: Number(numero) }} aoValidar={() => void travas.refetch()} />
+                      )}
+                      {acao === "pedir_validacao_ao_gestor" && (
+                        <PedirAoGestor osId={osId} assunto="atendimento" rotulo="Pedir a validação ao gestor" />
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
-          )}
-          {caminho !== "concluir" && (travas.data?.length ?? 0) > 0 && (
-            <p className="text-xs text-muted-foreground">Isso só impede <em>concluir</em>. Deixar pronto para retirada ou entrega segue liberado.</p>
           )}
         </section>
 
@@ -201,7 +220,7 @@ export function FinalizarOsDialog({
           <Button variant="outline" onClick={onFechar} disabled={trabalhando}>Cancelar</Button>
           <Button onClick={confirmar} disabled={trabalhando || bloqueado || travas.isLoading}>
             {trabalhando && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
-            {bloqueado ? "Resolva o que falta para concluir" : `Confirmar: ${escolhido.titulo.toLowerCase()}`}
+            {bloqueado ? "Resolva o que falta para confirmar" :`Confirmar: ${escolhido.titulo.toLowerCase()}`}
           </Button>
         </DialogFooter>
       </DialogContent>

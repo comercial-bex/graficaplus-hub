@@ -27,6 +27,11 @@ import { join } from "node:path";
  */
 const ASSINATURAS: Record<string, string[]> = {
   abrir_aprovacao: ["p_token"],
+  // Transferir carteira (migração *_carteira).
+  carteira_pessoas: [],
+  carteira_previa: ["p_de"],
+  transferir_carteira: ["p_de", "p_para", "p_assinatura"],
+  desfazer_transferencia_de_carteira: ["p_registro"],
   // Proposta docs/proposta-credito-de-entrada-e-atendente.sql (ainda não aplicada).
   parceiro_dar_credito_de_entrada: ["p_ids"],
   parceiros_atribuir_atendente_padrao: ["p_ids"],
@@ -35,6 +40,9 @@ const ASSINATURAS: Record<string, string[]> = {
   aplicar_custo_hora_sugerido: ["p_maquina_id"],
   avancar_os_status: ["os_id", "novo_status"], // sem p_
   avisar_manualmente: ["p_id", "p_observacao"],
+  // Conferência do comprovante do orçamento (migração *_comprovantes).
+  comprovantes_para_conferir: ["p_orcamento_id"],
+  conferir_comprovante_do_orcamento: ["p_id", "p_conferido"],
   baixar_estoque_os: ["p_os_id", "p_consumos"],
   // Fase 2A (20261116210000): ganhou a conta de origem da saída.
   baixar_parcela_compromisso: [

@@ -26,6 +26,7 @@ import {
   calcularConsumoPrevisto,
   type LinhaConsumo,
 } from "@/lib/estoque-baixa";
+import { AVISO_GRANDE } from "@/domain/os/materiais-da-os";
 
 export function BaixaEstoqueDialog({
   open,
@@ -80,7 +81,8 @@ export function BaixaEstoqueDialog({
     );
     setSaving(false);
     if (res.ok) {
-      toast.success(res.mensagem);
+      if (res.parcial) toast.warning(res.mensagem, AVISO_GRANDE);
+      else toast.success(res.mensagem);
       onOpenChange(false);
       onDone();
     } else {
