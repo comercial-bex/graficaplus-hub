@@ -10,7 +10,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { mensagemErro } from "@/lib/erros";
 import { pedirEnvioDoComprovante, registrarComprovante, urlDoComprovante } from "@/lib/api/orcamento-comprovante.functions";
-import { problemaNoComprovante } from "@/domain/pagamento/comprovante";
+import {
+  problemaNoComprovante,
+  resumoDoEnvioDeComprovantes,
+  rotuloDeAnexarComprovante,
+  type ResultadoDoEnvioDeComprovante,
+} from "@/domain/pagamento/comprovante";
 import { situacaoDoPagamento } from "@/domain/pagamento/conferencia";
 import { BotaoConferi, useConferenciaDeComprovantes } from "@/components/pagamento/conferencia-de-comprovantes";
 import { VisualizadorDeArquivo } from "@/components/arquivos/visualizador-de-arquivo";
@@ -39,8 +44,12 @@ export function useComprovantesDoOrcamento(orcamentoId: string) {
   });
 }
 
-/** Comprovantes do orçamento: lista, vê dentro do sistema e anexa um novo (foto ou PDF). */
-export function ComprovantesDoOrcamento({ orcamentoId, podeAnexar }: { orcamentoId: string; podeAnexar: boolean }) {
+/**
+ * Comprovantes do orçamento: lista, vê dentro do sistema e anexa quantos forem precisos (foto ou PDF).
+ * Quem anexa é decidido aqui, pela MESMA regra do servidor (`equipePode`), e não pelo andamento do
+ * orçamento: o segundo comprovante (metade em Pix, metade no cartão) chega depois que ele já fechou.
+ */
+export function ComprovantesDoOrcamento({ orcamentoId }: { orcamentoId: string }) {
   const qc = useQueryClient();
   const lista = useComprovantesDoOrcamento(orcamentoId);
   const { hasPermission } = useAuth();
@@ -51,14 +60,14 @@ export function ComprovantesDoOrcamento({ orcamentoId, podeAnexar }: { orcamento
   const grupo = conferencia.data?.[0];
   const situacao = grupo ? situacaoDoPagamento(grupo) : null;
   const entrada = useRef<HTMLInputElement>(null);
-  const [enviando, setEnviando] = useState(false);
+  const podeAnexar = hasPermission("orcamentos.update") || hasPermission("pagamentos.confirm");
+  const [enviando, setEnviando] = useState<{ atual: number; total: number } | null>(null);
   const [vendo, setVendo] = useState<{ titulo: string; nome: string; url: string } | null>(null);
 
-  async function enviar(arquivo: File) {
+  async function enviarUm(arquivo: File): Promise<string | null> {
     const dados = { nome: arquivo.name, tipo: arquivo.type, tamanho: arquivo.size };
     const problema = problemaNoComprovante(dados);
-    if (problema) return toast.error(problema);
-    setEnviando(true);
+    if (problema) return problema;
     try {
       const pedido = await pedirEnvioDoComprovante({ data: { orcamentoId, ...dados } });
       const { error } = await supabase.storage.from("comprovantes").uploadToSignedUrl(pedido.caminho, pedido.token, arquivo, {
@@ -66,13 +75,31 @@ export function ComprovantesDoOrcamento({ orcamentoId, podeAnexar }: { orcamento
       });
       if (error) throw error;
       await registrarComprovante({ data: { orcamentoId, caminho: pedido.caminho, ...dados } });
-      toast.success("Comprovante anexado");
-      await qc.invalidateQueries({ queryKey: ["orcamento-comprovantes", orcamentoId] });
+      return null;
     } catch (e) {
-      toast.error(mensagemErro(e, "Não foi possível anexar o comprovante"));
+      return mensagemErro(e, "Não foi possível anexar o comprovante");
+    }
+  }
+
+  // Um por vez, pelo mesmo caminho de sempre; a falha de um não derruba os outros.
+  async function enviar(arquivos: File[]) {
+    if (arquivos.length === 0) return;
+    const resultados: ResultadoDoEnvioDeComprovante[] = [];
+    try {
+      for (const [i, arquivo] of arquivos.entries()) {
+        setEnviando({ atual: i + 1, total: arquivos.length });
+        resultados.push({ nome: arquivo.name, erro: await enviarUm(arquivo) });
+      }
     } finally {
-      setEnviando(false);
+      setEnviando(null);
       if (entrada.current) entrada.current.value = "";
+    }
+    const resumo = resumoDoEnvioDeComprovantes(resultados);
+    if (resumo.tipo === "ok") toast.success(resumo.texto);
+    else if (resumo.tipo === "parcial") toast.warning(resumo.texto);
+    else toast.error(resumo.texto);
+    if (resumo.tipo !== "falha") {
+      await qc.invalidateQueries({ queryKey: ["orcamento-comprovantes", orcamentoId] });
     }
   }
 
@@ -89,25 +116,30 @@ export function ComprovantesDoOrcamento({ orcamentoId, podeAnexar }: { orcamento
   return (
     <div className="space-y-2" data-testid="comprovantes-do-orcamento">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-base font-medium">Comprovante do pagamento</p>
+        <p className="text-base font-medium">Comprovantes do pagamento</p>
         {podeAnexar && (
           <>
             <input
               ref={entrada}
               type="file"
               accept="application/pdf,image/png,image/jpeg,image/webp,image/heic"
+              multiple
               className="hidden"
-              onChange={(e) => e.target.files?.[0] && void enviar(e.target.files[0])}
+              onChange={(e) => void enviar(Array.from(e.target.files ?? []))}
             />
-            <Button type="button" variant="outline" className="min-h-11 text-base" disabled={enviando} onClick={() => entrada.current?.click()}>
+            <Button type="button" variant="outline" className="min-h-11 text-base" disabled={!!enviando} onClick={() => entrada.current?.click()}>
               {enviando ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Paperclip className="mr-1.5 h-4 w-4" />}
-              Anexar comprovante
+              {enviando
+                ? enviando.total > 1
+                  ? `Enviando ${enviando.atual} de ${enviando.total}…`
+                  : "Enviando…"
+                : rotuloDeAnexarComprovante(itens.length)}
             </Button>
           </>
         )}
       </div>
       {itens.length === 0 ? (
-        <p className="text-base text-foreground">Nenhum comprovante anexado. Pix pago por fora precisa do comprovante.</p>
+        <p className="text-base text-foreground">Nenhum comprovante anexado. Pix ou cartão pagos por fora precisam do comprovante.</p>
       ) : (
         <ul className="space-y-1">
           {itens.map((c) => {

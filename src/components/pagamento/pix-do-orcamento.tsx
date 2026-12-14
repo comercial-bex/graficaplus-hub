@@ -174,7 +174,7 @@ export function PixDoOrcamento({
         </>
       )}
 
-      <ComprovantesDoOrcamento orcamentoId={orcamentoId} podeAnexar={podeEditar} />
+      <ComprovantesDoOrcamento orcamentoId={orcamentoId} />
 
       {recebido ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-success/40 bg-success/10 p-2 text-sm">

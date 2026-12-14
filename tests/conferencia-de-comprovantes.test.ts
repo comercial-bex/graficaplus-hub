@@ -139,7 +139,7 @@ describe("a tela da conferência", () => {
   });
 
   const noOrcamento = (g: GrupoDeConferencia) =>
-    html(createElement(ComprovantesDoOrcamento, { orcamentoId: "o1", podeAnexar: false }), [
+    html(createElement(ComprovantesDoOrcamento, { orcamentoId: "o1" }), [
       [["orcamento-comprovantes", "o1"], g.comprovantes],
       [["orcamento-comprovantes", "o1", "conferencia"], [g]],
     ]);

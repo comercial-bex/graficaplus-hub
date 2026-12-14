@@ -19,3 +19,29 @@ export function caminhoDoComprovante(orcamentoId: string, nome: string, agora: D
 }
 
 export const FORMATO_DO_CAMINHO_DO_COMPROVANTE = /^orcamento\/[0-9a-f-]{36}\/[0-9]{10,16}-[A-Za-z0-9._-]{1,110}$/;
+
+/** O botão muda de nome quando já há comprovante: um pagamento em Pix e cartão tem dois. */
+export function rotuloDeAnexarComprovante(quantos: number): string {
+  return quantos > 0 ? "Anexar outro comprovante" : "Anexar comprovante";
+}
+
+export type ResultadoDoEnvioDeComprovante = { nome: string; erro: string | null };
+
+/** Um aviso só para o envio em lote: quantos entraram e, se houver, quais ficaram de fora e por quê. */
+export function resumoDoEnvioDeComprovantes(resultados: readonly ResultadoDoEnvioDeComprovante[]): {
+  tipo: "ok" | "parcial" | "falha";
+  texto: string;
+} {
+  const falhas = resultados.filter((r) => r.erro !== null);
+  const anexados = resultados.length - falhas.length;
+  const partes: string[] = [];
+  if (anexados > 0) partes.push(anexados === 1 ? "1 anexado" : `${anexados} anexados`);
+  if (falhas.length > 0) {
+    const lista = falhas.map((f) => `${f.nome}: ${f.erro}`).join("; ");
+    partes.push(`${falhas.length} ${falhas.length === 1 ? "não foi" : "não foram"}: ${lista}`);
+  }
+  return {
+    tipo: falhas.length === 0 ? "ok" : anexados === 0 ? "falha" : "parcial",
+    texto: partes.join(". ") || "Nenhum arquivo escolhido.",
+  };
+}

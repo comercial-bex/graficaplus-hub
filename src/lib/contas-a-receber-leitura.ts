@@ -12,7 +12,8 @@ import type { ContaLida, ParcelaLida } from "@/domain/relacionados/elos";
  */
 
 type RpcSemTipo = (nome: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
-const rpc = supabase.rpc.bind(supabase) as unknown as RpcSemTipo;
+// Limita a assinatura antes do bind, sem expandir todo o catálogo de RPCs.
+const rpc = (supabase as unknown as { rpc: RpcSemTipo }).rpc.bind(supabase);
 
 function numero(v: unknown): number {
   const n = Number(v);

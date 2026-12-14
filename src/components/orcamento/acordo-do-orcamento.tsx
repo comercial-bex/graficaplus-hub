@@ -63,6 +63,7 @@ import {
 import { CampoData } from "./campo-data";
 import { BandeiraDoCartao, FormaDePagamento, OUTRA_FORMA } from "@/components/pagamento/forma-de-pagamento";
 import { PixDoOrcamento } from "@/components/pagamento/pix-do-orcamento";
+import { ComprovantesDoOrcamento } from "@/components/pagamento/comprovantes-do-orcamento";
 
 /**
  * O combinado com o cliente, no quadro lateral do orçamento: quando e como
@@ -813,6 +814,14 @@ export function Pagamento({
             </>
           )}
         </div>
+
+        {/* No Pix a lista já está dentro do cartão do Pix; nas outras formas (cartão, dinheiro)
+            ela fica aqui, senão o comprovante anexado ficaria invisível. */}
+        {formaGravada !== "PIX" && (
+          <div className="border-t pt-3">
+            <ComprovantesDoOrcamento orcamentoId={orcamentoId} />
+          </div>
+        )}
 
         {/* A conferência antes da conversão: é aqui que se vê o parcelamento
             errado, enquanto ainda dá para arrumar sem mexer no financeiro. */}
