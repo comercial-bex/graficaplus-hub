@@ -6,6 +6,8 @@ Escritas a partir da simulação de balcão ([simulacao-balcao-2026-10-24.md](si
 
 > **Atualização de 10/12/2026.** (1) O "Adesivo TOP" da tabela do WhatsApp e o "Adesivo impresso" do sistema são o MESMO produto (SKU ADE-VIN), só com preço de parceiro menor que o de balcão: o dono confirmou e o produto foi renomeado de "Adesivo vinil branco impresso" para "Adesivo impresso" (migração 20261210100000; o material, vinil branco brilho, é um campo à parte). Os valores da tabela acima são os de 24/10/2026: o cadastro de produtos é quem manda, e em 10/12/2026 ele já mostrava R$ 40,90 de parceiro nos dois degraus (alterado às 12h54 daquele dia). (2) "Adesivo impresso + recorte" (R$ 44,90) continua ligado ao "Adesivo vinil recortado", que no cadastro é vinil de recorte eletrônico, cor sólida; se o preço do WhatsApp é de adesivo impresso e recortado, essa ligação merece conferência do dono.
 
+> **Atualização de 15/12/2026.** O dono mandou deixar o parceiro com desconto acima de 6 m² no "Adesivo impresso" (ADE-VIN), que estava sem nenhum (R$ 40,90 nos dois degraus). Agora: até 6 m² R$ 40,90 e o que passa de 6 m² R$ 38,90 (R$ 2,00 a menos, o mesmo desconto que o produto tinha em 24/10, 29,90 e 27,90, e que o "Adesivo perfurado" tem hoje, 54,90 e 52,90). É só a coluna `produtos.preco_parceiro_acima`; a conta progressiva por linha não mudou. 8 m² saem R$ 323,20 (6 × 40,90 + 2 × 38,90); 5 m² seguem R$ 204,50; 6,02 m² saem R$ 246,18, nunca menos que 6,00 m² (R$ 245,40). Margem acima de 6 m² sobre o custo cadastrado de R$ 9,21: 76%.
+
 O sistema cobra do parceiro o preço da tabela publicada, que é o que a Bex já cobra por fora. Vale para os produtos que já existem no sistema:
 
 | Tabela do WhatsApp | Produto no sistema | R$/m² | Acima de 6 m² (na linha) |
