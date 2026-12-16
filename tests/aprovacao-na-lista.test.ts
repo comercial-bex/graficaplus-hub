@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  TEXTO_RESPOSTA_DA_ARTE,
   TEXTO_SEM_REGISTRO,
   resumoDaAprovacaoNaLista,
   ultimaAprovacaoPorOrcamento,
@@ -78,6 +79,63 @@ describe("o 217 na lista", () => {
       valorDeHoje: null,
       textoDaResposta: "pelo link, por Cliente Fulano",
     });
+  });
+});
+
+describe("a coluna Última resposta mostra a resposta mais nova do cliente (achado do Codex no PR #536)", () => {
+  it("aprovou o orçamento e DEPOIS pediu ajuste na arte: a data e o texto são da arte, e a aprovação vai numa linha própria", () => {
+    const r = resumoDaAprovacaoNaLista(
+      { ...linha217, ultima_decisao_em: "2026-12-10T15:00:00Z" },
+      aprovacaoV2,
+      true,
+    );
+    expect(r.dataDaResposta).toBe("2026-12-10T15:00:00Z");
+    expect(r.textoDaResposta).toBe(TEXTO_RESPOSTA_DA_ARTE);
+    expect(r.nota).toBe("Orçamento aprovado na versão 2 em 04/12/26, registrada por Maiara Brito.");
+    // O valor continua o da versão aprovada, com o de hoje ao lado.
+    expect(r).toMatchObject({ valor: 404.38, valorDeHoje: 374.28, divergente: true });
+  });
+
+  it("a arte foi respondida ANTES da aprovação: a resposta mais nova é a aprovação, sem linha extra", () => {
+    const r = resumoDaAprovacaoNaLista(
+      { ...linha217, ultima_decisao_em: "2026-12-01T10:00:00Z" },
+      aprovacaoV2,
+      true,
+    );
+    expect(r).toMatchObject({
+      dataDaResposta: "2026-12-04T17:10:17Z",
+      textoDaResposta: "registrada por Maiara Brito",
+      nota: null,
+    });
+  });
+
+  it("sem o registro de aprovações, a arte mais nova também ganha a coluna", () => {
+    const r = resumoDaAprovacaoNaLista(
+      { ...linha217, ultima_decisao_em: "2026-12-10T15:00:00Z" },
+      undefined,
+      false,
+    );
+    expect(r.dataDaResposta).toBe("2026-12-10T15:00:00Z");
+    expect(r.textoDaResposta).toBe(TEXTO_RESPOSTA_DA_ARTE);
+    expect(r.nota).toBe(TEXTO_SEM_REGISTRO);
+  });
+
+  it("nunca mistura: quando o texto é de quem aprovou, a data é a da aprovação", () => {
+    for (const arte of [
+      null,
+      "2026-11-30T10:00:00Z",
+      "2026-12-04T17:10:17Z",
+      "2026-12-20T10:00:00Z",
+    ]) {
+      const r = resumoDaAprovacaoNaLista(
+        { ...linha217, ultima_decisao_em: arte },
+        aprovacaoV2,
+        true,
+      );
+      if (r.textoDaResposta === "registrada por Maiara Brito")
+        expect(r.dataDaResposta, String(arte)).toBe(aprovacaoV2.aprovada_em);
+      else expect(r.dataDaResposta, String(arte)).toBe(arte);
+    }
   });
 });
 

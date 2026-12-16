@@ -6,6 +6,10 @@
  * aprovou (lido do registro `orcamento_aprovacoes`) e, quando o valor de hoje é outro, a linha diz os dois.
  * Sem o registro (migração não aplicada ou leitura com erro), o valor sai marcado como "valor de hoje": nunca
  * como se fosse o aprovado.
+ *
+ * "Última resposta" é a resposta MAIS NOVA do cliente, seja a aprovação do orçamento, seja uma decisão sobre a arte
+ * (`ultima_decisao_em` da view). Quando a arte veio depois, a aprovação do orçamento sai numa linha própria: a coluna
+ * nunca põe "Pediu ajuste" da arte ao lado da data e do autor de uma aprovação mais antiga (achado do Codex no PR #536).
  */
 
 export type AprovacaoRegistrada = {
@@ -73,6 +77,22 @@ export function ultimaAprovacaoPorOrcamento(
   return m;
 }
 
+export const TEXTO_RESPOSTA_DA_ARTE = "sobre a arte";
+
+/** A data mais nova das duas (texto ISO); nulo só quando as duas faltam. */
+function maisNova(a: string | null | undefined, b: string | null | undefined): string | null {
+  if (!a) return b ?? null;
+  if (!b) return a;
+  return new Date(a).getTime() >= new Date(b).getTime() ? a : b;
+}
+
+/** A decisão de arte é mais nova que a aprovação do orçamento? */
+function arteDepoisDaAprovacao(arte: string | null, aprovacao: string | null): boolean {
+  if (!arte) return false;
+  if (!aprovacao) return true;
+  return new Date(arte).getTime() > new Date(aprovacao).getTime();
+}
+
 function quemAprovou(a: AprovacaoRegistrada): string | null {
   if (a.canal === "link_do_cliente")
     return a.cliente_nome ? `pelo link, por ${a.cliente_nome}` : "pelo link do cliente";
@@ -81,6 +101,13 @@ function quemAprovou(a: AprovacaoRegistrada): string | null {
       ? `registrada por ${a.registrada_por_nome}`
       : "registrada pela equipe";
   return null;
+}
+
+/** A aprovação do orçamento numa linha própria, para quando a resposta mais nova do cliente é sobre a arte. */
+function linhaDaAprovacao(a: AprovacaoRegistrada): string {
+  const quando = a.aprovada_em ? ` em ${dia(a.aprovada_em)}` : "";
+  const quem = quemAprovou(a);
+  return `Orçamento aprovado na versão ${a.numero_versao}${quando}${quem ? `, ${quem}` : ""}.`;
 }
 
 export function resumoDaAprovacaoNaLista(
@@ -103,27 +130,33 @@ export function resumoDaAprovacaoNaLista(
 
   if (aprovadoOuConvertido) {
     if (!registroDisponivel) {
+      const arteDepois = arteDepoisDaAprovacao(l.ultima_decisao_em, l.aprovado_em);
       return {
         ...comum,
         rotuloDoValor: veValor ? "valor de hoje" : null,
-        dataDaResposta: l.aprovado_em,
-        textoDaResposta: l.aprovado_por_nome
-          ? `aprovado por ${l.aprovado_por_nome}`
-          : l.aprovado_em
-            ? "aprovado"
-            : null,
+        dataDaResposta: maisNova(l.ultima_decisao_em, l.aprovado_em),
+        textoDaResposta: arteDepois
+          ? TEXTO_RESPOSTA_DA_ARTE
+          : l.aprovado_por_nome
+            ? `aprovado por ${l.aprovado_por_nome}`
+            : l.aprovado_em
+              ? "aprovado"
+              : null,
         nota: veValor ? TEXTO_SEM_REGISTRO : null,
       };
     }
     if (!a) {
+      const arteDepois = arteDepoisDaAprovacao(l.ultima_decisao_em, l.aprovado_em);
       return {
         ...comum,
         rotuloDoValor: veValor ? "valor de hoje" : null,
-        dataDaResposta: l.aprovado_em,
-        textoDaResposta: "aprovação sem versão no registro",
+        dataDaResposta: maisNova(l.ultima_decisao_em, l.aprovado_em),
+        textoDaResposta: arteDepois ? TEXTO_RESPOSTA_DA_ARTE : "aprovação sem versão no registro",
+        nota: arteDepois ? "Aprovação do orçamento sem versão no registro." : null,
       };
     }
     const aprovado = num(a.valor_aprovado);
+    const arteDepois = arteDepoisDaAprovacao(l.ultima_decisao_em, a.aprovada_em);
     const divergente =
       veValor && aprovado !== null && Math.abs(aprovado - (hoje as number)) >= 0.005;
     return {
@@ -131,9 +164,9 @@ export function resumoDaAprovacaoNaLista(
       rotuloDoValor: veValor ? `aprovado na versão ${a.numero_versao}` : null,
       valorDeHoje: divergente ? hoje : null,
       divergente,
-      dataDaResposta: a.aprovada_em,
-      textoDaResposta: quemAprovou(a),
-      nota: null,
+      dataDaResposta: arteDepois ? l.ultima_decisao_em : a.aprovada_em,
+      textoDaResposta: arteDepois ? TEXTO_RESPOSTA_DA_ARTE : quemAprovou(a),
+      nota: arteDepois ? linhaDaAprovacao(a) : null,
     };
   }
 
