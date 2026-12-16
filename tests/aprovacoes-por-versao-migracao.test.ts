@@ -42,7 +42,11 @@ describe("arquivos, ordem e estado", () => {
     const todas = readdirSync(PASTA_MIGRACOES).sort();
     expect(todas.filter((n) => n.startsWith("20261216100000_"))).toEqual([A_NOME]);
     expect(todas.filter((n) => n.startsWith("20261216110000_"))).toEqual([B_NOME]);
-    expect(todas.slice(-2)).toEqual([A_NOME, B_NOME]);
+    // A antes de B, e as duas depois da última migração que existia quando foram escritas (20261210100000).
+    expect(todas.indexOf(A_NOME)).toBeGreaterThan(
+      todas.indexOf("20261210100000_adesivo_impresso_nome_do_produto.sql"),
+    );
+    expect(todas.indexOf(B_NOME)).toBe(todas.indexOf(A_NOME) + 1);
     for (const [sql, cod] of [
       [A, codA],
       [B, codB],
