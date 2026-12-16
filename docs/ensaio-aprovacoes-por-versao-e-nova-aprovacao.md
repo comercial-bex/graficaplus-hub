@@ -2,8 +2,24 @@
 
 Migrações: `supabase/migrations/20261216100000_aprovacoes_por_versao.sql` (A) e
 `supabase/migrations/20261216110000_pedir_nova_aprovacao_do_orcamento.sql` (B).
-Estado: **ensaiadas num Postgres 16 local montado com o texto vivo das funções. NÃO aplicadas: quem aplica é o dono, depois de revisar.**
-No banco vivo foram feitas só leituras (SELECT). Testes: `tests/aprovacoes-por-versao-migracao.test.ts`, `tests/pedir-nova-aprovacao.test.ts`,
+Estado: **A APLICADA no banco vivo em 16/12/2026, a pedido do dono. B ensaiada e NÃO aplicada.**
+A foi aplicada direto pela consulta da Lovable, numa transação só, com o texto deste repositório; não passou pelo Drizzle
+(`drizzle/migrations` não a tem; a ferramenta avisa que, se uma migração futura da Lovable falhar por "objeto já existe",
+é caso para o suporte da Lovable). Antes da aplicação, no banco vivo, só leituras.
+
+### Conferido no banco vivo depois de aplicar A (16/12/2026, só leitura)
+
+| | |
+|---|---|
+| md5 dos 5 corpos (imutável, registrar, gatilho, aprovar, histórico) | iguais aos do ensaio |
+| aprovações no registro | 69: 48 equipe, 2 link, 19 sem registro de quem; 1 sem data; 20 com observação |
+| versão aprovada vigente sem aprovação | 0 |
+| marca emprestada que virou aprovação | 0 |
+| #217 no registro | V2, R$ 404,38, equipe, Maiara Brito, 04/12/2026 17:10:17.63472 UTC |
+| #217 em `orcamento_versoes` | V1 e V2 continuam gravadas como estavam (nada alterado) |
+| #217 no histórico, lido como Maiara | V1 `enviada`, sem aprovação, marca desconsiderada; V2 `aprovada`, R$ 404,38, Maiara Brito |
+| anon lê a tabela / authenticated grava / anon executa a interna | não / não / não |
+| RLS e gatilhos de imutabilidade | ligada / 2 | Testes: `tests/aprovacoes-por-versao-migracao.test.ts`, `tests/pedir-nova-aprovacao.test.ts`,
 `tests/historico-linha-do-tempo.test.ts`, `tests/aprovacao-na-lista.test.ts`.
 
 ## O que vem primeiro: a suspeita de "campo único" estava errada, e o defeito real continua acontecendo
@@ -206,8 +222,8 @@ envio da Versão 3 sem criar outra. Quando o cliente aprovar, o registro passa a
 
 ## Ordem de aplicação
 
-1. Migração A (corrige o histórico e para o defeito; o front de hoje já mostra certo).
-2. Migração B.
+1. Migração A: APLICADA em 16/12/2026 (corrige o histórico e para o defeito; o front de hoje já mostra certo).
+2. Migração B: falta. Pelo aviso da ferramenta, o caminho dela é o agente da Lovable (Drizzle), ou de novo direto com o sim do dono.
 3. Publish do front. Com o front novo e o banco sem B, o botão aparece e responde "Este recurso ainda não está
    disponível. Avise o gestor." (nunca cai em UPDATE direto).
 

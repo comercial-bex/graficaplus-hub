@@ -2,7 +2,9 @@
 -- APROVAÇÕES POR VERSÃO, NUM REGISTRO QUE NÃO SE ALTERA (16/12/2026)
 --
 -- ENSAIADA em banco LOCAL (Postgres 16) montado com o texto vivo das funções, em 16/12/2026
--- (docs/ensaio-aprovacoes-por-versao-e-nova-aprovacao.md). NÃO APLICADA: quem aplica é o dono, depois de revisar.
+-- (docs/ensaio-aprovacoes-por-versao-e-nova-aprovacao.md). APLICADA no banco vivo em 16/12/2026, a pedido do dono, direto
+-- pela consulta da Lovable (não passou pelo Drizzle: não está em drizzle/migrations). Conferida depois: os 5 corpos com o
+-- md5 do ensaio, 69 aprovações (48 equipe, 2 link, 19 sem registro), 0 marcas emprestadas no registro, versões intactas.
 -- A carga retroativa foi conferida no banco vivo SÓ COM SELECT (a mesma consulta, sem INSERT), em 16/12/2026 às
 -- 14h UTC: 69 aprovações (48 da equipe, 2 pelo link, 19 sem registro de quem; 1 sem data) e 9 marcas emprestadas
 -- de fora. Os números mudam com o uso: as conferências do fim calculam tudo na hora, nenhum número é fixo.
