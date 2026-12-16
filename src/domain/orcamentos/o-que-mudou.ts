@@ -120,9 +120,42 @@ export type FrasesDaFaixa = {
   valor: string;
   /** Zero, uma ou duas frases: o que mudou nos itens e o que mudou nos termos. */
   oQueMudou: string[];
-  /** O que a pessoa faz agora. */
+  /** O que a pessoa faz agora: só as saídas que existem na tela para ela. */
   oQueFazer: string;
+  /** A faixa é de orçamento aprovado (é onde mora o botão "Pedir nova aprovação ao cliente"). */
+  aprovada: boolean;
 };
+
+export type OpcoesDaFaixa = {
+  /** A pessoa vê o botão "Pedir nova aprovação ao cliente" (`podePedirNovaAprovacao`). */
+  podePedirNovaAprovacao?: boolean;
+};
+
+/**
+ * O orçamento aprovado mudou depois da aprovação: a última versão é a aprovada e o conteúdo de hoje é outro
+ * (itens, valor ou termos que o cliente vê). É a mesma regra que acende a faixa "Mudou depois de aprovado" e a
+ * mesma comparação que `pedir_nova_aprovacao_do_orcamento` faz no banco.
+ */
+export function mudouDepoisDeAprovado(versao: DiferencaDaVersao | null | undefined): boolean {
+  if (!versao?.tem_versao || versao.status !== "aprovada") return false;
+  const termos = versao.o_que_mudou?.termos ?? [];
+  return !!versao.mudou || !!versao.valor_mudou || termos.length > 0;
+}
+
+/** O que fazer quando o orçamento aprovado mudou. Só cita o botão para quem o vê. */
+export function oQueFazerDepoisDeAprovado(
+  valorMudou: boolean,
+  podePedirNovaAprovacao: boolean,
+): string {
+  if (valorMudou) {
+    return podePedirNovaAprovacao
+      ? "Do jeito que está, não vira OS. Volte ao valor aprovado ou peça nova aprovação ao cliente pelo botão abaixo."
+      : "Do jeito que está, não vira OS. Volte ao valor aprovado ou peça a quem envia orçamentos para pedir nova aprovação ao cliente.";
+  }
+  return podePedirNovaAprovacao
+    ? "O valor é o mesmo, então esta mudança não impede de virar OS. Se o cliente precisa concordar com a mudança, peça nova aprovação pelo botão abaixo."
+    : "O valor é o mesmo, então esta mudança não impede de virar OS. Confira com o cliente se ele sabe da mudança.";
+}
 
 /**
  * As frases da faixa, ou `null` quando ela não deve aparecer: sem versão, sem mudança, ou orçamento que já não
@@ -132,6 +165,7 @@ export type FrasesDaFaixa = {
 export function frasesDaFaixa(
   versao: DiferencaDaVersao | null | undefined,
   statusDoOrcamento: string | null | undefined,
+  opcoes: OpcoesDaFaixa = {},
 ): FrasesDaFaixa | null {
   if (!versao?.tem_versao) return null;
   if (!orcamentoPedeConferirVersao(statusDoOrcamento)) return null;
@@ -172,15 +206,14 @@ export function frasesDaFaixa(
 
   const oQueFazer = !aprovada
     ? "Envie de novo para o cliente ver o orçamento certo."
-    : valorMudou
-      ? "Para virar OS, volte ao valor aprovado ou peça nova aprovação do cliente."
-      : "O valor é o mesmo, então esta mudança não impede de virar OS. Confira com o cliente se ele sabe da mudança.";
+    : oQueFazerDepoisDeAprovado(valorMudou, opcoes.podePedirNovaAprovacao === true);
 
   return {
     titulo: `Mudou depois de ${aprovada ? "aprovado" : "enviado"}`,
     valor,
     oQueMudou,
     oQueFazer,
+    aprovada,
   };
 }
 

@@ -18,6 +18,11 @@ import { DataPanel } from "@/components/bex/DataPanel";
 import { dicaTela } from "@/lib/dicas";
 import { mensagemErro } from "@/lib/erros";
 import { Carregando } from "@/components/bex/Carregando";
+import {
+  resumoDaAprovacaoNaLista,
+  ultimaAprovacaoPorOrcamento,
+  type AprovacaoRegistrada,
+} from "@/domain/orcamentos/aprovacao-na-lista";
 
 export const Route = createFileRoute("/_authenticated/aprovacoes")({
   head: () => ({
@@ -77,6 +82,9 @@ type Linha = {
  * resposta, ou ter voltado com pedido de ajuste pelo portal. Aqui as três
  * fontes (status do orçamento, decisão de arte e pedido do portal) aparecem
  * lado a lado, para ninguém mandar produzir algo que o cliente ainda discute.
+ *
+ * Valor e data de aprovação são dois fatos (16/12/2026): o valor de um orçamento aprovado é o da versão que o
+ * cliente aprovou, lido do registro de aprovações; quando o de hoje é outro, a linha mostra os dois.
  */
 function situacao(l: Linha): { rotulo: string; tone: "cyan" | "magenta" | "amber" | "muted" } {
   if (l.ajustes_abertos > 0 || l.artes_ajuste > 0) return { rotulo: "Pediu ajuste", tone: "magenta" };
@@ -120,6 +128,29 @@ function AprovacoesPage() {
       return data ?? [];
     },
   });
+
+  // O registro de aprovações por versão (16/12/2026). Lê quem vê preço; erro ou tabela ausente não esconde a lista,
+  // só faz a linha dizer que o valor é o de hoje.
+  const aprovacoes = useQuery({
+    queryKey: ["orcamento-aprovacoes"],
+    retry: false,
+    queryFn: async (): Promise<AprovacaoRegistrada[]> => {
+      const { data, error } = await (supabase as unknown as {
+        from: (t: string) => {
+          select: (c: string) => {
+            order: (c: string, o: { ascending: boolean }) => Promise<{ data: AprovacaoRegistrada[] | null; error: unknown }>;
+          };
+        };
+      })
+        .from("orcamento_aprovacoes")
+        .select("orcamento_id, numero_versao, valor_aprovado, aprovada_em, canal, cliente_nome, registrada_por_nome")
+        .order("numero_versao", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const ultimaAprovacao = useMemo(() => ultimaAprovacaoPorOrcamento(aprovacoes.data ?? []), [aprovacoes.data]);
+  const registroDisponivel = aprovacoes.isSuccess;
 
   const dados = consulta.data ?? [];
 
@@ -223,7 +254,7 @@ function AprovacoesPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {consulta.isLoading && (
+            {(consulta.isLoading || aprovacoes.isLoading) && (
               <TableRow>
                 <TableCell colSpan={8} className="py-2">
                   <Carregando />
@@ -237,15 +268,16 @@ function AprovacoesPage() {
                 </TableCell>
               </TableRow>
             )}
-            {!consulta.isLoading && !consulta.error && filtradas.length === 0 && (
+            {!consulta.isLoading && !aprovacoes.isLoading && !consulta.error && filtradas.length === 0 && (
               <TableRow>
                 <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
                   Nenhum orçamento nesta situação.
                 </TableCell>
               </TableRow>
             )}
-            {filtradas.map((l) => {
+            {!aprovacoes.isLoading && filtradas.map((l) => {
               const s = situacao(l);
+              const r = resumoDaAprovacaoNaLista(l, ultimaAprovacao.get(l.id), registroDisponivel);
               return (
                 <TableRow
                   key={l.id}
@@ -265,7 +297,10 @@ function AprovacoesPage() {
                   </TableCell>
                   <TableCell className="text-sm">{l.cliente_nome ?? "Contato avulso"}</TableCell>
                   <TableCell>
-                    <StatusChip label={s.rotulo} tone={s.tone} />
+                    <div className="flex flex-col items-start gap-1">
+                      <StatusChip label={s.rotulo} tone={s.tone} />
+                      {r.divergente && <StatusChip label="Mudou depois de aprovado" tone="amber" />}
+                    </div>
                   </TableCell>
                   <TableCell className="text-xs">
                     {l.artes_total === 0 ? (
@@ -305,12 +340,15 @@ function AprovacoesPage() {
                       <span className="text-muted-foreground">não convertido</span>
                     )}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-sm">{brl(l.valor_total ?? 0)}</TableCell>
+                  <TableCell className="text-right">
+                    <span className="font-mono text-sm">{r.valor == null ? "—" : brl(r.valor)}</span>
+                    {r.rotuloDoValor && <p className="text-xs text-muted-foreground">{r.rotuloDoValor}</p>}
+                    {r.valorDeHoje != null && <p className="text-xs text-foreground">hoje {brl(r.valorDeHoje)}</p>}
+                  </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
-                    {dataCurta(l.ultima_decisao_em ?? l.aprovado_em ?? l.enviado_em)}
-                    {l.aprovado_por_nome && (
-                      <p className="text-xs">por {l.aprovado_por_nome}</p>
-                    )}
+                    {dataCurta(r.dataDaResposta)}
+                    {r.textoDaResposta && <p className="text-xs">{r.textoDaResposta}</p>}
+                    {r.nota && <p className="text-xs text-foreground">{r.nota}</p>}
                   </TableCell>
                 </TableRow>
               );

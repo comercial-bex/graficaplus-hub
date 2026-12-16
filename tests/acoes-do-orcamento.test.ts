@@ -22,7 +22,7 @@ const base = { valor_total: 100, enviado_em: dias(-2), validade_dias: 15, os_id:
 describe("quais botões aparecem", () => {
   it("enviado dentro da validade: aprovar, recusar e expirar; renovar e apagar não", () => {
     expect(acoesDoOrcamento({ ...base, status: "enviado" }, TUDO, AGORA)).toEqual({
-      aprovar: true, recusar: true, expirar: true, renovar: false, apagar: false,
+      aprovar: true, recusar: true, expirar: true, renovar: false, apagar: false, pedirNovaAprovacao: false,
     });
   });
 
@@ -33,10 +33,10 @@ describe("quais botões aparecem", () => {
 
   it("expirado só renova; rascunho só apaga; recusado e aprovado não têm botão", () => {
     expect(acoesDoOrcamento({ ...base, status: "expirado" }, TUDO, AGORA)).toEqual({
-      aprovar: false, recusar: false, expirar: false, renovar: true, apagar: false,
+      aprovar: false, recusar: false, expirar: false, renovar: true, apagar: false, pedirNovaAprovacao: false,
     });
     expect(acoesDoOrcamento({ ...base, status: "rascunho" }, TUDO, AGORA)).toEqual({
-      aprovar: false, recusar: false, expirar: false, renovar: false, apagar: true,
+      aprovar: false, recusar: false, expirar: false, renovar: false, apagar: true, pedirNovaAprovacao: false,
     });
     for (const status of ["rejeitado", "aprovado"]) {
       expect(Object.values(acoesDoOrcamento({ ...base, status }, TUDO, AGORA)).some(Boolean), status).toBe(false);
@@ -123,6 +123,11 @@ describe("a tela dos passos do status", () => {
     expect(corpo).toContain('.eq("status", "rascunho")');
     expect(corpo).toContain("mensagemDaExclusao(error)");
     expect(corpo).toContain("MENSAGEM_PERFIL_NAO_APAGA");
+  });
+
+  it("a nova aprovação não mora na linha de status: o botão fica dentro da faixa", () => {
+    expect(tela).not.toContain("pedir_nova_aprovacao_do_orcamento");
+    expect(tela).not.toContain("PedirNovaAprovacao");
   });
 
   it("toda ação que muda estado passa por ConfirmarAcao, a de apagar é destrutiva, e há letra de 16 px", () => {

@@ -60,13 +60,14 @@ describe("a tela avisa", () => {
 
   it("lê a diferença pelo banco e mostra o que a versão tinha e o que está hoje", () => {
     expect(TELA).toContain('"orcamento_diferenca_da_versao"');
-    expect(TELA).toContain("<FaixaDeMudanca versao={versao} statusDoOrcamento={orc.status} erro={versaoErro} />");
+    expect(TELA).toContain("<FaixaDeMudanca versao={versao} statusDoOrcamento={orc.status} erro={versaoErro} orcamento={orc} />");
     expect(DOMINIO).toContain('Mudou depois de ${aprovada ? "aprovado" : "enviado"}');
     expect(DOMINIO).toContain("brl(versao.valor_da_versao)");
   });
 
-  it("diz o que fazer: aprovado → voltar o valor ou aprovar de novo; enviado → enviar de novo", () => {
-    expect(DOMINIO).toContain("Para virar OS, volte ao valor aprovado ou peça nova aprovação do cliente.");
+  it("diz o que fazer: aprovado → voltar o valor ou pedir nova aprovação pelo botão (16/12/2026); enviado → enviar de novo", () => {
+    expect(DOMINIO).toContain("Do jeito que está, não vira OS. Volte ao valor aprovado ou peça nova aprovação ao cliente pelo botão abaixo.");
+    expect(DOMINIO).not.toContain("Para virar OS, volte ao valor aprovado ou peça nova aprovação do cliente.");
     expect(DOMINIO).toContain("Envie de novo para o cliente ver o orçamento certo.");
   });
 });

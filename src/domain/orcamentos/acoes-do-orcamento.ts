@@ -10,6 +10,10 @@ import { podeRenovar, type OrcamentoRenovavel } from "@/domain/orcamentos/renova
  *
  * Este arquivo só decide o que aparece e traduz o erro. Quem manda é o banco; a tela nunca cai em UPDATE
  * direto quando uma função ainda não existe: mostra que o recurso não está disponível.
+ *
+ * Desde 16/12/2026 há a sexta ação, `pedirNovaAprovacao` (função do banco `pedir_nova_aprovacao_do_orcamento`):
+ * orçamento aprovado que mudou depois da aprovação volta a enviado com uma versão nova. O botão mora dentro da
+ * faixa "Mudou depois de aprovado", não na linha de status.
  */
 
 export const ROTULO_DE_STATUS_DESCONHECIDO = "Situação não reconhecida";
@@ -69,6 +73,11 @@ export function mensagemDaExclusao(erro: unknown): string {
 export interface OrcamentoDasAcoes extends OrcamentoRenovavel {
   os_id?: string | null;
   created_at?: string | null;
+  /**
+   * O conteúdo de hoje difere da versão que o cliente aprovou (`mudouDepoisDeAprovado`, a mesma regra que acende a
+   * faixa). Ausente conta como "não mudou": sem a comparação, o botão não aparece.
+   */
+  mudou_desde_a_aprovacao?: boolean;
 }
 
 export interface PermissoesDasAcoes {
@@ -78,6 +87,8 @@ export interface PermissoesDasAcoes {
   renovar: boolean;
   /** Admin ou gestor. */
   apagar: boolean;
+  /** `orcamentos.send` OU `orcamentos.create` (o banco confere o mesmo). Ausente conta como sem permissão. */
+  pedirNovaAprovacao?: boolean;
 }
 
 export interface AcoesDoOrcamento {
@@ -86,12 +97,31 @@ export interface AcoesDoOrcamento {
   expirar: boolean;
   renovar: boolean;
   apagar: boolean;
+  pedirNovaAprovacao: boolean;
+}
+
+/** O nome da função do banco que pede nova aprovação, e os argumentos dela. */
+export const FUNCAO_DE_NOVA_APROVACAO = "pedir_nova_aprovacao_do_orcamento";
+export function argumentosDaNovaAprovacao(orcamentoId: string, observacao?: string | null) {
+  const obs = (observacao ?? "").trim();
+  return { p_orcamento_id: orcamentoId, p_observacao: obs === "" ? null : obs };
+}
+
+/**
+ * Pedir nova aprovação: só aprovado, sem OS, com mudança desde a versão aprovada e com permissão de enviar ou
+ * criar orçamento. As mesmas quatro condições que `pedir_nova_aprovacao_do_orcamento` confere no banco.
+ */
+export function podePedirNovaAprovacao(
+  o: Pick<OrcamentoDasAcoes, "status" | "os_id" | "mudou_desde_a_aprovacao">,
+  p: Pick<PermissoesDasAcoes, "pedirNovaAprovacao">,
+): boolean {
+  return o.status === "aprovado" && !o.os_id && o.mudou_desde_a_aprovacao === true && p.pedirNovaAprovacao === true;
 }
 
 /** Quais botões aparecem. Orçamento que já virou OS não tem nenhum: o caminho dele é a OS. */
 export function acoesDoOrcamento(o: OrcamentoDasAcoes, p: PermissoesDasAcoes, agora: Date): AcoesDoOrcamento {
   const fechado = o.status === "convertido" || !!o.os_id;
-  if (fechado) return { aprovar: false, recusar: false, expirar: false, renovar: false, apagar: false };
+  if (fechado) return { aprovar: false, recusar: false, expirar: false, renovar: false, apagar: false, pedirNovaAprovacao: false };
   const enviado = o.status === "enviado";
   return {
     aprovar: enviado && p.aprovar,
@@ -99,5 +129,6 @@ export function acoesDoOrcamento(o: OrcamentoDasAcoes, p: PermissoesDasAcoes, ag
     expirar: enviado && p.alterar,
     renovar: p.renovar && podeRenovar(o, agora),
     apagar: o.status === "rascunho" && p.apagar,
+    pedirNovaAprovacao: podePedirNovaAprovacao(o, p),
   };
 }
