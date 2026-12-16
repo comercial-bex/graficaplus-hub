@@ -12,6 +12,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { AlertTriangle, Camera, CheckCircle2, ShieldCheck, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import {
+  ehDaEtapaAtual,
+  escolherChecklist,
+  itensDoChecklist,
+  ordenarChecklists,
+  rotuloDoChecklist,
+  type ChecklistDeQualidade,
+} from "@/domain/qualidade/escolher-checklist";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -87,19 +95,23 @@ export function QualidadeDaOS({ osId }: { osId: string }) {
    * acabamento no dia em que o segundo for cadastrado. O erro não apareceria:
    * a tela mostraria uma lista de itens plausível, só que da operação errada.
    *
-   * A escolha é explícita quando há mais de um, e o padrão é o checklist da
-   * etapa em que a OS está.
+   * A escolha é explícita quando há mais de um. O padrão é o checklist da etapa
+   * em que a OS está e, sem etapa que case, o mais ANTIGO (`escolherChecklist`):
+   * a ordem alfabética de `operacao` trocaria o padrão de toda OS a cada lista
+   * nova. `select("*")` porque `nome` só existe depois da migração
+   * 20261216120000: pedir a coluna pelo nome faria a consulta falhar e a tela
+   * dizer "nenhum checklist cadastrado" enquanto a migração não rodasse.
    */
-  const { data: checklists = [] } = useQuery({
+  const { data: checklists = [], isError: erroNosChecklists } = useQuery({
     queryKey: ["checklists-qualidade"],
     enabled: podeInspecionar,
     queryFn: async () => {
-      const { data } = await (supabase as any)
+      const { data, error } = await (supabase as any)
         .from("qualidade_checklists")
-        .select("id, operacao, itens")
-        .eq("ativo", true)
-        .order("operacao");
-      return (data ?? []) as { id: string; operacao: string | null; itens: string[] }[];
+        .select("*")
+        .eq("ativo", true);
+      if (error) throw error;
+      return ordenarChecklists((data ?? []) as ChecklistDeQualidade[]);
     },
   });
 
@@ -118,11 +130,7 @@ export function QualidadeDaOS({ osId }: { osId: string }) {
 
   const [checklistEscolhido, setChecklistEscolhido] = useState<string>("");
 
-  const checklist =
-    checklists.find((c) => c.id === checklistEscolhido) ??
-    checklists.find((c) => c.operacao && etapaDaOS && c.operacao === etapaDaOS) ??
-    checklists[0] ??
-    null;
+  const checklist = escolherChecklist(checklists, etapaDaOS, checklistEscolhido);
 
   const { data: inspecoes = [] } = useQuery({
     queryKey: ["inspecoes", osId],
@@ -157,7 +165,7 @@ export function QualidadeDaOS({ osId }: { osId: string }) {
 
   const registrar = useMutation({
     mutationFn: async (resultado: string) => {
-      const itens: string[] = checklist?.itens ?? [];
+      const itens = itensDoChecklist(checklist);
       const respostas = itens.map((item) => ({ item, ok: !!marcados[item] }));
       const { error } = await (supabase.rpc as any)("registrar_inspecao", {
         p_os_id: osId,
@@ -186,7 +194,7 @@ export function QualidadeDaOS({ osId }: { osId: string }) {
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Falha ao registrar"),
   });
 
-  const itens: string[] = checklist?.itens ?? [];
+  const itens = itensDoChecklist(checklist);
   const todosMarcados = itens.length > 0 && itens.every((i) => marcados[i]);
 
   return (
@@ -222,7 +230,12 @@ export function QualidadeDaOS({ osId }: { osId: string }) {
                 <Label className="text-xs">Checklist</Label>
                 <Select
                   value={checklist?.id ?? ""}
-                  onValueChange={setChecklistEscolhido}
+                  onValueChange={(id) => {
+                    setChecklistEscolhido(id);
+                    // A marcação é pelo texto do item: sem limpar, "Quantidade bate
+                    // com a OS" marcado numa lista valeria na outra sem ninguém ver.
+                    setMarcados({});
+                  }}
                 >
                   <SelectTrigger className="h-8">
                     <SelectValue />
@@ -230,8 +243,8 @@ export function QualidadeDaOS({ osId }: { osId: string }) {
                   <SelectContent>
                     {checklists.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
-                        {c.operacao ?? "geral"}
-                        {c.operacao && etapaDaOS === c.operacao ? " (etapa atual)" : ""}
+                        {rotuloDoChecklist(c)}
+                        {ehDaEtapaAtual(c, etapaDaOS) ? " (etapa atual)" : ""}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -256,7 +269,9 @@ export function QualidadeDaOS({ osId }: { osId: string }) {
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Nenhum checklist cadastrado — a inspeção fica só com a observação e a foto.
+                {erroNosChecklists
+                  ? "Não consegui carregar os checklists. Recarregue a página; se continuar, avise o suporte — a lista não está vazia, só não chegou."
+                  : "Nenhum checklist cadastrado — a inspeção fica só com a observação e a foto."}
               </p>
             )}
 
