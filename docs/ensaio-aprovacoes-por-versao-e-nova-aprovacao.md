@@ -2,8 +2,8 @@
 
 Migrações: `supabase/migrations/20261216100000_aprovacoes_por_versao.sql` (A) e
 `supabase/migrations/20261216110000_pedir_nova_aprovacao_do_orcamento.sql` (B).
-Estado: **A APLICADA no banco vivo em 16/12/2026, a pedido do dono. B ensaiada e NÃO aplicada.**
-A foi aplicada direto pela consulta da Lovable, numa transação só, com o texto deste repositório; não passou pelo Drizzle
+Estado: **A e B APLICADAS no banco vivo em 16/12/2026, a pedido do dono. Front NÃO publicado.**
+As duas foram aplicadas direto pela consulta da Lovable, cada uma numa transação só, com o texto deste repositório; não passou pelo Drizzle
 (`drizzle/migrations` não a tem; a ferramenta avisa que, se uma migração futura da Lovable falhar por "objeto já existe",
 é caso para o suporte da Lovable). Antes da aplicação, no banco vivo, só leituras.
 
@@ -19,7 +19,21 @@ A foi aplicada direto pela consulta da Lovable, numa transação só, com o text
 | #217 em `orcamento_versoes` | V1 e V2 continuam gravadas como estavam (nada alterado) |
 | #217 no histórico, lido como Maiara | V1 `enviada`, sem aprovação, marca desconsiderada; V2 `aprovada`, R$ 404,38, Maiara Brito |
 | anon lê a tabela / authenticated grava / anon executa a interna | não / não / não |
-| RLS e gatilhos de imutabilidade | ligada / 2 | Testes: `tests/aprovacoes-por-versao-migracao.test.ts`, `tests/pedir-nova-aprovacao.test.ts`,
+| RLS e gatilhos de imutabilidade | ligada / 2 |
+
+### Conferido no banco vivo depois de aplicar B (16/12/2026, só leitura)
+
+| | |
+|---|---|
+| md5 de `_orcamento_criar_versao`, `orcamento_congelar_versao`, `tg_orcamento_transicao_de_status`, `pedir_nova_aprovacao_do_orcamento` | iguais aos do ensaio |
+| `renovar_orcamento_vencido`, `orcamento_transicao_permitida`, `orcamento_diferenca_da_versao` | intactas (md5 de antes) |
+| anon executa a função nova / authenticated executa a interna | não / não |
+| tabela de transições aceita aprovado para enviado | não (a volta é só pela função) |
+| #217 | continua aprovado, R$ 374,28, 2 versões, nenhum pedido de nova aprovação: nada foi reaberto |
+| aprovados hoje com mudança desde a aprovação | 153 e 217 |
+
+A função nova não foi chamada no banco vivo: ela grava (até a resposta "sem mudança" toca `updated_at`). O primeiro uso
+de verdade é pelo botão, depois do Publish do front. Testes: `tests/aprovacoes-por-versao-migracao.test.ts`, `tests/pedir-nova-aprovacao.test.ts`,
 `tests/historico-linha-do-tempo.test.ts`, `tests/aprovacao-na-lista.test.ts`.
 
 ## O que vem primeiro: a suspeita de "campo único" estava errada, e o defeito real continua acontecendo
@@ -223,8 +237,9 @@ envio da Versão 3 sem criar outra. Quando o cliente aprovar, o registro passa a
 ## Ordem de aplicação
 
 1. Migração A: APLICADA em 16/12/2026 (corrige o histórico e para o defeito; o front de hoje já mostra certo).
-2. Migração B: falta. Pelo aviso da ferramenta, o caminho dela é o agente da Lovable (Drizzle), ou de novo direto com o sim do dono.
-3. Publish do front. Com o front novo e o banco sem B, o botão aparece e responde "Este recurso ainda não está
+2. Migração B: APLICADA em 16/12/2026.
+3. Falta: Publish do front (o botão só existe na tela nova).
+4. (Histórico da ordem) Com o front novo e o banco sem B, o botão aparece e responde "Este recurso ainda não está
    disponível. Avise o gestor." (nunca cai em UPDATE direto).
 
 ## Como desfazer

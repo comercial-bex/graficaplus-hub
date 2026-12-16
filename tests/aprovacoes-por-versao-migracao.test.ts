@@ -54,7 +54,8 @@ describe("arquivos, ordem e estado", () => {
       expect(cod).toMatch(/^\s*BEGIN;/m);
       expect(sql.trimEnd().endsWith("COMMIT;")).toBe(true);
     }
-    expect(B).toContain("NÃO APLICADA: quem aplica é o dono");
+    expect(B).toContain("APLICADA no banco vivo em 16/12/2026");
+    expect(B).not.toContain("NÃO APLICADA");
     expect(A).toContain("APLICADA no banco vivo em 16/12/2026");
     expect(A).not.toContain("NÃO APLICADA");
     expect(codB).toContain("falta a 20261216100000_aprovacoes_por_versao: aplicar antes");

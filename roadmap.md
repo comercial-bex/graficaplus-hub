@@ -3,8 +3,8 @@
 ## Aprovação por versão e "Pedir nova aprovação ao cliente" (16/12)
 - [x] Achado antes de escrever: a aprovação já era por versão; o defeito era `aprovar_orcamento` carimbar a última versão antes de o gatilho criar a seguinte (duas versões "aprovadas" no mesmo microssegundo em 9 orçamentos, entre eles o 217 e o 303, carimbado no próprio dia 16/12).
 - [x] Migração A (`20261216100000_aprovacoes_por_versao.sql`): registro `orcamento_aprovacoes`, imutável, e o histórico lendo dele. APLICADA em 16/12/2026 a pedido do dono, direto pela consulta da Lovable (fora do Drizzle). Conferido no banco: 69 aprovações, 0 marca emprestada no registro, versões intactas, V1 do 217 sem aprovação.
-- [ ] Migração B (`20261216110000_pedir_nova_aprovacao_do_orcamento.sql`): ensaiada, NÃO aplicada.
-- [ ] Publicar o front do PR #536 (botão na faixa, histórico, /aprovacoes) depois da B.
+- [x] Migração B (`20261216110000_pedir_nova_aprovacao_do_orcamento.sql`): APLICADA em 16/12/2026 a pedido do dono, direto pela consulta da Lovable (fora do Drizzle). Conferido no banco: corpos com o md5 do ensaio, anon fora, a tabela de transições sem aprovado para enviado, nada reaberto. Hoje há 2 aprovados com mudança desde a aprovação: 153 e 217.
+- [ ] Publicar o front do PR #536 (botão na faixa, histórico, /aprovacoes). Conferir depois: o botão no 217 e a linha do 217 em /aprovacoes.
 - Não visto: a tela nova no ar.
 
 ## Checklists de conferência da produção (16/12)

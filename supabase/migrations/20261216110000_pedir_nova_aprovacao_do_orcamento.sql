@@ -2,7 +2,9 @@
 -- PEDIR NOVA APROVAÇÃO DO ORÇAMENTO QUE MUDOU DEPOIS DE APROVADO (16/12/2026)
 --
 -- ENSAIADA em banco LOCAL (Postgres 16) montado com o texto vivo das funções, em 16/12/2026
--- (docs/ensaio-aprovacoes-por-versao-e-nova-aprovacao.md). NÃO APLICADA: quem aplica é o dono, depois de revisar.
+-- (docs/ensaio-aprovacoes-por-versao-e-nova-aprovacao.md). APLICADA no banco vivo em 16/12/2026, a pedido do dono, direto
+-- pela consulta da Lovable, depois da 20261216100000 (não passou pelo Drizzle: não está em drizzle/migrations). Conferida
+-- depois: os 4 corpos com o md5 do ensaio, anon sem EXECUTE, a tabela de transições sem aprovado para enviado.
 -- ORDEM OBRIGATÓRIA: depois da 20261216100000_aprovacoes_por_versao (esta confere que ela existe).
 --
 -- O QUE ESTAVA FALTANDO (lido no banco vivo em 16/12/2026)
