@@ -1623,7 +1623,7 @@ function OrcamentoDetailPage() {
 
         {/* Linha 3 — ações secundárias */}
         <AcoesDoStatus orc={orc} podeAlterar={podeEditar} />
-        <FaixaDeMudanca versao={versao} statusDoOrcamento={orc.status} erro={versaoErro} />
+        <FaixaDeMudanca versao={versao} statusDoOrcamento={orc.status} erro={versaoErro} orcamento={orc} />
         {orc.status === "enviado" && visto.data && (
           <p className="md:pl-12 text-xs text-muted-foreground">
             {visto.data.visualizado_em

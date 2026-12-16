@@ -1,5 +1,12 @@
 # Roadmap
 
+## Aprovação por versão e "Pedir nova aprovação ao cliente" (16/12)
+- [x] Achado antes de escrever: a aprovação já era por versão; o defeito era `aprovar_orcamento` carimbar a última versão antes de o gatilho criar a seguinte (duas versões "aprovadas" no mesmo microssegundo em 9 orçamentos, entre eles o 217 e o 303, carimbado no próprio dia 16/12).
+- [x] Migração A (`20261216100000_aprovacoes_por_versao.sql`): registro `orcamento_aprovacoes`, imutável, e o histórico lendo dele. APLICADA em 16/12/2026 a pedido do dono, direto pela consulta da Lovable (fora do Drizzle). Conferido no banco: 69 aprovações, 0 marca emprestada no registro, versões intactas, V1 do 217 sem aprovação.
+- [x] Migração B (`20261216110000_pedir_nova_aprovacao_do_orcamento.sql`): APLICADA em 16/12/2026 a pedido do dono, direto pela consulta da Lovable (fora do Drizzle). Conferido no banco: corpos com o md5 do ensaio, anon fora, a tabela de transições sem aprovado para enviado, nada reaberto. Hoje há 2 aprovados com mudança desde a aprovação: 153 e 217.
+- [ ] Publicar o front do PR #536 (botão na faixa, histórico, /aprovacoes). Conferir depois: o botão no 217 e a linha do 217 em /aprovacoes.
+- Não visto: a tela nova no ar.
+
 ## Checklists de conferência da produção (16/12)
 - [x] Achado antes de escrever: a tela "Qualidade" da OS e o `fechar_os` leem `qualidade_checklists` (itens em jsonb), não a família `checklist_modelos` (vazia, sem tela). Os checklists novos entram onde a tela os usa. Havia UMA lista (adesivos, em uso: 33 inspeções em 18 OS).
 - [x] Cinco listas de conferência da peça pronta, com texto da Bex (não copiado da Maleta): Corte e acabamento, Recorte e depilação de vinil, Montagem de placa e fachada, Instalação no local (com lembrete de NR-35 para trabalho acima de 2 m) e Conferência antes da entrega. Migração `20261216120000_checklists_de_conferencia_da_producao.sql`: coluna `nome` e cinco linhas; aditiva e idempotente.
