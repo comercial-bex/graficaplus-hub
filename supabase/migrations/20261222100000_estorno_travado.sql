@@ -1,4 +1,5 @@
 -- 22/12/2026 — estorno que podia ser repetido e linha de estorno que virava dinheiro.
+-- APLICADA no banco vivo em 22/12/2026, a pedido do dono, direto pela consulta da Lovable (não está em drizzle/migrations).
 --
 -- estornar_pagamento mantém o original 'pago' e grava a linha negativa 'cancelado' (decisão antiga, mantida:
 -- não se reescreve histórico). Faltava: recusar o segundo estorno, recusar estorno de estorno, impedir que a
