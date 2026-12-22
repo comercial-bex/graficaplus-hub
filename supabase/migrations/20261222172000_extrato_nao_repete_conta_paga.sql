@@ -48,6 +48,8 @@ BEGIN
        WHERE s.origem = 'conta_pagar' AND s.tipo = 'saida'
          AND NOT EXISTS (SELECT 1 FROM public.caixa_movimentos x
                           WHERE x.conta_pagar_id = s.conta_pagar_id AND x.origem = 'extrato')
+         -- Saída já ligada à mão a uma linha do banco (conciliar_transacao): a outra linha igual é outro gasto.
+         AND NOT EXISTS (SELECT 1 FROM public.banco_transacoes b WHERE b.caixa_movimento_id = s.id)
     ), melhor AS (
       SELECT c.*,
              row_number() OVER (PARTITION BY c.conta_pagar_id ORDER BY c.dif, c.movimento_id) AS ordem_da_conta,

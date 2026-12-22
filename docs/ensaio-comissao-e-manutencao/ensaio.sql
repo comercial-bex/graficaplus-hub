@@ -50,6 +50,10 @@ SELECT t_sou(4), t_recusa($$SELECT conciliar_extrato_com_contas_pagas(true)$$, '
 SELECT t_sou(3), t_recusa($$SELECT conciliar_extrato_com_contas_pagas(true)$$, 'do financeiro', 'gestor só olha');
 SELECT t_ok((conciliar_extrato_com_contas_pagas(false)->>'ligados')::int = 0 AND t_saidas() = 120, 'simular não liga');
 SELECT t_sou(2);
+-- A saída do pagamento já foi ligada à mão a outra linha do banco: a linha igual que sobrou é outro gasto.
+INSERT INTO banco_transacoes (conciliado, caixa_movimento_id) SELECT true, id FROM caixa_movimentos WHERE origem = 'conta_pagar';
+SELECT t_ok((conciliar_extrato_com_contas_pagas(true)->>'ligados')::int = 0 AND t_saidas() = 120, 'saída já conferida à mão não esconde outro gasto igual');
+DELETE FROM banco_transacoes;
 SELECT t_ok((conciliar_extrato_com_contas_pagas(true)->>'ligados')::int = 1 AND t_saidas() = 90, 'liga só a linha certa e a saída conta uma vez');
 SELECT t_ok((SELECT descricao FROM caixa_movimentos WHERE origem = 'extrato' AND conta_pagar_id IS NOT NULL) = 'mesma saída', 'outro banco, data longe e entrada ficam de fora');
 SELECT t_ok((conciliar_extrato_com_contas_pagas(true)->>'ligados')::int = 0, 'rodar de novo não liga mais nada');
