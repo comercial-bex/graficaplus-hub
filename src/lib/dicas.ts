@@ -149,7 +149,7 @@ export const dicas = {
   },
   "/fornecedores": {
     menu: "De quem a gráfica compra e o que foi comprado em cada um.",
-    tela: "Cada fornecedor com o que se compra lá e os documentos que ele emitiu — venda, reserva paga sem nota e devolução —, com quem pagou (Agência Bex ou Bex Print) e o preço pago por m² ou ml contra o custo do cadastro. \"Registrar compra\" copia um documento novo, item por item; um registro errado sai com motivo. É registro: não mexe em estoque, caixa nem custo.",
+    tela: "Cada fornecedor com o que se compra lá e os documentos que ele emitiu — venda, reserva paga sem nota e devolução —, com quem pagou (Agência Bex ou Bex Print) e o preço pago por m² ou ml contra o custo do cadastro. \"Registrar compra\" copia um documento novo, item por item; um registro errado sai com motivo. A compra lança a conta a pagar, em aberto; não mexe em estoque nem no custo. Quem vê o financeiro enxerga quanto falta pagar a cada fornecedor.",
   },
   "/compromissos": {
     menu: "Contas e obrigações futuras que entram na previsão do caixa.",
@@ -716,7 +716,7 @@ export const dicas = {
   },
   "/compras": {
     menu: "Pedidos ao fornecedor, com vários materiais, e o recebimento no estoque.",
-    tela: "O material que falta vira pedido, com quantos materiais precisar, e o pedido recebido entra no estoque com lote e custo médio. O rascunho do 'Comprar o que falta' da OS é revisado e registrado aqui. Cancelar pede um motivo.",
+    tela: "O material que falta vira pedido, com quantos materiais precisar, e o pedido recebido entra no estoque com lote e custo médio e lança a conta a pagar, com o vencimento informado na hora. O que está abaixo do mínimo aparece no alto, separado por fornecedor, para abrir o pedido já preenchido. O rascunho do 'Comprar o que falta' da OS é revisado e registrado aqui. Cancelar pede um motivo.",
   },
 } satisfies Record<string, DicasTela>;
 

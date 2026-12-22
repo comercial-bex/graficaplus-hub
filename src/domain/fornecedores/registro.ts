@@ -9,6 +9,7 @@
  * na hora de montar o pedido, como o fornecedor imprime.
  */
 import type { Finalidade, TipoDoDocumento } from "@/domain/fornecedores/compras";
+import { contaParaOBanco, type EscolhaDaConta, type RespostaDaParecida } from "@/domain/fornecedores/conta-da-compra";
 
 export type LinhaDaCompra = {
   codigo: string;
@@ -165,7 +166,12 @@ export function problemasDaCompra(f: FormularioDaCompra, agora: Date = new Date(
 }
 
 /** O pedido para `registrar_compra_fornecedor`. Data na hora de Macapá (UTC−3). */
-export function montarPedido(f: FormularioDaCompra, fornecedorId: string) {
+export function montarPedido(
+  f: FormularioDaCompra,
+  fornecedorId: string,
+  conta?: EscolhaDaConta,
+  resposta?: RespostaDaParecida,
+) {
   const sinal = f.tipo === "devolucao" ? -1 : 1;
   return {
     fornecedor_id: fornecedorId,
@@ -180,6 +186,8 @@ export function montarPedido(f: FormularioDaCompra, fornecedorId: string) {
     pago: f.pago,
     devolve_compra_id: f.tipo === "devolucao" ? f.devolve_compra_id : null,
     observacoes: f.observacoes.trim() || null,
+    // Devolução não escolhe: o banco abate da conta da venda, se ela ainda não foi paga.
+    conta: conta && f.tipo !== "devolucao" ? contaParaOBanco(conta, resposta) : null,
     itens: f.linhas.map((l) => ({
       codigo: l.codigo.trim() || null,
       descricao: l.descricao.trim(),
