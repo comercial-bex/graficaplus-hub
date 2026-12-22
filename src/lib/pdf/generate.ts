@@ -1,3 +1,4 @@
+import { totalRecebido, type PagamentoComEstorno } from "@/domain/financeiro/pagamentos-validos";
 import { supabase } from "@/integrations/supabase/client";
 import { fromFinancialView, type NivelDeVisao } from "@/lib/supabase-financial-views";
 import { custoHoraComEncargos } from "@/domain/financeiro/encargos";
@@ -841,7 +842,7 @@ export async function carregarPropsFatura(osId: string): Promise<DocumentoPDFPro
       .from("contas_receber")
       .select("id, parcelas_receber(parcela, valor, vencimento, status)")
       .eq("os_id", osId),
-    db.from("pagamentos").select("valor").eq("os_id", osId).eq("status", "pago"),
+    db.from("pagamentos").select("id, valor, status, pagamento_estornado_id").eq("os_id", osId),
     db
       .from("os_resultados_financeiros")
       .select("status_financeiro")
@@ -861,7 +862,7 @@ export async function carregarPropsFatura(osId: string): Promise<DocumentoPDFPro
       status: string | null;
     }[];
   }[];
-  const pagos = (exigir(rPagos, "ler os pagamentos") ?? []) as { valor: number | string }[];
+  const pagos = (exigir(rPagos, "ler os pagamentos") ?? []) as PagamentoComEstorno[];
   const resultado = exigir(rResultado, "ler a situação financeira") as {
     status_financeiro: string | null;
   } | null;
@@ -879,7 +880,7 @@ export async function carregarPropsFatura(osId: string): Promise<DocumentoPDFPro
 
   const total = numero(os.valor_total);
   const somaDosItens = centavos(itens.reduce((s, i) => s + i.valor_total, 0));
-  const valorPago = centavos(pagos.reduce((soma, p) => soma + numero(p.valor), 0));
+  const valorPago = centavos(totalRecebido(pagos));
   const parcelas = contas
     .flatMap((c) => c.parcelas_receber ?? [])
     .map((p) => ({
