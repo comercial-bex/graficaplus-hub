@@ -457,7 +457,7 @@ export const dicas = {
   },
   "/manutencao": {
     menu: "Manutenções preventivas e corretivas das máquinas.",
-    tela: "Controle de manutenção: o que já foi feito, o que está previsto e quanto custou parar o equipamento.",
+    tela: "Controle de manutenção: o que já foi feito, o que está previsto e quanto custou parar o equipamento. O horário bloqueia a máquina na agenda, e o gasto informado ao concluir vira conta a pagar.",
   },
   "/entregas": {
     menu: "Entregas e instalações agendadas.",

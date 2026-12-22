@@ -239,6 +239,8 @@ export const mapaEdges: MapaEdge[] = [
   { from: "os", to: "capacidade", label: "agendar_os_na_maquina" },
   { from: "capacidade", to: "maquinas", label: "horas produtivas e custo/hora" },
   { from: "maquinas", to: "conflitos", label: "maquinas_agenda (sobreposição, prazo)" },
+  // A manutenção ocupa a mesma agenda das OS, e o gasto dela vira conta a pagar.
+  { from: "maquinas", to: "financeiro", label: "manutencao_concluir → contas_pagar" },
   // Cada mudança de etapa grava em os_status_historico; é daí que sai o tempo parado.
   { from: "kanban", to: "ondepara", label: "os_status_historico" },
   { from: "ondepara", to: "os", label: "OS presa na etapa" },

@@ -131,6 +131,10 @@ export function usePagarConta() {
       if (error) throw error;
       const recusa = recusaDoBanco(data);
       if (recusa) throw new Error(recusa);
+      // Se o extrato com esta saída já foi importado, liga os dois para o fluxo não contar em dobro.
+      // O pagamento já está gravado: se isto falhar (o rpc devolve o erro, não dispara), ele vale, e a
+      // próxima importação de extrato tenta de novo.
+      if (!p.emDinheiro) await supabase.rpc("conciliar_extrato_com_contas_pagas", { p_aplicar: true });
     },
     [podePagar],
   );
