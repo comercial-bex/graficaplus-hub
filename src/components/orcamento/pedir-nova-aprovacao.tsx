@@ -33,7 +33,9 @@ export function PedirNovaAprovacao({ orcamentoId }: { orcamentoId: string }) {
     if (ocupado) return;
     setOcupado(true);
     try {
-      const chamar = supabase.rpc.bind(supabase) as unknown as ChamadaDaFuncao;
+      // O tipo é trocado ANTES do bind: com as funções novas em types.ts, o bind do tipo gerado estoura o
+      // limite do TypeScript (TS2589).
+      const chamar = (supabase as unknown as { rpc: ChamadaDaFuncao }).rpc.bind(supabase);
       const { data, error } = await chamar(
         FUNCAO_DE_NOVA_APROVACAO,
         argumentosDaNovaAprovacao(orcamentoId),

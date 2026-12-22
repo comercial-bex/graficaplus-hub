@@ -2949,6 +2949,7 @@ export type Database = {
       comissoes: {
         Row: {
           base: number
+          conta_pagar_id: string | null
           created_at: string
           id: string
           observacao: string | null
@@ -2963,6 +2964,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           base: number
+          conta_pagar_id?: string | null
           created_at?: string
           id?: string
           observacao?: string | null
@@ -2976,6 +2978,7 @@ export type Database = {
         }
         Update: {
           base?: number
+          conta_pagar_id?: string | null
           created_at?: string
           id?: string
           observacao?: string | null
@@ -2988,6 +2991,13 @@ export type Database = {
           valor?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "comissoes_conta_pagar_id_fkey"
+            columns: ["conta_pagar_id"]
+            isOneToOne: false
+            referencedRelation: "contas_pagar"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "comissoes_os_id_fkey"
             columns: ["os_id"]
@@ -6384,6 +6394,7 @@ export type Database = {
       manutencoes: {
         Row: {
           abertura: string
+          conta_pagar_id: string | null
           created_at: string
           created_by: string | null
           custo: number
@@ -6415,6 +6426,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           abertura?: string
+          conta_pagar_id?: string | null
           created_at?: string
           created_by?: string | null
           custo?: number
@@ -6445,6 +6457,7 @@ export type Database = {
         }
         Update: {
           abertura?: string
+          conta_pagar_id?: string | null
           created_at?: string
           created_by?: string | null
           custo?: number
@@ -6474,6 +6487,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "manutencoes_conta_pagar_id_fkey"
+            columns: ["conta_pagar_id"]
+            isOneToOne: false
+            referencedRelation: "contas_pagar"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "manutencoes_created_by_fkey"
             columns: ["created_by"]
@@ -6922,6 +6942,7 @@ export type Database = {
           inicio: string
           inicio_previsto: string | null
           inicio_real: string | null
+          manutencao_id: string | null
           maquina_id: string
           minutos_previstos: number
           minutos_reais: number
@@ -6947,6 +6968,7 @@ export type Database = {
           inicio: string
           inicio_previsto?: string | null
           inicio_real?: string | null
+          manutencao_id?: string | null
           maquina_id: string
           minutos_previstos?: number
           minutos_reais?: number
@@ -6971,6 +6993,7 @@ export type Database = {
           inicio?: string
           inicio_previsto?: string | null
           inicio_real?: string | null
+          manutencao_id?: string | null
           maquina_id?: string
           minutos_previstos?: number
           minutos_reais?: number
@@ -6986,6 +7009,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "maquinas_agenda_manutencao_id_fkey"
+            columns: ["manutencao_id"]
+            isOneToOne: true
+            referencedRelation: "manutencoes"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "maquinas_agenda_created_by_fkey"
             columns: ["created_by"]
@@ -26202,12 +26232,18 @@ export type Database = {
         Args: { p_arquivo_id: string; p_comentario: string }
         Returns: Json
       }
+      comissoes_gerar_contas: {
+        Args: { p_ids: string[]; p_vencimento: string }
+        Returns: Json
+      }
       comissoes_pagar: { Args: { p_ids: string[] }; Returns: Json }
       comissoes_painel: {
         Args: Record<PropertyKey, never>
         Returns: {
           base: number
           cliente: string
+          conta_pagar_id: string
+          conta_vencimento: string
           id: string
           os_numero: number
           os_titulo: string
@@ -26222,6 +26258,10 @@ export type Database = {
       }
       comprovantes_para_conferir: {
         Args: { p_orcamento_id?: string }
+        Returns: Json
+      }
+      conciliar_extrato_com_contas_pagas: {
+        Args: { p_aplicar?: boolean }
         Returns: Json
       }
       conciliar_extrato_com_pagamentos: {
@@ -26791,6 +26831,41 @@ export type Database = {
       }
       mandar_para_fila_de_producao: {
         Args: { p_operador_id: string; p_os_id: string }
+        Returns: Json
+      }
+      manutencao_cancelar: { Args: { p_id: string }; Returns: Json }
+      manutencao_concluir: {
+        Args: {
+          p_fornecedor?: string
+          p_gerar_conta?: boolean
+          p_id: string
+          p_valor: number
+          p_vencimento?: string
+        }
+        Returns: Json
+      }
+      manutencao_iniciar: { Args: { p_id: string }; Returns: Json }
+      manutencao_lancar_gasto: {
+        Args: {
+          p_fornecedor: string
+          p_gerar_conta?: boolean
+          p_id: string
+          p_valor: number
+          p_vencimento: string
+        }
+        Returns: Json
+      }
+      manutencao_salvar: {
+        Args: {
+          p_custo_previsto?: number
+          p_fim: string
+          p_id: string
+          p_inicio: string
+          p_maquina_id: string
+          p_remarcar?: boolean
+          p_tipo: string
+          p_titulo: string
+        }
         Returns: Json
       }
       maquina_do_status: {

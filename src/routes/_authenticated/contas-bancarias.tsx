@@ -235,6 +235,14 @@ function ContasBancariasPage() {
       } catch {
         ligados = 0;
       }
+      // O mesmo para as saídas: a conta a pagar paga pelo sistema e a linha dela no extrato.
+      let saidasLigadas = 0;
+      try {
+        const { data: c } = await supabase.rpc("conciliar_extrato_com_contas_pagas", { p_aplicar: true });
+        saidasLigadas = Number((c as { ligados?: number } | null)?.ligados ?? 0) || 0;
+      } catch {
+        saidasLigadas = 0;
+      }
       return {
         ...(data as {
           importadas: number;
@@ -245,6 +253,7 @@ function ContasBancariasPage() {
           saldo_atual: number;
         }),
         ligados,
+        saidasLigadas,
       };
     },
     onSuccess: (r) => {
@@ -257,7 +266,8 @@ function ContasBancariasPage() {
             ? ` · ${conferidas} até ${r.conferido_ate ? dataBR(r.conferido_ate) : "o dia conferido"} já conferido(s) com o banco`
             : "") +
           (saldos > 0 ? ` · ${saldos} linha(s) de saldo do banco ficaram de fora` : "") +
-          (r.ligados > 0 ? ` · ${r.ligados} Pix ligado(s) aos pagamentos do sistema` : ""),
+          (r.ligados > 0 ? ` · ${r.ligados} Pix ligado(s) aos pagamentos do sistema` : "") +
+          (r.saidasLigadas > 0 ? ` · ${r.saidasLigadas} saída(s) ligada(s) a contas já pagas` : ""),
       );
       qc.invalidateQueries({ queryKey: ["saldo-contas"] });
       qc.invalidateQueries({ queryKey: ["banco-transacoes"] });
