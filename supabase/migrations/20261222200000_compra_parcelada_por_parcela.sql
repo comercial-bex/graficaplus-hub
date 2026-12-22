@@ -234,6 +234,10 @@ DECLARE
   v_pago boolean;
 BEGIN
   IF NEW.status IS NOT DISTINCT FROM OLD.status THEN RETURN NULL; END IF;
+  -- Duas pessoas pagando as duas últimas parcelas ao mesmo tempo: a segunda espera e enxerga a parcela da primeira.
+  IF NEW.parcela_grupo IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended('parcelas_da_compra:' || v_ref::text, 0));
+  END IF;
   IF NEW.status IN ('paga', 'cancelada') AND public._compra_quitada(v_ref) THEN
     v_pago := true;
   ELSIF OLD.status = 'paga'
@@ -262,11 +266,12 @@ DECLARE
   v_tira numeric;
   v_feito jsonb := '[]'::jsonb;
 BEGIN
+  -- Todas as linhas antes da trava do gatilho de "paga": quem paga uma parcela segue a mesma ordem.
+  PERFORM 1 FROM public.contas_pagar WHERE id = p_conta_id OR parcela_grupo = p_conta_id ORDER BY id FOR UPDATE;
   FOR v_c IN
     SELECT id, valor FROM public.contas_pagar
      WHERE (id = p_conta_id OR parcela_grupo = p_conta_id) AND status IN ('aberta', 'atrasada') AND valor > 0
      ORDER BY parcela_numero DESC NULLS LAST
-       FOR UPDATE
   LOOP
     EXIT WHEN v_falta <= 0;
     v_tira := least(v_falta, v_c.valor);
