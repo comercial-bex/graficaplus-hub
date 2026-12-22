@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- A MESMA SAÍDA NÃO CONTA DUAS VEZES (22/12/2026). AINDA NÃO APLICADA.
+-- A MESMA SAÍDA NÃO CONTA DUAS VEZES (22/12/2026). APLICADA no banco vivo em 22/12/2026, com o sim do dono.
 --
 -- vw_fluxo_caixa soma as contas a pagar e as linhas de caixa sem vínculo. A conta paga pelo sistema que depois
 -- aparece no extrato importado entra duas vezes: só as ENTRADAS tinham conciliação (20261101170000). A view já

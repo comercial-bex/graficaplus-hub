@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- COMISSÃO VIRA CONTA A PAGAR (22/12/2026). AINDA NÃO APLICADA: depende do sim do dono.
+-- COMISSÃO VIRA CONTA A PAGAR (22/12/2026). APLICADA no banco vivo em 22/12/2026, com o sim do dono.
 --
 -- O defeito: "Marcar como paga" só mudava comissoes.status. Nenhuma conta a pagar e nenhuma saída no caixa:
 -- o dinheiro saía e o Caixa não sabia.

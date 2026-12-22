@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- MANUTENÇÃO BLOQUEIA A MÁQUINA E O GASTO CHEGA AO CAIXA (22/12/2026). AINDA NÃO APLICADA.
+-- MANUTENÇÃO BLOQUEIA A MÁQUINA E O GASTO CHEGA AO CAIXA (22/12/2026). APLICADA no banco vivo em 22/12/2026, com o sim do dono.
 --
 -- O defeito: a manutenção era só um registro. A agenda continuava oferecendo a máquina parada e o gasto não
 -- virava conta a pagar. A tabela manutencoes está vazia no banco vivo (22/12), então nada antigo muda.
