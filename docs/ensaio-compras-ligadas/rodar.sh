@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ensaio LOCAL da migração 20261222160000 (compras ligadas ao contas a pagar). Sobe um Postgres 16 descartável e para no
+# Ensaio LOCAL das migrações 20261222160000 (compras ligadas ao contas a pagar) e 20261222200000 (parcelas). Sobe um Postgres 16 descartável e para no
 # primeiro cenário que não bater. Nada vai para produção.
 # Uso, da raiz do repositório:  bash docs/ensaio-compras-ligadas/rodar.sh
 set -euo pipefail
@@ -20,7 +20,9 @@ P="$P -d ensaio"
 $P -f $AQUI/base.sql
 $P -f $AQUI/antes.sql
 $P -f supabase/migrations/20261222160000_compras_ligadas_ao_contas_a_pagar.sql
+$P -f supabase/migrations/20261222200000_compra_parcelada_por_parcela.sql
 $P -f $AQUI/ensaio.sql
+$P -f $AQUI/parcelas.sql
 
 echo "== dois cliques ao mesmo tempo em Comprar o que falta: um rascunho por fornecedor"
 S="SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1', false)"
@@ -42,6 +44,8 @@ grep -q "Já existe uma conta de R\$ 777,00" "$DIR/corrida2"
 [ "$($P -tAc "SELECT count(*) FROM contas_pagar WHERE valor = 777")" = 1 ] && echo "OK uma conta só"
 
 echo "== rodar de novo é recusado, sem mexer em nada"
-$P -f supabase/migrations/20261222160000_compras_ligadas_ao_contas_a_pagar.sql >/dev/null 2>"$DIR/denovo" && exit 1
-grep -q "já rodou" "$DIR/denovo" && echo "OK recusada"
+for M in 20261222160000_compras_ligadas_ao_contas_a_pagar 20261222200000_compra_parcelada_por_parcela; do
+  $P -f "supabase/migrations/$M.sql" >/dev/null 2>"$DIR/denovo" && exit 1
+  grep -q "já rodou" "$DIR/denovo" && echo "OK recusada"
+done
 echo "== ENSAIO COMPLETO"

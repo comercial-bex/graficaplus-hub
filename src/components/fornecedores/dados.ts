@@ -66,13 +66,15 @@ export type ContaDoFornecedor = {
   fornecedor_id: string | null;
   valor: number;
   vencimento: string;
+  /** Parcelas da mesma compra: o id da primeira. */
+  parcela_grupo: string | null;
 };
 
 /** O que falta pagar, de todos os fornecedores. Só para quem vê o financeiro (o banco recusa os outros). */
 export async function buscarContasEmAberto(): Promise<ContaDoFornecedor[]> {
   const { data, error } = await (supabase as any)
     .from("contas_pagar")
-    .select("id, descricao, fornecedor, fornecedor_id, valor, vencimento")
+    .select("id, descricao, fornecedor, fornecedor_id, valor, vencimento, parcela_grupo")
     .in("status", ["aberta", "atrasada"])
     .order("vencimento");
   if (error) throw error;

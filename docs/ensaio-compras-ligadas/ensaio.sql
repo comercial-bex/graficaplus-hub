@@ -18,7 +18,7 @@ GRANT ALL ON antes TO authenticated;
 
 SELECT t_ok('nada antigo mudou', NOT EXISTS (
   SELECT 1 FROM antes a JOIN (SELECT id, to_jsonb(c) l FROM contas_pagar c UNION ALL SELECT id, to_jsonb(m) FROM materiais m UNION ALL SELECT id, to_jsonb(f) FROM compras_fornecedor f) d USING (id)
-   WHERE d.l - 'fornecedor_id' - 'pedido_compra_id' - 'origem_compra' - 'conta_pagar_id' IS DISTINCT FROM a.linha - 'fornecedor_id'));
+   WHERE d.l - 'fornecedor_id' - 'pedido_compra_id' - 'origem_compra' - 'conta_pagar_id' - 'parcela_grupo' - 'abatimentos' IS DISTINCT FROM a.linha - 'fornecedor_id'));
 SELECT t_ok('compra antiga continua sem conta', (SELECT conta_pagar_id IS NULL FROM compras_fornecedor WHERE documento = 'VENDA 1'));
 SELECT t_ok('material antigo não foi religado', (SELECT count(*) = 0 FROM materiais WHERE fornecedor_id IS NOT NULL));
 SELECT t_ok('anon e authenticated não chamam as internas', NOT EXISTS (SELECT 1 FROM pg_proc p, unnest(ARRAY['anon','authenticated']) r

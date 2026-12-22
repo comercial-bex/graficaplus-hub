@@ -10,6 +10,9 @@ import { pedidoParaRepor, porFornecedor, type MaterialParaRepor } from "@/domain
 import {
   contaParaOBanco,
   contaParecidaDoErro,
+  contasAbertasPorCompra,
+  dividirEmParcelas,
+  parcelasMensais,
   problemasDaConta,
 } from "@/domain/fornecedores/conta-da-compra";
 import {
@@ -58,6 +61,62 @@ describe("a conta a pagar da compra", () => {
     expect(contaParecidaDoErro({ code: "P0001", details })).toBeNull();
     expect(contaParecidaDoErro({ code: "CP001", details: "quebrado" })).toBeNull();
     expect(contaParecidaDoErro(null)).toBeNull();
+  });
+});
+
+describe("a compra parcelada", () => {
+  const em3 = (valores: string[] = []) => ({
+    ...lancar,
+    parcelas: parcelasMensais(3, "2027-01-31", valores.map((valor) => ({ vencimento: "", valor }))),
+  });
+
+  it("vence de mês em mês, no último dia quando o mês é curto", () => {
+    expect(em3().parcelas.map((p) => p.vencimento)).toEqual(["2027-01-31", "2027-02-28", "2027-03-31"]);
+    expect(parcelasMensais(2, "2026-12-15")[1].vencimento).toBe("2027-01-15");
+    expect(parcelasMensais(1, "2027-01-31")).toEqual([]);
+  });
+
+  it("os centavos que sobram vão na primeira, como no banco", () => {
+    expect(dividirEmParcelas(1000, 3)).toEqual([333.34, 333.33, 333.33]);
+  });
+
+  it("sem valor digitado, o banco divide", () => {
+    expect(problemasDaConta(em3(), 1000)).toEqual([]);
+    expect(contaParaOBanco(em3(), undefined, null, 1000)).toEqual({
+      acao: "lancar",
+      confirmar_outra: false,
+      parcelas: [
+        { vencimento: "2027-01-31" },
+        { vencimento: "2027-02-28" },
+        { vencimento: "2027-03-31" },
+      ],
+    });
+  });
+
+  it("com entrada digitada, as outras dividem o resto", () => {
+    const r = contaParaOBanco(em3(["1.500,00"]), { outra: true }, null, 2000.01);
+    expect(r).toMatchObject({
+      confirmar_outra: true,
+      parcelas: [{ valor: 1500 }, { valor: 250.01 }, { valor: 250 }],
+    });
+  });
+
+  it("soma errada, valor ilegível, parcela sem valor e data fora de ordem não saem", () => {
+    expect(problemasDaConta(em3(["100", "100", "100"]), 301)[0]).toMatch(/somam R\$\s300,00/);
+    expect(problemasDaConta(em3(["abc"]), 300)).toHaveLength(1);
+    expect(problemasDaConta(em3(["300"]), 300)).toEqual(["Toda parcela precisa ter valor maior que zero."]);
+    const fora = em3();
+    fora.parcelas[2].vencimento = "2027-02-01";
+    expect(problemasDaConta(fora, 300)).toEqual(["A parcela 3 precisa vencer depois da parcela 2."]);
+  });
+
+  it("conta quantas parcelas da compra seguem em aberto", () => {
+    const m = contasAbertasPorCompra([
+      { id: "b", parcela_grupo: "a" },
+      { id: "c", parcela_grupo: "a" },
+      { id: "x", parcela_grupo: null },
+    ]);
+    expect([m.get("a"), m.get("x"), m.has("b")]).toEqual([2, 1, false]);
   });
 });
 
