@@ -111,6 +111,7 @@ type Material = {
   fornecedor: string | null;
   localizacao: string | null;
   caracteristicas: string | null;
+  status: string | null;
 };
 
 const formVazio = {
