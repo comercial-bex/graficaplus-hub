@@ -13,7 +13,7 @@ import {
 } from "../src/domain/os/materiais-da-os";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ hasPermission: () => true }) }));
+vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ hasPermission: () => true, hasAnyRole: () => true }) }));
 
 /**
  * Reservas presas (08/12/2026): 6 reservas continuavam ativas em 4 OS concluídas, porque nada no banco liberava e o
@@ -161,7 +161,7 @@ describe("o card de materiais, desenhado", () => {
   const desenhar = (encerrada: boolean) => {
     const cliente = new QueryClient();
     const falta = { material_id: "m", material: "Lona", unidade: "m2", necessario: 3, disponivel: 1, faltante: 2 };
-    cliente.setQueryData(["os-materiais", "os1"], { faltas: [falta], porMaterial: consumoPorMaterial([], []) });
+    cliente.setQueryData(["os-materiais", "os1"], { faltas: [falta], porMaterial: consumoPorMaterial([], []), obrigatorios: new Set(["m"]) });
     return renderToStaticMarkup(
       createElement(
         QueryClientProvider,
@@ -176,11 +176,13 @@ describe("o card de materiais, desenhado", () => {
     expect(html).toContain("Reservar estoque");
     expect(html).toContain("Compre antes de produzir");
     expect(html).toContain("falta 2");
+    expect(html).toContain("obrigatorio-m");
   });
 
   it("em OS encerrada só conta o que houve", () => {
     const html = desenhar(true);
     expect(html).toContain("precisa 3 m2");
+    expect(html).not.toContain("obrigatorio-m");
     expect(html).not.toContain("Reservar estoque");
     expect(html).not.toContain("Compre antes de produzir");
     expect(html).not.toContain("falta 2");

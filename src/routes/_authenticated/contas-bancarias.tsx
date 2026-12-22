@@ -48,6 +48,8 @@ import { dicaTela } from "@/lib/dicas";
 import { mensagemErro } from "@/lib/erros";
 import { chaveLinha, jaConferida, lerExtratoSemSaldos, type LinhaExtrato } from "@/lib/extrato";
 import { useAuth } from "@/lib/auth-context";
+import { ConciliarAMaoDialog } from "@/components/financeiro/conciliar-a-mao-dialog";
+import { podeLigarAMao, type MovimentoLigado } from "@/domain/financeiro/conciliar-a-mao";
 
 export const Route = createFileRoute("/_authenticated/contas-bancarias")({
   head: () => ({
@@ -119,6 +121,7 @@ type Transacao = {
   documento: string | null;
   origem: string;
   conciliado: boolean;
+  caixa_movimentos: MovimentoLigado | null;
 };
 
 function ContasBancariasPage() {
@@ -137,6 +140,7 @@ function ContasBancariasPage() {
   const [selecionada, setSelecionada] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
 
+  const [conciliando, setConciliando] = useState<Transacao | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [arquivoNome, setArquivoNome] = useState("");
   const [linhas, setLinhas] = useState<LinhaExtrato[]>([]);
@@ -180,7 +184,9 @@ function ContasBancariasPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("banco_transacoes")
-        .select("id, data, descricao, valor, tipo, documento, origem, conciliado")
+        .select(
+          "id, data, descricao, valor, tipo, documento, origem, conciliado, caixa_movimentos(origem, pagamento_id, conta_pagar_id, os_id)",
+        )
         .eq("conta_id", contaAtiva!)
         .order("data", { ascending: false })
         .limit(300);
@@ -459,6 +465,7 @@ function ContasBancariasPage() {
                 <TableHead>Origem</TableHead>
                 <TableHead className="text-right">Valor</TableHead>
                 <TableHead>Situação</TableHead>
+                {podeImportar && <TableHead />}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -487,12 +494,30 @@ function ContasBancariasPage() {
                       tone={t.conciliado ? "lime" : "amber"}
                     />
                   </TableCell>
+                  {podeImportar && (
+                    <TableCell className="text-right">
+                      {podeLigarAMao(t.caixa_movimentos) && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Conciliar ${t.descricao}`}
+                          onClick={() => setConciliando(t)}
+                        >
+                          Conciliar
+                        </Button>
+                      )}
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         )}
       </DataPanel>
+
+      {conciliando && contaAtiva && (
+        <ConciliarAMaoDialog linha={conciliando} contaId={contaAtiva} onFechar={() => setConciliando(null)} />
+      )}
 
       {/* Nova conta */}
       <Dialog open={contaOpen} onOpenChange={setContaOpen}>

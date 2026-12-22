@@ -227,7 +227,10 @@ export const AREAS: AreaDoMenu[] = [
             ],
             { atalho: 3, curto: "Agenda", aba: "Agenda", antes: "Agenda de máquinas" },
           ),
-          item("Máquinas e manutenção", "/maquinas", Printer, [aba("Manutenção", "/manutencao")], {
+          item("Máquinas e manutenção", "/maquinas", Printer, [
+            aba("Manutenção", "/manutencao"),
+            aba("Jobs do Flexi", "/importar-flexi"),
+          ], {
             aba: "Máquinas",
             antes: "Máquinas",
           }),
@@ -442,11 +445,6 @@ export const FORA_DO_MENU: Record<string, { titulo: string; motivo: string }> = 
   "/orcamento-trofeu-novo": {
     titulo: "Novo orçamento de troféu",
     motivo: "é uma ação: o botão Troféu dentro do orçamento, e a busca; cria o orçamento e grava o troféu nele",
-  },
-  "/importar-flexi": {
-    titulo: "Jobs do Flexi",
-    motivo:
-      "fase 1 do plano do Flexi (24/10/2026): a árvore aprovada não muda sem o dono. Abre pelo endereço até ele decidir o lugar; a proposta é uma aba de Máquinas e manutenção",
   },
   "/transferir-carteira": {
     titulo: "Transferir carteira",

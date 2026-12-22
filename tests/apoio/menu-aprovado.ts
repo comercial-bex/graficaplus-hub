@@ -35,6 +35,7 @@ export function menuAprovado(nome: string, temCatalogo: boolean, decideReembolso
   enxugarDeNovembro(b);
   const resumo = renomearParceiros(b);
   somarCreditosDosParceiros(resumo);
+  somarJobsDoFlexi(resumo, PESSOAS[nome] ?? []);
   return resumo;
 }
 
@@ -315,5 +316,21 @@ function somarCreditosDosParceiros(b: ResumoDoMenu): void {
       sub.itens[i] = escreverItem({ ...item, n: item.n + 1 });
       b.abas += 1;
     }
+  }
+}
+
+/**
+ * "Jobs do Flexi" (22/12/2026, pedido do dono para resolver o que não se ligava): aba de Máquinas e manutenção,
+ * o lugar que o plano do Flexi propunha. Abre com producao.finish ou estoque.exit; o financeiro não tem nenhuma das
+ * duas e segue sem a aba. Ninguém ganha item nem linha.
+ */
+function somarJobsDoFlexi(b: ResumoDoMenu, papeis: string[]): void {
+  if (!papeis.some((p) => ["admin", "gestor", "operador"].includes(p))) return;
+  for (const sub of b.arvore.flatMap((a) => a.subs)) {
+    const i = sub.itens.findIndex((t) => lerItem(t).titulo === "Máquinas e manutenção");
+    if (i < 0) continue;
+    const item = lerItem(sub.itens[i]);
+    sub.itens[i] = escreverItem({ ...item, n: item.n + 1 });
+    b.abas += 1;
   }
 }
