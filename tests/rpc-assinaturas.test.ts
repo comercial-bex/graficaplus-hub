@@ -27,6 +27,10 @@ import { join } from "node:path";
  */
 const ASSINATURAS: Record<string, string[]> = {
   abrir_aprovacao: ["p_token"],
+  // Pesquisa do pós-venda (20261222183000).
+  pesquisa_enviar: ["p_usuario", "p_pesquisa_id", "p_origem"],
+  pesquisa_publica_ler: ["p_token"],
+  pesquisa_publica_responder: ["p_token", "p_nota", "p_comentario"],
   // Transferir carteira (migração *_carteira).
   carteira_pessoas: [],
   carteira_previa: ["p_de"],

@@ -11,6 +11,18 @@ import { dicaTela } from "@/lib/dicas";
 import { StatusChip } from "@/components/bex/StatusChip";
 import { KpiCard } from "@/components/bex/KpiCard";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { acionarEnvio } from "@/components/whatsapp/usar-caixa-de-entrada";
+import { desfechoDoEnvio } from "@/domain/whatsapp/caixa-de-entrada";
+import { podeEnviarPesquisa, situacaoDaPesquisa } from "@/domain/pos-venda/pesquisa";
+import { enviarPesquisaAoCliente } from "@/lib/api/pesquisa.functions";
 import { Textarea } from "@/components/ui/textarea";
 import { Star, Smile, Meh, Frown, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
@@ -20,36 +32,51 @@ import { Carregando } from "@/components/bex/Carregando";
 export const Route = createFileRoute("/_authenticated/pos-venda")({
   head: () => ({ meta: [{ title: "Pós-venda / NPS — BEX PRINT OS" }] }),
   component: PosVendaPage,
-  errorComponent: ({ error }) => <div className="p-6 text-destructive">Erro: {(error as Error).message}</div>,
+  errorComponent: ({ error }) => (
+    <div className="p-6 text-destructive">Erro: {(error as Error).message}</div>
+  ),
 });
 
 function PosVendaPage() {
   const qc = useQueryClient();
-  const { user } = useAuth();
+  const { hasPermission } = useAuth();
+  const podeMandar = hasPermission("whatsapp.reply");
+  const [paraEnviar, setParaEnviar] = useState<any | null>(null);
+  const [enviando, setEnviando] = useState(false);
   const [selectedPesquisa, setSelectedPesquisa] = useState<string | null>(null);
   const [nota, setNota] = useState<number | null>(null);
   const [comentario, setComentario] = useState("");
 
-  const { data: pesquisas = [], isLoading: carregandoPesquisas } = useQuery({
+  const {
+    data: pesquisas = [],
+    isLoading: carregandoPesquisas,
+    error: erroPesquisas,
+  } = useQuery({
     queryKey: ["pos-venda-pesquisas"],
     queryFn: async () => {
-      const { data } = await (supabase as any)
+      const { data, error } = await (supabase as any)
         .from("pos_venda_pesquisas")
-        .select("*, ordens_servico(numero, titulo), clientes(nome)")
+        .select("*, ordens_servico(numero, titulo), clientes(nome, whatsapp_principal, telefone)")
         .order("agendada_para", { ascending: false })
         .limit(100);
+      if (error) throw error;
       return data ?? [];
     },
   });
 
-  const { data: respostas = [], isLoading: carregandoRespostas } = useQuery({
+  const {
+    data: respostas = [],
+    isLoading: carregandoRespostas,
+    error: erroRespostas,
+  } = useQuery({
     queryKey: ["pos-venda-respostas"],
     queryFn: async () => {
-      const { data } = await (supabase as any)
+      const { data, error } = await (supabase as any)
         .from("pos_venda_respostas")
         .select("*, pos_venda_pesquisas(os_id, ordens_servico(numero, titulo))")
         .order("created_at", { ascending: false })
         .limit(100);
+      if (error) throw error;
       return data ?? [];
     },
   });
@@ -82,10 +109,7 @@ function PosVendaPage() {
       comentario: comentario || null,
     });
     if (error) return toast.error(mensagemErro(error));
-    await (supabase as any)
-      .from("pos_venda_pesquisas")
-      .update({ status: "respondida" })
-      .eq("id", selectedPesquisa);
+    // A pesquisa vira "respondida" no banco (tg_resposta_fecha_a_pesquisa).
     toast.success("Resposta registrada");
     setSelectedPesquisa(null);
     setNota(null);
@@ -94,14 +118,23 @@ function PosVendaPage() {
     qc.invalidateQueries({ queryKey: ["pos-venda-respostas"] });
   }
 
-  async function marcarEnviada(id: string) {
-    const { error } = await (supabase as any)
-      .from("pos_venda_pesquisas")
-      .update({ status: "enviada", enviada_em: new Date().toISOString() })
-      .eq("id", id);
-    if (error) return toast.error(mensagemErro(error));
-    toast.success("Pesquisa marcada como enviada");
-    qc.invalidateQueries({ queryKey: ["pos-venda-pesquisas"] });
+  /** Só depois da confirmação: esta é a mensagem que chega ao WhatsApp do cliente. */
+  async function enviarPesquisa() {
+    if (!paraEnviar || enviando) return;
+    setEnviando(true);
+    try {
+      const r = await enviarPesquisaAoCliente({ data: { pesquisaId: paraEnviar.id } });
+      const d = desfechoDoEnvio(await acionarEnvio(), r.filaId, r.mensagemId);
+      if (d.tom === "sucesso") toast.success("Pesquisa enviada ao cliente.");
+      else if (d.tom === "erro") toast.error(d.texto);
+      else toast.warning(d.texto);
+    } catch (e) {
+      toast.error(mensagemErro(e, "Não foi possível enviar a pesquisa"));
+    } finally {
+      setEnviando(false);
+      setParaEnviar(null);
+      qc.invalidateQueries({ queryKey: ["pos-venda-pesquisas"] });
+    }
   }
 
   return (
@@ -110,8 +143,13 @@ function PosVendaPage() {
         ajuda={dicaTela("/pos-venda")}
         breadcrumb="Análise · Pós-venda"
         title="Pós-venda & NPS"
-        description="Pesquisas agendadas automaticamente pelo fechar_os. Colete NPS, comentários e feedback do cliente."
-        actions={<StatusChip label={`NPS: ${nps ?? "—"}`} tone={nps != null && nps >= 50 ? "lime" : "cyan"} />}
+        description="A pesquisa nasce quando a OS é concluída. Envie pelo WhatsApp e o cliente responde pelo link."
+        actions={
+          <StatusChip
+            label={`NPS: ${nps ?? "—"}`}
+            tone={nps != null && nps >= 50 ? "lime" : "cyan"}
+          />
+        }
       />
 
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
@@ -134,6 +172,10 @@ function PosVendaPage() {
           <CardContent className="space-y-2">
             {carregandoPesquisas ? (
               <Carregando />
+            ) : erroPesquisas ? (
+              <p className="text-sm text-destructive text-center py-6">
+                {mensagemErro(erroPesquisas)}
+              </p>
             ) : pesquisas.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-6">
                 Nenhuma pesquisa. Elas são criadas automaticamente ao fechar OS.
@@ -147,8 +189,13 @@ function PosVendaPage() {
                   }`}
                   role="button"
                   tabIndex={0}
-                  onClick={() => setSelectedPesquisa(p.id)}
-                  onKeyDown={(e) => e.key === "Enter" && setSelectedPesquisa(p.id)}
+                  onClick={() => p.status !== "respondida" && setSelectedPesquisa(p.id)}
+                  onKeyDown={(e) =>
+                    e.key === "Enter" &&
+                    e.target === e.currentTarget &&
+                    p.status !== "respondida" &&
+                    setSelectedPesquisa(p.id)
+                  }
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
@@ -167,28 +214,22 @@ function PosVendaPage() {
                           ? new Date(p.agendada_para).toLocaleDateString("pt-BR")
                           : "—"}
                       </div>
+                      {p.status === "falhou" && p.erro_envio && (
+                        <div className="text-xs text-destructive">Não saiu: {p.erro_envio}</div>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
-                      <StatusChip
-                        label={p.status}
-                        tone={
-                          p.status === "respondida"
-                            ? "lime"
-                            : p.status === "enviada"
-                              ? "cyan"
-                              : "muted"
-                        }
-                      />
-                      {p.status === "agendada" && (
+                      <StatusChip {...situacaoDaPesquisa(p.status)} />
+                      {podeMandar && podeEnviarPesquisa(p.status) && (
                         <Button
                           size="sm"
                           variant="outline"
                           onClick={(e) => {
                             e.stopPropagation();
-                            marcarEnviada(p.id);
+                            setParaEnviar(p);
                           }}
                         >
-                          Enviar
+                          {p.status === "falhou" ? "Enviar de novo" : "Enviar"}
                         </Button>
                       )}
                     </div>
@@ -259,6 +300,10 @@ function PosVendaPage() {
               </div>
             ) : carregandoRespostas ? (
               <Carregando />
+            ) : erroRespostas ? (
+              <p className="text-sm text-destructive text-center py-6">
+                {mensagemErro(erroRespostas)}
+              </p>
             ) : respostas.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-6">
                 Sem respostas registradas.
@@ -293,11 +338,20 @@ function PosVendaPage() {
                       <span className="text-xs text-muted-foreground font-mono">
                         <LinkDoRegistro
                           tipo="os"
-                          id={r.pos_venda_pesquisas?.ordens_servico?.numero ? r.pos_venda_pesquisas.os_id : null}
+                          id={
+                            r.pos_venda_pesquisas?.ordens_servico?.numero
+                              ? r.pos_venda_pesquisas.os_id
+                              : null
+                          }
                         >
                           OS #{r.pos_venda_pesquisas?.ordens_servico?.numero ?? "—"}
                         </LinkDoRegistro>
                       </span>
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {r.origem === "cliente"
+                        ? "Respondida pelo cliente"
+                        : "Registrada pela equipe"}
                     </div>
                     {r.comentario && (
                       <div className="text-xs text-foreground italic">"{r.comentario}"</div>
@@ -309,6 +363,44 @@ function PosVendaPage() {
           </CardContent>
         </Card>
       </div>
+
+      <AlertDialog
+        open={paraEnviar !== null}
+        onOpenChange={(aberto) => !aberto && !enviando && setParaEnviar(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-lg">
+              Enviar a pesquisa pelo WhatsApp?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-base">
+              {paraEnviar?.clientes?.nome ?? "O cliente"} vai receber agora, em{" "}
+              {paraEnviar?.clientes?.whatsapp_principal?.trim() ||
+                paraEnviar?.clientes?.telefone?.trim() ||
+                "seu número do cadastro"}
+              , uma mensagem com o link para avaliar a OS #
+              {paraEnviar?.ordens_servico?.numero ?? "—"}.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <Button
+              variant="outline"
+              className="h-11 text-base"
+              disabled={enviando}
+              onClick={() => setParaEnviar(null)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              className="h-11 text-base"
+              disabled={enviando}
+              onClick={() => void enviarPesquisa()}
+            >
+              {enviando ? "Enviando…" : "Enviar ao cliente"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
