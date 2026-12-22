@@ -1,4 +1,5 @@
 -- 22/12/2026 — entrega e conclusão com saldo devedor, autorizadas pelo gestor.
+-- APLICADA no banco vivo em 22/12/2026, a pedido do dono, direto pela consulta da Lovable (não está em drizzle/migrations).
 --
 -- A OS produzida e entregue ficava aberta porque fechar_os exige quitação. A liberação deixa entregar e concluir;
 -- NÃO é pagamento: não toca em pagamentos, parcelas, contas nem caixa, e a dívida segue no "A receber".
