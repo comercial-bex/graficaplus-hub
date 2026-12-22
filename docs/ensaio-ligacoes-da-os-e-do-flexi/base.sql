@@ -1,4 +1,4 @@
--- Banco mínimo para ensaiar 20261222170000, 171000 e 172000. Dados inventados. baixar_estoque_os,
+-- Banco mínimo para ensaiar 20261222190000, 191000 e 192000. Dados inventados. baixar_estoque_os,
 -- estornar_baixa_estoque_os, os_bloqueios_para, a reserva e os gatilhos partem do texto lido do banco vivo em 22/12/2026,
 -- encurtados no que não entra nos cenários; fechar_os é um resumo. Os trechos que a migração troca são idênticos aos vivos.
 DO $$ BEGIN

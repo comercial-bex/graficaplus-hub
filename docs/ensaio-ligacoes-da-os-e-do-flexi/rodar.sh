@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ensaio LOCAL de 20261222170000, 171000 e 172000 num Postgres descartável. Nada vai para produção.
+# Ensaio LOCAL de 20261222190000, 191000 e 192000 num Postgres descartável. Nada vai para produção.
 # Uso, da raiz do repositório:  bash docs/ensaio-ligacoes-da-os-e-do-flexi/rodar.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -21,7 +21,7 @@ $P -f supabase/migrations/20261024230000_flexi_jobs_importados.sql
 $P -f supabase/migrations/20261024233000_flexi_vinculos.sql
 $P -f $AQUI/antes.sql
 for vez in 1 2; do   # duas vezes: tem de ser idempotente
-  for m in 20261222170000_correcoes_com_botao 20261222171000_material_obrigatorio_da_os 20261222172000_flexi_material_e_tempo; do
+  for m in 20261222190000_correcoes_com_botao 20261222191000_material_obrigatorio_da_os 20261222192000_flexi_material_e_tempo; do
     $P -f supabase/migrations/$m.sql 2> >(grep -v NOTICE >&2)
   done
 done

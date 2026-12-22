@@ -2,7 +2,7 @@
 
 Data: 24/10/2026. Estado: **proposta, nada implementado**. Só `SELECT` no banco.
 
-> **Atualização de 22/12/2026.** As fases 1 (importar) e 2 (ligar ao orçamento) estão no sistema. A ligação com a OS vem na migração `20261222172000_flexi_material_e_tempo.sql` e é mais simples que a seção 6 abaixo:
+> **Atualização de 22/12/2026.** As fases 1 (importar) e 2 (ligar ao orçamento) estão no sistema. A ligação com a OS vem na migração `20261222192000_flexi_material_e_tempo.sql` e é mais simples que a seção 6 abaixo:
 >
 > - **Material:** o Flexi não tem baixa própria. O material sai só por "Baixar estoque" da OS (`baixar_estoque_os`), que abre com a metragem medida no Flexi quando todas as cópias saíram. Uma porta só, então não há como baixar duas vezes.
 > - **Tempo:** ao confirmar o orçamento, o tempo da máquina entra na OS como apontamento. É uma **estimativa** (área ÷ velocidade de cálculo da máquina), porque o print do Flexi não traz a duração. Se alguém já apontou a mesma máquina na OS, nada é somado.

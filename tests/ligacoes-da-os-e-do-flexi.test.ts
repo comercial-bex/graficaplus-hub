@@ -19,7 +19,7 @@ import {
  */
 
 const ler = (p: string) => readFileSync(p, "utf8");
-const FLEXI = ler("supabase/migrations/20261222172000_flexi_material_e_tempo.sql");
+const FLEXI = ler("supabase/migrations/20261222192000_flexi_material_e_tempo.sql");
 const TELA_DA_OS = ler("src/routes/_authenticated/os.$id.tsx");
 
 describe("estornar a baixa", () => {

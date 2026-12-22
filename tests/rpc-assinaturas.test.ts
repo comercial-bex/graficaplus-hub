@@ -72,7 +72,7 @@ const ASSINATURAS: Record<string, string[]> = {
   delete_filamento_3d: ["p_material_id"],
   delete_impressora_3d: ["p_maquina_id"],
   estornar_pagamento: ["p_pagamento_id", "p_motivo"],
-  // Correções com botão e efeitos do Flexi (20261222170000 e 20261222172000).
+  // Correções com botão e efeitos do Flexi (20261222190000 e 20261222192000).
   estornar_baixa_estoque_os: ["p_movimentacao_origem_id", "p_motivo"],
   forcar_transicao_os: ["p_os_id", "p_novo_status", "p_motivo"],
   conciliar_transacao: ["p_transacao_id", "p_caixa_movimento_id"],
