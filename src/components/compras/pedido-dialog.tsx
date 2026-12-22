@@ -25,6 +25,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { CampoDeFornecedor } from "@/components/fornecedores/campo-de-fornecedor";
+import type { PedidoInicial } from "@/domain/estoque/repor";
 import {
   conferirPedido,
   custoSugerido,
@@ -37,12 +39,16 @@ import {
 } from "@/components/compras/pedido";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const n2 = (v: unknown) =>
-  Number(v ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const n2 = (v: unknown) => Number(v ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
 let sequencia = 0;
 const novaChave = () => `linha-${Date.now()}-${++sequencia}`;
-const linhaNova = (): LinhaDoPedido => ({ chave: novaChave(), material_id: "", quantidade: "", custo_unitario: "" });
+const linhaNova = (): LinhaDoPedido => ({
+  chave: novaChave(),
+  material_id: "",
+  quantidade: "",
+  custo_unitario: "",
+});
 
 /**
  * Pedido de compra com vários materiais — criar, revisar o rascunho que veio da
@@ -57,12 +63,15 @@ export function PedidoDialog({
   open,
   onOpenChange,
   pedido,
+  inicial = null,
   onSalvo,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   /** null = pedido novo */
   pedido: PedidoDeCompra | null;
+  /** Pedido novo que já abre preenchido (o que está abaixo do mínimo). */
+  inicial?: PedidoInicial | null;
   onSalvo: () => void;
 }) {
   const { canSeeFinancials } = useAuth();
@@ -94,12 +103,20 @@ export function PedidoDialog({
       setObservacoes(pedido.observacoes ?? "");
       setLinhas([...linhasDoPedido(pedido.pedido_compra_itens, novaChave), linhaNova()]);
     } else {
-      setFornecedor("");
+      setFornecedor(inicial?.fornecedor ?? "");
       setPrevisao("");
       setObservacoes("");
-      setLinhas([linhaNova()]);
+      setLinhas([
+        ...(inicial?.itens ?? []).map((i) => ({
+          chave: novaChave(),
+          material_id: i.material_id,
+          quantidade: String(i.quantidade),
+          custo_unitario: i.custo_unitario == null ? "" : String(i.custo_unitario),
+        })),
+        linhaNova(),
+      ]);
     }
-  }, [open, pedido]);
+  }, [open, pedido, inicial]);
 
   // Custo e fornecedor do material só existem na visão financeira; quem cuida
   // do estoque sem financeiro.read escolhe pelo nome e digita o custo da
@@ -207,7 +224,7 @@ export function PedidoDialog({
           </DialogTitle>
           <DialogDescription>
             {ehRascunho
-              ? "Este rascunho nasceu da falta de material numa OS. Confira o fornecedor e os custos da cotação e registre o pedido quando ele for feito."
+              ? "Confira o fornecedor e os custos da cotação e registre o pedido quando ele for feito."
               : "Um pedido pode ter vários materiais. Ao receber, cada um entra no estoque com lote e o custo médio é recalculado."}
           </DialogDescription>
         </DialogHeader>
@@ -216,12 +233,11 @@ export function PedidoDialog({
           <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
             <div className="space-y-1.5">
               <Label htmlFor="pedido-fornecedor">Fornecedor</Label>
-              <Input
+              <CampoDeFornecedor
                 id="pedido-fornecedor"
                 value={fornecedor}
-                onChange={(e) => setFornecedor(e.target.value)}
+                onChange={setFornecedor}
                 placeholder="Quem vai entregar"
-                className="h-11 md:h-9"
               />
             </div>
             <div className="space-y-1.5">
@@ -247,7 +263,10 @@ export function PedidoDialog({
             {materiais.isLoading ? (
               <p className="text-sm text-muted-foreground">Carregando os materiais…</p>
             ) : materiais.isError ? (
-              <div role="alert" className="space-y-2 rounded-md border border-destructive/40 p-3 text-sm">
+              <div
+                role="alert"
+                className="space-y-2 rounded-md border border-destructive/40 p-3 text-sm"
+              >
                 <p>Não deu para carregar os materiais: {mensagemErro(materiais.error)}</p>
                 <Button size="sm" variant="outline" onClick={() => materiais.refetch()}>
                   Tentar de novo
@@ -262,7 +281,7 @@ export function PedidoDialog({
                 {linhas.map((l, i) => {
                   const m = porId.get(l.material_id);
                   const sub = subtotalDaLinha(l);
-                  const ultima = i === linhas.length - 1 && !l.material_id;
+                  const ultima = i === linhas.length - 1 && !l.material_id && !l.avulso;
                   return (
                     <li
                       key={l.chave}
@@ -270,22 +289,40 @@ export function PedidoDialog({
                     >
                       <div className="col-span-2 space-y-1 sm:col-span-1">
                         <Label className="text-xs text-muted-foreground sm:sr-only">Material</Label>
-                        <Select value={l.material_id} onValueChange={(v) => escolherMaterial(l.chave, v)}>
-                          <SelectTrigger className="h-11 md:h-9" aria-label={`Material da linha ${i + 1}`}>
-                            <SelectValue placeholder={ultima ? "Adicionar material…" : "Escolha o material"} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {(materiais.data ?? []).map((mat) => (
-                              <SelectItem key={mat.id} value={mat.id}>
-                                {mat.nome} ({mat.unidade ?? "un"}) · estoque {n2(mat.estoque)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        {l.avulso ? (
+                          <p className="text-sm">
+                            {l.avulso.descricao}
+                            <span className="block text-xs text-muted-foreground">
+                              Brinde da OS, não entra no estoque
+                            </span>
+                          </p>
+                        ) : (
+                          <Select
+                            value={l.material_id}
+                            onValueChange={(v) => escolherMaterial(l.chave, v)}
+                          >
+                            <SelectTrigger
+                              className="h-11 md:h-9"
+                              aria-label={`Material da linha ${i + 1}`}
+                            >
+                              <SelectValue
+                                placeholder={ultima ? "Adicionar material…" : "Escolha o material"}
+                              />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {(materiais.data ?? []).map((mat) => (
+                                <SelectItem key={mat.id} value={mat.id}>
+                                  {mat.nome} ({mat.unidade ?? "un"}) · estoque {n2(mat.estoque)}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor={`qtd-${l.chave}`} className="text-xs text-muted-foreground">
-                          Quantidade{m ? ` (${m.unidade ?? "un"})` : ""}
+                          Quantidade
+                          {l.avulso ? ` (${l.avulso.unidade})` : m ? ` (${m.unidade ?? "un"})` : ""}
                         </Label>
                         <Input
                           id={`qtd-${l.chave}`}
@@ -299,7 +336,10 @@ export function PedidoDialog({
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label htmlFor={`custo-${l.chave}`} className="text-xs text-muted-foreground">
+                        <Label
+                          htmlFor={`custo-${l.chave}`}
+                          className="text-xs text-muted-foreground"
+                        >
                           Custo unitário
                         </Label>
                         <Input
@@ -309,7 +349,9 @@ export function PedidoDialog({
                           min="0"
                           step="0.01"
                           value={l.custo_unitario}
-                          onChange={(e) => alterarLinha(l.chave, { custo_unitario: e.target.value })}
+                          onChange={(e) =>
+                            alterarLinha(l.chave, { custo_unitario: e.target.value })
+                          }
                           className="h-11 md:h-9"
                         />
                       </div>
@@ -324,7 +366,7 @@ export function PedidoDialog({
                             variant="ghost"
                             className="h-11 w-11 md:h-9 md:w-9"
                             onClick={() => removerLinha(l.chave)}
-                            aria-label={`Tirar ${m?.nome ?? "esta linha"} do pedido`}
+                            aria-label={`Tirar ${l.avulso?.descricao ?? m?.nome ?? "esta linha"} do pedido`}
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -338,7 +380,7 @@ export function PedidoDialog({
 
             <div className="flex items-center justify-between rounded-md bg-muted/40 px-3 py-2">
               <span className="text-sm text-muted-foreground">
-                {linhas.filter((l) => l.material_id).length} material(is) no pedido
+                {linhas.filter((l) => l.material_id || l.avulso).length} item(ns) no pedido
               </span>
               <span className="font-mono text-base font-bold tabular-nums">Total {brl(total)}</span>
             </div>
@@ -356,7 +398,10 @@ export function PedidoDialog({
           </div>
 
           {problemas.length > 0 && (
-            <ul role="alert" className="space-y-1 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+            <ul
+              role="alert"
+              className="space-y-1 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm"
+            >
               {problemas.map((p) => (
                 <li key={p}>{p}</li>
               ))}
@@ -369,7 +414,11 @@ export function PedidoDialog({
             Cancelar
           </Button>
           {ehRegistrado ? (
-            <Button className="h-11 md:h-9" disabled={!!salvando || materiais.isLoading} onClick={() => salvar(true)}>
+            <Button
+              className="h-11 md:h-9"
+              disabled={!!salvando || materiais.isLoading}
+              onClick={() => salvar(true)}
+            >
               {salvando ? "Salvando…" : "Salvar alterações"}
             </Button>
           ) : (
@@ -382,7 +431,11 @@ export function PedidoDialog({
               >
                 {salvando === "rascunho" ? "Guardando…" : "Guardar como rascunho"}
               </Button>
-              <Button className="h-11 md:h-9" disabled={!!salvando || materiais.isLoading} onClick={() => salvar(true)}>
+              <Button
+                className="h-11 md:h-9"
+                disabled={!!salvando || materiais.isLoading}
+                onClick={() => salvar(true)}
+              >
                 {salvando === "registrar" ? "Registrando…" : "Registrar pedido"}
               </Button>
             </>

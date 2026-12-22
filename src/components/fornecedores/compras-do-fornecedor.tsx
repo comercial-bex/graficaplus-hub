@@ -48,7 +48,7 @@ const pct = (v: number) =>
 /**
  * O que foi comprado num fornecedor: quanto saiu, por quem (Agência Bex ou Bex
  * Print), para quê, o preço pago por m²/ml contra o custo do cadastro e cada
- * documento com os itens. Só leitura: nada aqui mexe em estoque, caixa ou custo.
+ * documento com os itens. Só leitura: nada aqui mexe em estoque ou custo.
  */
 export function ComprasDoFornecedor({
   documentos,
@@ -56,6 +56,7 @@ export function ComprasDoFornecedor({
   veCustoDoCadastro,
   podeExcluir = false,
   podeConferir = false,
+  contasEmAberto = null,
   onMudou,
 }: {
   documentos: CompraNoFornecedor[];
@@ -66,6 +67,8 @@ export function ComprasDoFornecedor({
   podeExcluir?: boolean;
   /** Marcar que o material da reserva paga foi retirado: quem registra compra. */
   podeConferir?: boolean;
+  /** Ids das contas a pagar em aberto; null para quem não vê o financeiro. */
+  contasEmAberto?: Set<string> | null;
   /** Algo mudou no banco (excluído ou conferido): a lista lê de novo. */
   onMudou?: () => void;
 }) {
@@ -223,6 +226,7 @@ export function ComprasDoFornecedor({
               key={d.id}
               doc={d}
               situacao={situacaoDoDocumento(d, documentos)}
+              contasEmAberto={contasEmAberto}
               onExcluir={podeExcluir ? () => setExcluindo(d) : undefined}
               onConferir={podeConferir ? () => setConferindo(d) : undefined}
             />
@@ -254,11 +258,13 @@ export function ComprasDoFornecedor({
 function Documento({
   doc,
   situacao,
+  contasEmAberto,
   onExcluir,
   onConferir,
 }: {
   doc: CompraNoFornecedor;
   situacao: Situacao;
+  contasEmAberto: Set<string> | null;
   onExcluir?: () => void;
   onConferir?: () => void;
 }) {
@@ -327,6 +333,17 @@ function Documento({
             </table>
           </div>
           {doc.observacoes && <p className="text-xs">{doc.observacoes}</p>}
+          {doc.conta_pagar_id && (
+            <p className="text-xs text-muted-foreground">
+              {doc.tipo === "devolucao"
+                ? "Abatida da conta a pagar da venda."
+                : contasEmAberto == null
+                  ? "Lançada no contas a pagar."
+                  : contasEmAberto.has(doc.conta_pagar_id)
+                    ? "No contas a pagar, em aberto."
+                    : "No contas a pagar, já encerrada."}
+            </p>
+          )}
           {doc.fonte && <p className="text-xs text-muted-foreground">Fonte: {doc.fonte}</p>}
           {doc.retirada_conferida_em && (
             <p className="flex items-start gap-1 text-xs text-emerald-700 dark:text-emerald-300">
@@ -397,7 +414,8 @@ function ExcluirCompraDialog({
         <DialogHeader>
           <DialogTitle>Excluir {doc?.documento}?</DialogTitle>
           <DialogDescription>
-            Use só para registro feito errado — a compra continua tendo acontecido no fornecedor. O motivo e os itens
+            Use só para registro feito errado — a compra continua tendo acontecido no fornecedor.
+            {doc?.conta_pagar_id ? " A conta a pagar que nasceu dele, se ainda não foi paga, sai junto." : ""} O motivo e os itens
             ficam guardados no histórico de alterações.
           </DialogDescription>
         </DialogHeader>

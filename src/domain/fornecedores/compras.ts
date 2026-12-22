@@ -6,7 +6,7 @@
  * dele, não virou venda (sem nota); DEVOLUÇÃO desfaz uma venda e vem com total
  * negativo. Por isso o "total pago" é a soma simples dos totais pagos.
  *
- * Estas contas não mexem em estoque, caixa nem custo do material: comparam o
+ * Estas contas não mexem em estoque nem no custo do material: comparam o
  * preço pago com o custo do cadastro para quem decide.
  */
 
@@ -60,6 +60,8 @@ export type CompraNoFornecedor = {
   /** Reserva paga: quando conferiram que o material foi retirado (a nota pode não ter vindo). */
   retirada_conferida_em?: string | null;
   retirada_obs?: string | null;
+  /** A conta a pagar desta compra; nulo nas de antes de 22/12/2026 e nas que não geram conta. */
+  conta_pagar_id?: string | null;
   itens: ItemDaCompra[];
 };
 

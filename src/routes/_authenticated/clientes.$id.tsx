@@ -1,3 +1,4 @@
+import { totalRecebido } from "@/domain/financeiro/pagamentos-validos";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -318,16 +319,14 @@ function StatsCard({
           .eq("cliente_id", clienteId),
         supabase
           .from("pagamentos")
-          .select("valor, status, ordens_servico!inner(cliente_id)")
+          .select("id, valor, status, pagamento_estornado_id, ordens_servico!inner(cliente_id)")
           .eq("ordens_servico.cliente_id", clienteId),
       ]);
       const osData = os.data ?? [];
       const orcData = orc.data ?? [];
       const pagData = pag.data ?? [];
       const faturamento = canSeeFinancials
-        ? pagData
-            .filter((p: any) => p.status === "pago")
-            .reduce((s: number, p: any) => s + Number(p.valor || 0), 0)
+        ? totalRecebido(pagData as any[])
         : 0;
       const totalOS = osData.length;
       // Ticket médio é preço de venda (valor_total da OS): o vendedor vê.

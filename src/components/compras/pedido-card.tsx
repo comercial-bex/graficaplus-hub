@@ -6,8 +6,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import {
   acoesDoPedido,
   faltaReceber,
+  nomeDoItem,
   ROTULO_STATUS,
   totalDoPedido,
+  unidadeDoItem,
   type PedidoDeCompra,
   type PermissoesDeCompra,
   type StatusDoPedido,
@@ -101,10 +103,10 @@ export function PedidoCard({
           <ul className="divide-y rounded-md border text-sm">
             {itens.map((i) => {
               const falta = faltaReceber(i);
-              const unidade = i.material?.unidade ?? "un";
+              const unidade = unidadeDoItem(i);
               return (
                 <li key={i.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
-                  <span className="min-w-0 font-medium">{i.material?.nome ?? "Material"}</span>
+                  <span className="min-w-0 font-medium">{nomeDoItem(i)}</span>
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground">
                     <span>
                       chegou {qtd(i.quantidade_recebida)} de {qtd(i.quantidade)} {unidade}
