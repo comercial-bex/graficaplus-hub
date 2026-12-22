@@ -1,6 +1,6 @@
 # A OS só nasce do conteúdo aprovado (22/12/2026)
 
-Migração: `supabase/migrations/20261222150000_os_so_do_conteudo_aprovado.sql`. **Escrita e ensaiada, não aplicada.**
+Migração: `supabase/migrations/20261222150000_os_so_do_conteudo_aprovado.sql`. **Aplicada no banco vivo em 22/12/2026, a pedido do dono, e conferida.**
 
 ## O defeito
 
@@ -32,7 +32,7 @@ Nenhum passa a ser recusado só por esta migração.
 Postgres 16 existe). As funções de conversão, comparação e aprovação têm o md5 das vivas; estoque, agenda, desconto e
 criação de cliente são versões mínimas, então o ensaio não prova esses pedaços (a migração não os toca).
 
-## Como aplicar (só com o sim do dono)
+## Como foi aplicada
 
 1. Rodar o arquivo inteiro da migração, de uma vez, no banco. Ele é uma transação: se alguma função viva tiver mudado desde
    a revisão, para com uma mensagem e nada fica pela metade.

@@ -1,7 +1,8 @@
 -- =====================================================================================================
 -- A OS SÓ NASCE DO CONTEÚDO QUE O CLIENTE APROVOU (22/12/2026)
 --
--- NÃO APLICADA. Ensaiada em banco LOCAL (Postgres 16) com o texto vivo das funções:
+-- APLICADA no banco vivo em 22/12/2026, a pedido do dono, direto pela consulta da Lovable (não está em drizzle/migrations).
+-- Conferida depois: corpos com o md5 do ensaio, gatilho ligado, anon sem EXECUTE. Ensaiada em banco LOCAL (Postgres 16):
 --   bash docs/ensaio-conversao-conteudo-aprovado/rodar.sh   (relatório: docs/ensaio-conversao-conteudo-aprovado.md)
 --
 -- O QUE ESTAVA ERRADO
