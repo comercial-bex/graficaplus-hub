@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -229,7 +229,7 @@ function AgendaPage() {
             </div>
             <div className="lg:col-span-2">
               <Label htmlFor="os" className="text-xs">
-                Ordem de serviço <span className="text-muted-foreground">(vazio = manutenção ou bloqueio)</span>
+                Ordem de serviço <span className="text-muted-foreground">(vazio = bloqueio)</span>
               </Label>
               <Select value={osId} onValueChange={setOsId}>
                 <SelectTrigger id="os">
@@ -275,7 +275,7 @@ function AgendaPage() {
                 id="tit"
                 value={titulo}
                 onChange={(e) => setTitulo(e.target.value)}
-                placeholder="Manutenção preventiva, limpeza de cabeça…"
+                placeholder="Em branco sem OS: Bloqueio de máquina"
               />
             </div>
             <div className="flex items-end">
@@ -351,7 +351,9 @@ function AgendaPage() {
                               )}
                             </div>
                             <Badge variant={STATUS[a.status]?.variant ?? "secondary"}>
-                              {STATUS[a.status]?.rotulo ?? a.status}
+                              {a.manutencao_id && a.status === "em_producao"
+                                ? "Em manutenção"
+                                : (STATUS[a.status]?.rotulo ?? a.status)}
                             </Badge>
                           </div>
 
@@ -375,7 +377,14 @@ function AgendaPage() {
                             </div>
                           )}
 
-                          {podeOperar && !["concluido", "cancelado"].includes(a.status) && (
+                          {/* Bloqueio de manutenção se muda na tela dela: mexer só aqui deixaria as duas divergentes. */}
+                          {a.manutencao_id && (
+                            <Link to="/manutencao" className="mt-2 block text-xs underline">
+                              Ver manutenção
+                            </Link>
+                          )}
+
+                          {podeOperar && !a.manutencao_id && !["concluido", "cancelado"].includes(a.status) && (
                             <div className="mt-2">
                               <Select
                                 value={a.status}

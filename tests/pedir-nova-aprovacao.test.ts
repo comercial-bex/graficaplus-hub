@@ -258,7 +258,7 @@ describe("o botão na tela", () => {
       /chamar\(\s*FUNCAO_DE_NOVA_APROVACAO,\s*argumentosDaNovaAprovacao\(orcamentoId\),?\s*\)/,
     );
     expect(botao).toContain('mensagemDaFuncao(error, "Não foi possível pedir nova aprovação.")');
-    expect(botao).toContain("supabase.rpc.bind(supabase)");
+    expect(botao).toContain("(supabase as unknown as { rpc: ChamadaDaFuncao }).rpc.bind(supabase)");
     expect(botao).not.toContain("as any");
     expect(botao).toContain("<ConfirmarAcao");
     expect(botao).not.toMatch(/\.update\(|\.from\("orcamentos"\)/);

@@ -408,7 +408,8 @@ export const GUIA_PENDENCIAS: Record<string, GuiaPendencia> = {
     passos: [
       'Abra Financeiro › Pagamentos e comissões e desça até o bloco de Comissões.',
       'Confira quem trouxe cada venda e o valor: a comissão nasce sozinha quando a OS é paga, sobre o bruto dela.',
-      'Pague no fechamento e marque como paga — ela não gera lançamento em contas a pagar, então só sai da lista por aqui.',
+      'No fechamento, escolha as comissões, informe o vencimento e clique em "Gerar conta a pagar": sai uma conta por pessoa.',
+      'Pague a conta em Caixa e contas a pagar. A comissão vira paga sozinha.',
     ],
   },
   produto_custo_provisorio: {

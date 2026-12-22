@@ -102,12 +102,13 @@ describe("/manutencao", () => {
     );
   });
 
-  it("a tela lê, ordena e grava só colunas que a tabela tem, e manda as obrigatórias", () => {
+  it("a tela lê e ordena só colunas que a tabela tem, e não grava direto nela", () => {
     const fonte = readFileSync("src/routes/_authenticated/manutencao.tsx", "utf8");
     const { problemas, consultas } = conferir(fonte);
-    // listar, criar e atualizar: se o extrator não achar as três, não conferiu nada.
-    expect(consultas).toBeGreaterThanOrEqual(3);
+    // Desde 22/12/2026 a tela só LÊ a tabela: gravar é pelas funções manutencao_* (migração 20261222171000).
+    expect(consultas).toBe(1);
     expect(problemas).toEqual([]);
+    expect(fonte).not.toMatch(/from\("manutencoes"\)\s*\.(insert|update|upsert|delete)/);
   });
 
   it("consulta caída aparece como erro, não como lista vazia", () => {

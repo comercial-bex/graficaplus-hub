@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgePercent, CheckCheck } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { BadgePercent, ReceiptText } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
@@ -10,6 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dica } from "@/components/bex/Dica";
+import { Input } from "@/components/ui/input";
+import { formatDate } from "@/lib/module-data";
+import { hojeBr } from "@/lib/hoje-br";
 import { brl } from "@/domain/parceiros/preco";
 import { Carregando } from "@/components/bex/Carregando";
 
@@ -17,15 +21,17 @@ import { Carregando } from "@/components/bex/Carregando";
  * Comissões de venda — o que a gráfica deve a quem trouxe cada trabalho.
  *
  * Cada linha nasce sozinha quando a OS é paga (gatilho no banco), com a base
- * e o % daquela hora. Aqui o financeiro vê o que está a pagar, paga no
- * fechamento e marca como paga. Nada é criado à mão: comissão que não veio de
- * OS paga não existe.
+ * e o % daquela hora. No fechamento o financeiro escolhe as linhas e gera a
+ * conta a pagar, uma por pessoa. A comissão vira paga quando essa conta é paga
+ * em Caixa e contas a pagar, que é quem lança a saída: não existe comissão paga
+ * sem saída no caixa. Nada é criado à mão: comissão que não veio de OS paga não
+ * existe.
  */
 
 type Linha = {
   id: string; usuario_id: string; usuario_nome: string; os_numero: number | null; os_titulo: string | null;
   cliente: string | null; base: number; pct: number; valor: number; status: string;
-  quando: string; pago_em: string | null;
+  quando: string; pago_em: string | null; conta_pagar_id: string | null; conta_vencimento: string | null;
 };
 
 const STATUS: Record<string, { rotulo: string; classe: string }> = {
@@ -36,11 +42,14 @@ const STATUS: Record<string, { rotulo: string; classe: string }> = {
 
 export function ComissoesPanel() {
   const { hasRole, hasPermission } = useAuth();
+  const [vencimento, setVencimento] = useState(hojeBr());
   const qc = useQueryClient();
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
 
   const podeVer = hasRole("admin") || hasRole("gestor") || hasPermission("financeiro.read");
-  const podePagar = hasRole("admin") || hasPermission("pagamentos.confirm");
+  // As chaves que o banco cobra para lançar conta a pagar.
+  const podePagar =
+    hasRole("admin") || (hasPermission("financeiro.read") && hasPermission("pagamentos.create"));
 
   const { data: linhas = [], isLoading } = useQuery({
     queryKey: ["comissoes-painel"],
@@ -54,19 +63,27 @@ export function ComissoesPanel() {
 
   const aPagar = useMemo(() => linhas.filter((l) => l.status === "a_pagar"), [linhas]);
   const totalAPagar = aPagar.reduce((s, l) => s + Number(l.valor), 0);
-  const totalMarcado = aPagar.filter((l) => marcadas.has(l.id)).reduce((s, l) => s + Number(l.valor), 0);
+  const semConta = useMemo(() => aPagar.filter((l) => !l.conta_pagar_id), [aPagar]);
+  const totalMarcado = semConta.filter((l) => marcadas.has(l.id)).reduce((s, l) => s + Number(l.valor), 0);
 
   const pagar = useMutation({
     mutationFn: async (ids: string[]) => {
-      const { data, error } = await (supabase.rpc as any)("comissoes_pagar", { p_ids: ids });
+      const { data, error } = await (supabase.rpc as any)("comissoes_gerar_contas", {
+        p_ids: ids,
+        p_vencimento: vencimento,
+      });
       if (error) throw error;
-      return data as { pagas: number; total: number };
+      return data as { contas: number; comissoes: number; total: number };
     },
     onSuccess: (r) => {
-      toast.success(`${r.pagas} comissão(ões) marcada(s) como pagas — ${brl(Number(r.total))}.`);
+      toast.success(
+        `${r.contas === 1 ? "Conta a pagar criada" : `${r.contas} contas a pagar criadas, uma por pessoa`}: ${brl(Number(r.total))}. Pague em Caixa e contas a pagar.`,
+      );
       setMarcadas(new Set());
       qc.invalidateQueries({ queryKey: ["comissoes-painel"] });
       qc.invalidateQueries({ queryKey: ["pendencias-do-sistema"] });
+      qc.invalidateQueries({ queryKey: ["contas-pagar"] });
+      qc.invalidateQueries({ queryKey: ["vw-fluxo-caixa"] });
     },
     onError: (e) => toast.error(mensagemErro(e)),
   });
@@ -92,12 +109,23 @@ export function ComissoesPanel() {
             </p>
           </div>
           {podePagar && marcadas.size > 0 && (
-            <Dica texto="Marca como pagas as comissões selecionadas. Faça isso depois de efetivamente pagar — não gera lançamento em contas a pagar.">
-              <Button size="sm" disabled={pagar.isPending} onClick={() => pagar.mutate([...marcadas])}>
-                <CheckCheck className="mr-1 h-4 w-4" />
-                Marcar {marcadas.size} como paga{marcadas.size > 1 ? "s" : ""} · {brl(totalMarcado)}
-              </Button>
-            </Dica>
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="text-xs text-muted-foreground">
+                Vencimento
+                <Input
+                  type="date"
+                  className="h-9 w-40"
+                  value={vencimento}
+                  onChange={(e) => setVencimento(e.target.value)}
+                />
+              </label>
+              <Dica texto="Cria uma conta a pagar por pessoa com as comissões escolhidas. Quando a conta for paga em Caixa e contas a pagar, as comissões viram pagas sozinhas e a saída entra no caixa uma vez só.">
+                <Button size="sm" disabled={pagar.isPending || !vencimento} onClick={() => pagar.mutate([...marcadas])}>
+                  <ReceiptText className="mr-1 h-4 w-4" />
+                  Gerar conta a pagar · {brl(totalMarcado)}
+                </Button>
+              </Dica>
+            </div>
           )}
         </div>
       </CardHeader>
@@ -129,7 +157,7 @@ export function ComissoesPanel() {
                     <TableRow key={l.id}>
                       {podePagar && (
                         <TableCell>
-                          {l.status === "a_pagar" && (
+                          {l.status === "a_pagar" && !l.conta_pagar_id && (
                             <input
                               type="checkbox"
                               aria-label="Selecionar comissão"
@@ -155,6 +183,11 @@ export function ComissoesPanel() {
                       <TableCell className="text-right font-mono tabular-nums font-semibold">{brl(Number(l.valor))}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className={st.classe}>{st.rotulo}</Badge>
+                        {l.status === "a_pagar" && l.conta_pagar_id && (
+                          <Link to="/fluxo-caixa" className="block text-xs text-muted-foreground underline">
+                            conta a pagar{l.conta_vencimento ? `, vence ${formatDate(l.conta_vencimento)}` : ""}
+                          </Link>
+                        )}
                         {l.pago_em && (
                           <div className="text-xs text-muted-foreground">{new Date(l.pago_em).toLocaleDateString("pt-BR")}</div>
                         )}

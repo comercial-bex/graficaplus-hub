@@ -45,6 +45,7 @@ export const CHAVES_CONFERIDAS_NA_TELA: readonly string[] = [
   "leads.create",
   "leads.read",
   "leads.update",
+  "manutencao.manage",
   "maquinas.manage",
   "orcamentos.approve",
   "orcamentos.convert",

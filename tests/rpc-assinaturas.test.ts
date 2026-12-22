@@ -40,6 +40,16 @@ const ASSINATURAS: Record<string, string[]> = {
   aplicar_custo_hora_sugerido: ["p_maquina_id"],
   avancar_os_status: ["os_id", "novo_status"], // sem p_
   avisar_manualmente: ["p_id", "p_observacao"],
+  // Comissão, manutenção e extrato (migrações 20261222170000 a 20261222172000, ainda não aplicadas).
+  comissoes_gerar_contas: ["p_ids", "p_vencimento"],
+  conciliar_extrato_com_contas_pagas: ["p_aplicar"],
+  manutencao_salvar: [
+    "p_id", "p_maquina_id", "p_tipo", "p_titulo", "p_inicio", "p_fim", "p_custo_previsto", "p_remarcar",
+  ],
+  manutencao_iniciar: ["p_id"],
+  manutencao_cancelar: ["p_id"],
+  manutencao_concluir: ["p_id", "p_valor", "p_fornecedor", "p_vencimento", "p_gerar_conta"],
+  manutencao_lancar_gasto: ["p_id", "p_valor", "p_fornecedor", "p_vencimento", "p_gerar_conta"],
   // Conferência do comprovante do orçamento (migração *_comprovantes).
   comprovantes_para_conferir: ["p_orcamento_id"],
   conferir_comprovante_do_orcamento: ["p_id", "p_conferido"],
