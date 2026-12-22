@@ -1,3 +1,4 @@
+import { totalRecebido } from "@/domain/financeiro/pagamentos-validos";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2, PackageCheck, Store, Truck, TriangleAlert } from "lucide-react";
@@ -11,6 +12,7 @@ import { rotuloBloqueio } from "@/domain/os/etapas";
 import { bloqueiosSemDinheiro } from "@/domain/os/bloqueio-sem-dinheiro";
 import { acaoDaTrava } from "@/domain/os/acao-da-trava";
 import { PedirAoGestor, ValidarAtendimento } from "@/components/kanban/aval-do-gestor";
+import { SaldoEmAberto } from "@/components/os/saldo-em-aberto";
 import { avisoDoStatus, ROTULO_DO_AVISO } from "@/domain/os/movimentos";
 import { AVISO_GRANDE, avisoDeMaterialSemBaixa } from "@/domain/os/materiais-da-os";
 import type { BloqueioOs } from "@/components/kanban/cartao-os";
@@ -82,9 +84,9 @@ export function FinalizarOsDialog({
     enabled: aberto && canSeePrices,
     staleTime: 0,
     queryFn: async () => {
-      const { data, error } = await supabase.from("pagamentos").select("valor, status").eq("os_id", osId);
+      const { data, error } = await supabase.from("pagamentos").select("id, valor, status, pagamento_estornado_id").eq("os_id", osId);
       if (error) throw error;
-      return (data ?? []).filter((p: any) => p.status === "pago").reduce((s: number, p: any) => s + Number(p.valor), 0);
+      return totalRecebido(data ?? []);
     },
   });
 
@@ -134,7 +136,7 @@ export function FinalizarOsDialog({
 
   return (
     <Dialog open={aberto} onOpenChange={(v) => !v && !trabalhando && onFechar()}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Finalizar o pedido #{numero}</DialogTitle>
           <DialogDescription>Confira o que falta, escolha como o cliente recebe e confirme. Ele é avisado pelo WhatsApp.</DialogDescription>
@@ -189,6 +191,8 @@ export function FinalizarOsDialog({
             </div>
           </section>
         )}
+
+        {aberto && <SaldoEmAberto osId={osId} />}
 
         <section aria-labelledby="fin-caminho" className="space-y-2">
           <h3 id="fin-caminho" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Como o cliente recebe?</h3>

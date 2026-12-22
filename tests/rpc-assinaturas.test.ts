@@ -91,6 +91,11 @@ const ASSINATURAS: Record<string, string[]> = {
   validar_atendimento: ["p_os_id", "p_designer_id", "p_motivo"],
   pedir_aval_do_gestor: ["p_os_id", "p_assunto"],
   autorizar_saldo_devedor: ["p_os_id", "p_motivo"],
+  // Migração 20261222110000 (entrega com saldo devedor), ensaiada em Postgres local.
+  situacao_do_saldo_da_os: ["p_os_id"],
+  liberacoes_de_saldo_pendentes: [],
+  pedir_liberacao_de_saldo: ["p_os_id", "p_motivo"],
+  decidir_liberacao_de_saldo: ["p_id", "p_aprovar", "p_justificativa"],
   mandar_para_fila_de_producao: ["p_os_id", "p_operador_id"],
   definir_operador_da_os: ["p_os_id", "p_operador_id"],
   equipe_da_producao: [],

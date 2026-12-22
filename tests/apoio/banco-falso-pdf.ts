@@ -87,7 +87,7 @@ export const LEGIVEL: Record<string, string[]> = {
   contas_receber: lista("id, cliente_id, orcamento_id, os_id, valor_total, status, created_at"),
   parcelas_receber: lista("id, conta_id, parcela, valor, vencimento, status, created_at"),
   pagamentos: lista(
-    "id, os_id, valor, data_vencimento, data_pagamento, status, forma_pagamento, parcela, parcela_id",
+    "id, os_id, valor, data_vencimento, data_pagamento, status, forma_pagamento, parcela, parcela_id, pagamento_estornado_id",
   ),
   os_resultados_financeiros: lista(
     "os_id, valor_total, custo_previsto, custo_real, margem_real, updated_at, desconto, status_financeiro",
