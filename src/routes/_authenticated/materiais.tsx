@@ -637,7 +637,7 @@ function MateriaisPage() {
                         tone={baixo ? "magenta" : "lime"}
                       />
                       {/* Sem mínimo definido não há quanto sugerir: o pedido se abre em Compras. */}
-                      {baixo && minimo > 0 && hasPermission("compras.create") && (
+                      {baixo && minimo > 0 && m.status === "ativo" && hasPermission("compras.create") && (
                         <Link
                           to="/compras"
                           search={{ repor: m.id }}

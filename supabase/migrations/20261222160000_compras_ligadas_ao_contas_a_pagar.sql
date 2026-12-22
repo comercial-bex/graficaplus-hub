@@ -1,7 +1,7 @@
 -- =====================================================================================================
 -- COMPRAS LIGADAS: CONTA A PAGAR, FORNECEDOR, ESTOQUE MÍNIMO E BRINDE (22/12/2026)
 --
--- NÃO APLICADA: espera o sim do dono. Aplicar ANTES de publicar a tela (a tela nova lê colunas criadas aqui; a tela
+-- APLICADA no banco vivo em 22/12/2026, com o sim do dono, ANTES de publicar a tela (a tela nova lê colunas criadas aqui; a tela
 -- antiga continua funcionando com o banco novo). Ensaiada em banco LOCAL (Postgres 16):
 --   bash docs/ensaio-compras-ligadas/rodar.sh
 --
