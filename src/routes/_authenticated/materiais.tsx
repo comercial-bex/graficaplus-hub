@@ -1,5 +1,5 @@
 import { NovoInsumoEmPassos } from "@/components/materiais/novo-insumo-em-passos";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -51,6 +51,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
+import { CampoDeFornecedor } from "@/components/fornecedores/campo-de-fornecedor";
 import { mensagemErro } from "@/lib/erros";
 import { SectionHeader } from "@/components/bex/SectionHeader";
 import { KpiCard } from "@/components/bex/KpiCard";
@@ -146,7 +147,7 @@ const movVazio: MovForm = {
 
 function MateriaisPage() {
   const qc = useQueryClient();
-  const { canSeeFinancials, hasAnyRole } = useAuth();
+  const { canSeeFinancials, hasAnyRole, hasPermission } = useAuth();
   // Cadastrar material é de admin, gestor e estoque — a mesma regra da policy
   // de escrita da tabela. Para os outros, o botão não aparece (antes aparecia
   // e o salvar estourava permissão).
@@ -635,6 +636,17 @@ function MateriaisPage() {
                         label={baixo ? "Repor" : "OK"}
                         tone={baixo ? "magenta" : "lime"}
                       />
+                      {/* Sem mínimo definido não há quanto sugerir: o pedido se abre em Compras. */}
+                      {baixo && minimo > 0 && hasPermission("compras.create") && (
+                        <Link
+                          to="/compras"
+                          search={{ repor: m.id }}
+                          aria-label={`Comprar ${m.nome}`}
+                          className="ml-2 inline-flex min-h-11 items-center text-xs underline underline-offset-2 md:min-h-0"
+                        >
+                          Comprar
+                        </Link>
+                      )}
                     </TableCell>
                   </TableRow>
                 );
@@ -736,9 +748,10 @@ function MateriaisPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="material-8-fornecedor">Fornecedor</Label>
-              <Input id="material-8-fornecedor"
+              <CampoDeFornecedor
+                id="material-8-fornecedor"
                 value={form.fornecedor}
-                onChange={(e) => setForm({ ...form, fornecedor: e.target.value })}
+                onChange={(v) => setForm({ ...form, fornecedor: v })}
               />
             </div>
             {canSeeFinancials && (

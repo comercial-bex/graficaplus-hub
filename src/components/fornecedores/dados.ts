@@ -35,7 +35,7 @@ export async function buscarComprasNoFornecedor(): Promise<CompraNoFornecedor[]>
   const { data, error } = await (supabase as any)
     .from("compras_fornecedor")
     .select(
-      "id, fornecedor_id, documento, tipo, data_operacao, comprador_nome, comprador_cnpj, codigo_cliente, forma_pagamento, condicao_pagamento, pago, total_bruto, desconto, total, devolve_compra_id, observacoes, fonte, retirada_conferida_em, retirada_obs, itens:compras_fornecedor_itens(id, ordem, codigo, descricao, unidade, quantidade, preco_lista, desconto_pct, preco_unitario, total, finalidade, material_id, rende_do_material)",
+      "id, fornecedor_id, documento, tipo, data_operacao, comprador_nome, comprador_cnpj, codigo_cliente, forma_pagamento, condicao_pagamento, pago, total_bruto, desconto, total, devolve_compra_id, observacoes, fonte, retirada_conferida_em, retirada_obs, conta_pagar_id, itens:compras_fornecedor_itens(id, ordem, codigo, descricao, unidade, quantidade, preco_lista, desconto_pct, preco_unitario, total, finalidade, material_id, rende_do_material)",
     )
     .order("data_operacao", { ascending: false });
   if (error) throw error;
@@ -57,6 +57,26 @@ export async function buscarComprasNoFornecedor(): Promise<CompraNoFornecedor[]>
       }))
       .sort((a, b) => a.ordem - b.ordem),
   })) as CompraNoFornecedor[];
+}
+
+export type ContaDoFornecedor = {
+  id: string;
+  descricao: string;
+  fornecedor: string | null;
+  fornecedor_id: string | null;
+  valor: number;
+  vencimento: string;
+};
+
+/** O que falta pagar, de todos os fornecedores. Só para quem vê o financeiro (o banco recusa os outros). */
+export async function buscarContasEmAberto(): Promise<ContaDoFornecedor[]> {
+  const { data, error } = await (supabase as any)
+    .from("contas_pagar")
+    .select("id, descricao, fornecedor, fornecedor_id, valor, vencimento")
+    .in("status", ["aberta", "atrasada"])
+    .order("vencimento");
+  if (error) throw error;
+  return ((data ?? []) as any[]).map((c) => ({ ...c, valor: Number(c.valor) }));
 }
 
 /**

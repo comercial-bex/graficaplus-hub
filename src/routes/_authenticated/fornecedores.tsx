@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Building2, Pencil, Plus, ReceiptText, RefreshCw } from "lucide-react";
@@ -14,12 +14,14 @@ import { ComprasDoFornecedor } from "@/components/fornecedores/compras-do-fornec
 import { RegistrarCompraDialog } from "@/components/fornecedores/registrar-compra-dialog";
 import {
   buscarComprasNoFornecedor,
+  buscarContasEmAberto,
   buscarFornecedores,
   buscarMateriaisDasCompras,
   CHAVE_DAS_COMPRAS,
   CHAVE_DOS_FORNECEDORES,
   type Fornecedor,
 } from "@/components/fornecedores/dados";
+import { emAbertoComOFornecedor } from "@/domain/fornecedores/nome-do-fornecedor";
 import { brl, CATEGORIAS, resumoDasCompras } from "@/domain/fornecedores/compras";
 
 export const Route = createFileRoute("/_authenticated/fornecedores")({
@@ -57,6 +59,13 @@ function FornecedoresPage() {
   const fornecedores = useQuery({ queryKey: CHAVE_DOS_FORNECEDORES, queryFn: buscarFornecedores });
   const compras = useQuery({ queryKey: CHAVE_DAS_COMPRAS, queryFn: buscarComprasNoFornecedor });
 
+  // A chave começa por "contas-pagar": o que muda no Caixa atualiza aqui também.
+  const contas = useQuery({
+    queryKey: ["contas-pagar", "em-aberto-por-fornecedor"],
+    queryFn: buscarContasEmAberto,
+    enabled: canSeeFinancials,
+  });
+
   const lista = fornecedores.data ?? [];
   const documentos = compras.data ?? [];
   const docsDo = (id: string) => documentos.filter((d) => d.fornecedor_id === id);
@@ -68,6 +77,13 @@ function FornecedoresPage() {
     lista[0] ??
     null;
   const docsDoSelecionado = selecionado ? docsDo(selecionado.id) : [];
+  const devido = contas.data && selecionado ? emAbertoComOFornecedor(contas.data, selecionado.id, lista) : null;
+
+  function depoisDaCompra() {
+    void qc.invalidateQueries({ queryKey: CHAVE_DAS_COMPRAS });
+    void qc.invalidateQueries({ queryKey: ["contas-pagar"] });
+    void qc.invalidateQueries({ queryKey: ["vw-fluxo-caixa"] });
+  }
 
   const idsDeMaterial = [
     ...new Set(docsDoSelecionado.flatMap((d) => d.itens.map((i) => i.material_id)).filter((x): x is string => !!x)),
@@ -222,6 +238,27 @@ function FornecedoresPage() {
                       </div>
                     )}
                   </dl>
+                  {contas.isError && (
+                    <p role="alert" className="text-sm text-destructive">
+                      Não deu para ler o que se deve a este fornecedor: {mensagemErro(contas.error)}
+                    </p>
+                  )}
+                  {devido && (
+                    <p className="text-sm">
+                      {devido.contas.length === 0 ? (
+                        "Nada em aberto no contas a pagar."
+                      ) : (
+                        <>
+                          Em aberto no contas a pagar: <strong className="tabular-nums">{brl(devido.total)}</strong> em{" "}
+                          {devido.contas.length} conta{devido.contas.length === 1 ? "" : "s"}, a primeira com vencimento em{" "}
+                          {devido.contas[0].vencimento.split("-").reverse().join("/")}.{" "}
+                          <Link to="/fluxo-caixa" className="underline underline-offset-2">
+                            Ver no Caixa
+                          </Link>
+                        </>
+                      )}
+                    </p>
+                  )}
                   {selecionado.observacoes && <p className="text-sm text-muted-foreground">{selecionado.observacoes}</p>}
                 </CardContent>
               </Card>
@@ -237,7 +274,8 @@ function FornecedoresPage() {
                 veCustoDoCadastro={canSeeFinancials}
                 podeExcluir={podeExcluir}
                 podeConferir={podeRegistrar}
-                onMudou={() => void qc.invalidateQueries({ queryKey: CHAVE_DAS_COMPRAS })}
+                contasEmAberto={contas.data ? new Set(contas.data.map((c) => c.id)) : null}
+                onMudou={depoisDaCompra}
               />
             </section>
           )}
@@ -250,7 +288,7 @@ function FornecedoresPage() {
           fornecedor={selecionado}
           documentos={docsDoSelecionado}
           onOpenChange={setRegistrando}
-          onRegistrado={() => void qc.invalidateQueries({ queryKey: CHAVE_DAS_COMPRAS })}
+          onRegistrado={depoisDaCompra}
         />
       )}
 

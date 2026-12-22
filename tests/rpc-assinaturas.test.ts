@@ -269,7 +269,11 @@ const ASSINATURAS: Record<string, string[]> = {
   whatsapp_nao_lidas: [],
   // Compras com vários itens.
   cancelar_pedido_compra: ["p_pedido_id", "p_motivo"],
-  receber_pedido_compra: ["p_pedido_id", "p_itens", "p_nota"],
+  // 20261222160000: ganhou a conta a pagar da compra.
+  receber_pedido_compra: ["p_pedido_id", "p_itens", "p_nota", "p_conta"],
+  materiais_abaixo_do_minimo: [],
+  brindes_da_os: ["p_os_id"],
+  comprar_falta_da_os: ["p_os_id"],
   salvar_pedido_compra: [
     "p_pedido_id", "p_fornecedor", "p_itens", "p_previsao_entrega", "p_observacoes", "p_enviar",
   ],

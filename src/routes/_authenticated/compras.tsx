@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ClipboardList, PackagePlus, RefreshCw, Truck } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { mensagemErro } from "@/lib/erros";
@@ -13,6 +14,8 @@ import { PedidoCard } from "@/components/compras/pedido-card";
 import { PedidoDialog } from "@/components/compras/pedido-dialog";
 import { ReceberPedidoDialog } from "@/components/compras/receber-dialog";
 import { CancelarPedidoDialog } from "@/components/compras/cancelar-dialog";
+import { AbaixoDoMinimo, buscarAbaixoDoMinimo, CHAVE_DO_MINIMO } from "@/components/compras/abaixo-do-minimo";
+import { pedidoParaRepor, type PedidoInicial } from "@/domain/estoque/repor";
 import {
   emAberto,
   SELECT_DO_PEDIDO,
@@ -22,6 +25,9 @@ import {
 
 export const Route = createFileRoute("/_authenticated/compras")({
   head: () => ({ meta: [{ title: "Compras — BEX PRINT OS" }] }),
+  // ?repor=<material> abre o pedido daquele material: é o botão "Comprar" da tela de Materiais.
+  validateSearch: (busca: Record<string, unknown>): { repor?: string } =>
+    typeof busca.repor === "string" && /^[0-9a-f-]{36}$/i.test(busca.repor) ? { repor: busca.repor } : {},
   component: ComprasPage,
 });
 
@@ -36,6 +42,9 @@ const CHAVE = ["pedidos-compra"] as const;
  * `receber_pedido_compra`, que leva cada item pela entrada oficial
  * (`receber_item_compra` → `registrar_entrada_material`: lote, movimentação e
  * custo médio num lugar só); cancelar, por `cancelar_pedido_compra`, com motivo.
+ *
+ * Receber lança também a conta a pagar (22/12/2026), e o que está abaixo do
+ * mínimo abre o pedido já preenchido.
  *
  * O "Comprar o que falta" da OS cria o pedido como rascunho, com o fornecedor
  * como palpite. É aqui que ele é revisado e registrado.
@@ -57,6 +66,7 @@ function ComprasPage() {
   const [filtro, setFiltro] = useState<"abertos" | "todos">("abertos");
   const [editando, setEditando] = useState<PedidoDeCompra | null>(null);
   const [novoAberto, setNovoAberto] = useState(false);
+  const [inicial, setInicial] = useState<PedidoInicial | null>(null);
   const [recebendo, setRecebendo] = useState<PedidoDeCompra | null>(null);
   const [cancelando, setCancelando] = useState<PedidoDeCompra | null>(null);
 
@@ -95,15 +105,40 @@ function ComprasPage() {
   const abertos = pedidos.filter((p) => emAberto(p.status));
   const visiveis = filtro === "abertos" ? abertos : pedidos;
 
+  const navigate = useNavigate();
+  const { repor } = Route.useSearch();
+  const minimo = useQuery({
+    queryKey: CHAVE_DO_MINIMO,
+    queryFn: buscarAbaixoDoMinimo,
+    enabled: !!repor && permissoes.criar,
+  });
+  useEffect(() => {
+    if (!repor || !minimo.isFetchedAfterMount || !minimo.data) return;
+    // Sai da URL antes de abrir: recarregar a página não reabre o pedido.
+    void navigate({ to: "/compras", search: {}, replace: true });
+    const m = minimo.data.find((x) => x.material_id === repor);
+    if (m && m.sugerido > 0) abrirPreenchido(pedidoParaRepor([m]));
+    else toast.info(m ? "Este material já está em pedido de compra." : "Este material não está abaixo do mínimo definido.");
+  }, [repor, minimo.isFetchedAfterMount, minimo.data, navigate]);
+
+  function abrirPreenchido(p: PedidoInicial) {
+    setInicial(p);
+    setNovoAberto(true);
+  }
+
   function recarregar() {
     qc.invalidateQueries({ queryKey: CHAVE });
+    qc.invalidateQueries({ queryKey: CHAVE_DO_MINIMO });
+    qc.invalidateQueries({ queryKey: ["os-materiais"] });
   }
   function depoisDeReceber() {
     recarregar();
     // O recebimento mexe no saldo e no custo médio: as telas que leem material
     // e a falta de material da OS precisam ler de novo.
     qc.invalidateQueries({ queryKey: ["materiais"] });
-    qc.invalidateQueries({ queryKey: ["os-materiais"] });
+    // E lança a conta a pagar.
+    qc.invalidateQueries({ queryKey: ["contas-pagar"] });
+    qc.invalidateQueries({ queryKey: ["vw-fluxo-caixa"] });
   }
 
   return (
@@ -112,7 +147,7 @@ function ComprasPage() {
         ajuda={dicaTela("/compras")}
         breadcrumb="Suprimentos"
         title="Compras"
-        description="O material que falta vira pedido — com quantos materiais precisar —, e o pedido recebido entra no estoque com lote e custo."
+        description="O material que falta vira pedido — com quantos materiais precisar —, e o pedido recebido entra no estoque e no contas a pagar."
         actions={
           permissoes.criar ? (
             <Button className="h-11 md:h-9" onClick={() => setNovoAberto(true)}>
@@ -121,6 +156,8 @@ function ComprasPage() {
           ) : undefined
         }
       />
+
+      {permissoes.criar && <AbaixoDoMinimo onPedir={abrirPreenchido} />}
 
       {rascunhos.length > 0 && (
         <div className="mb-3 flex gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
@@ -216,10 +253,12 @@ function ComprasPage() {
       <PedidoDialog
         open={novoAberto || !!editando}
         pedido={editando}
+        inicial={inicial}
         onOpenChange={(v) => {
           if (!v) {
             setNovoAberto(false);
             setEditando(null);
+            setInicial(null);
           }
         }}
         onSalvo={recarregar}

@@ -12,6 +12,15 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { AvisoDeContaParecida, ContaDaCompra } from "@/components/compras/conta-da-compra";
+import {
+  contaParecidaDoErro,
+  problemasDaConta,
+  type ContaParecida,
+  type EscolhaDaConta,
+  type RespostaDaParecida,
+} from "@/domain/fornecedores/conta-da-compra";
+import { hojeBr } from "@/lib/hoje-br";
 import {
   brl,
   ROTULO_DA_FINALIDADE,
@@ -69,8 +78,8 @@ const formularioNovo = (): FormularioDaCompra => ({
 /**
  * Registrar o documento que o fornecedor emitiu, com os itens. Grava por
  * `registrar_compra_fornecedor`, que recalcula os totais e recusa o que
- * estiver errado; aqui a conta aparece antes de salvar. É registro: não mexe
- * em estoque, caixa nem custo do material.
+ * estiver errado; aqui a conta aparece antes de salvar. Lança a conta a pagar
+ * (22/12/2026); não mexe em estoque nem no custo do material.
  */
 export function RegistrarCompraDialog({
   open,
@@ -90,6 +99,8 @@ export function RegistrarCompraDialog({
   const [comprador, setComprador] = useState<Comprador>("bex_print");
   const [tentouSalvar, setTentouSalvar] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const [conta, setConta] = useState<EscolhaDaConta>({ lancar: true, vencimento: "", motivo: "" });
+  const [parecida, setParecida] = useState<ContaParecida | null>(null);
 
   const empresa = useQuery({
     queryKey: ["empresa-config", "comprador"],
@@ -131,7 +142,19 @@ export function RegistrarCompraDialog({
     setForm(formularioNovo());
     setComprador("bex_print");
     setTentouSalvar(false);
+    setConta({ lancar: true, vencimento: hojeBr(), motivo: "" });
+    setParecida(null);
   }, [open]);
+
+  // Compra no CNPJ da Agência é paga por ela: a sugestão é não lançar no caixa da Bex Print.
+  function escolherComprador(c: Comprador) {
+    setComprador(c);
+    setConta((atual) => ({
+      ...atual,
+      lancar: c !== "agencia",
+      motivo: c === "agencia" ? "Comprada pela Agência Bex" : "",
+    }));
+  }
 
   // O comprador escolhido preenche nome e CNPJ; "Outro" deixa a pessoa digitar.
   useEffect(() => {
@@ -151,7 +174,7 @@ export function RegistrarCompraDialog({
 
   const vendas = documentos.filter((d) => d.tipo === "venda");
   const totais = totaisDaCompra(form);
-  const problemas = problemasDaCompra(form);
+  const problemas = [...problemasDaCompra(form), ...(form.tipo === "devolucao" ? [] : problemasDaConta(conta))];
 
   const muda = <K extends keyof FormularioDaCompra>(campo: K, valor: FormularioDaCompra[K]) =>
     setForm((f) => ({ ...f, [campo]: valor }));
@@ -171,20 +194,23 @@ export function RegistrarCompraDialog({
     });
   }
 
-  async function salvar() {
+  async function salvar(resposta?: RespostaDaParecida) {
     setTentouSalvar(true);
+    setParecida(null);
     if (problemas.length > 0) return;
     setSalvando(true);
     try {
       const { error } = await (supabase as any).rpc("registrar_compra_fornecedor", {
-        p: montarPedido(form, fornecedor.id),
+        p: montarPedido(form, fornecedor.id, conta, resposta),
       });
       if (error) throw error;
       toast.success(`${documentoComTipo(form.tipo, form.numero)} registrada em ${fornecedor.nome}.`);
       onRegistrado();
       onOpenChange(false);
     } catch (e) {
-      toast.error(mensagemErro(e, "Não foi possível registrar a compra."));
+      const jaLancada = contaParecidaDoErro(e);
+      if (jaLancada) setParecida(jaLancada);
+      else toast.error(mensagemErro(e, "Não foi possível registrar a compra."));
     } finally {
       setSalvando(false);
     }
@@ -197,7 +223,7 @@ export function RegistrarCompraDialog({
           <DialogTitle>Registrar compra em {fornecedor.nome}</DialogTitle>
           <DialogDescription>
             Copie o documento como o fornecedor emitiu: tipo, número, data, quem comprou e cada item com o preço pago.
-            Não mexe em estoque, caixa nem custo do material.
+            Lança a conta a pagar; não mexe em estoque nem no custo do material.
           </DialogDescription>
         </DialogHeader>
 
@@ -298,7 +324,7 @@ export function RegistrarCompraDialog({
                     variant={comprador === valor ? "default" : "outline"}
                     aria-pressed={comprador === valor}
                     className="h-11 md:h-8"
-                    onClick={() => setComprador(valor)}
+                    onClick={() => escolherComprador(valor)}
                   >
                     {rotulo}
                   </Button>
@@ -534,6 +560,17 @@ export function RegistrarCompraDialog({
             </div>
           </dl>
 
+          {form.tipo === "devolucao" ? (
+            <p className="text-xs text-muted-foreground">
+              Se a conta a pagar da venda ainda estiver em aberto, este valor é abatido dela. Se já foi paga, lance no
+              Caixa a entrada do dinheiro que voltar.
+            </p>
+          ) : (
+            <ContaDaCompra escolha={conta} onEscolha={setConta} />
+          )}
+
+          {parecida && <AvisoDeContaParecida conta={parecida} ocupado={salvando} onResponder={salvar} />}
+
           {tentouSalvar && problemas.length > 0 && (
             <ul role="alert" className="space-y-1 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
               {problemas.map((p) => (
@@ -547,7 +584,7 @@ export function RegistrarCompraDialog({
           <Button variant="outline" className="h-11 md:h-9" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button className="h-11 md:h-9" disabled={salvando} onClick={salvar}>
+          <Button className="h-11 md:h-9" disabled={salvando} onClick={() => salvar()}>
             {salvando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}
             Registrar compra
           </Button>
