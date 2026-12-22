@@ -5,6 +5,7 @@ import {
   apelidoDoCampo,
   apelidoDoTermo,
   frasesDaFaixa,
+  itensMudaramDesdeAAprovacao,
   listaEmFrase,
   orcamentoPedeConferirVersao,
   type DiferencaDaVersao,
@@ -146,23 +147,50 @@ describe("o que a pessoa lê", () => {
     }
   });
 
-  it("aprovado com o mesmo valor: diz que não impede de virar OS (a conversão só olha o valor)", () => {
-    const f = frasesDaFaixa(
-      { ...base, status: "aprovada", valor_atual: 530.3, valor_mudou: false },
-      "aprovado",
-    );
+  it("aprovado com o mesmo valor e itens trocados: diz que não vira OS (22/12/2026)", () => {
+    const itens = { ...base, status: "aprovada", valor_atual: 530.3, valor_mudou: false };
+    const f = frasesDaFaixa(itens, "aprovado");
     expect(f?.valor).toBe(`O valor continua ${brl(530.3)}.`);
     expect(f?.oQueFazer).toBe(
-      "O valor é o mesmo, então esta mudança não impede de virar OS. Confira com o cliente se ele sabe da mudança.",
+      "O valor é o mesmo, mas os itens não são os que o cliente aprovou. Do jeito que está, não vira OS: peça a quem envia orçamentos para pedir nova aprovação ao cliente.",
     );
-    const comBotao = frasesDaFaixa(
-      { ...base, status: "aprovada", valor_atual: 530.3, valor_mudou: false },
-      "aprovado",
-      { podePedirNovaAprovacao: true },
+    expect(frasesDaFaixa(itens, "aprovado", { podePedirNovaAprovacao: true })?.oQueFazer).toBe(
+      "O valor é o mesmo, mas os itens não são os que o cliente aprovou. Do jeito que está, não vira OS: peça nova aprovação ao cliente pelo botão abaixo.",
     );
-    expect(comBotao?.oQueFazer).toBe(
-      "O valor é o mesmo, então esta mudança não impede de virar OS. Se o cliente precisa concordar com a mudança, peça nova aprovação pelo botão abaixo.",
-    );
+  });
+
+  it("aprovado e mudou só a ordem das linhas ou só um termo: não impede de virar OS", () => {
+    for (const o_que_mudou of [
+      { mudou: true, itens_mudados: 2, campos: ["ordem"], termos: [] },
+      { mudou: false, itens_mudados: 0, campos: [], termos: ["prazo"] },
+    ]) {
+      const f = frasesDaFaixa(
+        {
+          ...base,
+          status: "aprovada",
+          valor_atual: 530.3,
+          valor_mudou: false,
+          mudou: o_que_mudou.mudou,
+          o_que_mudou,
+        },
+        "aprovado",
+        { podePedirNovaAprovacao: true },
+      );
+      expect(f?.oQueFazer).toBe(
+        "Os itens e o valor são os mesmos, então esta mudança não impede de virar OS. Se o cliente precisa concordar com a mudança, peça nova aprovação pelo botão abaixo.",
+      );
+    }
+  });
+
+  it("os itens mudaram: item novo, tirado ou campo que não seja a ordem; sem detalhe, vale o banco", () => {
+    const com = (o_que_mudou: DiferencaDaVersao["o_que_mudou"], mudou = true) =>
+      itensMudaramDesdeAAprovacao({ tem_versao: true, mudou, o_que_mudou });
+    expect(com({ itens_novos: 1 })).toBe(true);
+    expect(com({ itens_tirados: 1 })).toBe(true);
+    expect(com({ itens_mudados: 1, campos: ["ordem", "largura"] })).toBe(true);
+    expect(com({ itens_mudados: 1, campos: ["ordem"] })).toBe(false);
+    expect(com(null)).toBe(true);
+    expect(com(null, false)).toBe(false);
   });
 
   it("faixa de enviado não é de aprovado e nunca cita o botão", () => {
