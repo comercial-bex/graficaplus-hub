@@ -84,14 +84,17 @@ describe("conciliar à mão", () => {
       descricao: id,
       valor: 80,
       conta_id,
+      conta_pagar_id: id === "conta-ligada" ? "cp1" : null,
+      pagamento_id: null,
     });
     const lista = [
       m("longe", "2026-12-01"),
       m("perto", "2026-12-11"),
       m("usado", "2026-12-10"),
+      m("conta-ligada", "2026-12-10"),
       m("outra", "2026-12-10", "c2"),
     ];
-    const r = candidatosParaLigar(lista, new Set(["usado"]), {
+    const r = candidatosParaLigar(lista, new Set(["usado", "cp1"]), {
       data: "2026-12-10",
       conta_id: "c1",
     });

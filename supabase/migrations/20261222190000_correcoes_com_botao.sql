@@ -107,6 +107,13 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.banco_transacoes b WHERE b.caixa_movimento_id = p_caixa_movimento_id AND b.id <> p_transacao_id) THEN
     RAISE EXCEPTION 'Este movimento do caixa já está ligado a outro lançamento do banco.';
   END IF;
+  -- As conciliações automáticas ligam a linha do extrato pela conta ou pelo pagamento, sem tocar em banco_transacoes.
+  -- Aceitar aqui uma segunda linha igual do banco apagaria do caixa um dinheiro que saiu (ou entrou) de verdade.
+  IF EXISTS (SELECT 1 FROM public.caixa_movimentos x
+              WHERE x.origem = 'extrato' AND x.id <> v_m.id
+                AND (x.conta_pagar_id = v_m.conta_pagar_id OR x.pagamento_id = v_m.pagamento_id)) THEN
+    RAISE EXCEPTION 'Este movimento do caixa já está ligado a outro lançamento do banco.';
+  END IF;
 
   IF v_t.caixa_movimento_id IS NOT NULL THEN
     SELECT * INTO v_auto FROM public.caixa_movimentos WHERE id = v_t.caixa_movimento_id FOR UPDATE;

@@ -19,6 +19,8 @@ export type Candidato = {
   descricao: string;
   valor: number | string;
   conta_id: string | null;
+  conta_pagar_id: string | null;
+  pagamento_id: string | null;
 };
 
 /** A linha ainda pode ser ligada: está solta, ou só tem a linha que a própria importação criou. */
@@ -33,14 +35,21 @@ const dias = (a: string, b: string) =>
   Math.abs(new Date(`${a}T12:00:00Z`).getTime() - new Date(`${b}T12:00:00Z`).getTime()) /
   86_400_000;
 
-/** Tira o que já tem dono e o que é de outra conta, e põe a data mais próxima primeiro. */
+/**
+ * Tira o que já tem dono e o que é de outra conta, e põe a data mais próxima primeiro. `jaLigados` traz os movimentos ligados
+ * a uma linha do banco e também as contas e os pagamentos que a conciliação automática já ligou.
+ */
 export function candidatosParaLigar<T extends Candidato>(
   movimentos: readonly T[],
   jaLigados: ReadonlySet<string>,
   extrato: { data: string; conta_id: string },
 ): T[] {
   return movimentos
-    .filter((m) => !jaLigados.has(m.id) && (m.conta_id === null || m.conta_id === extrato.conta_id))
+    .filter(
+      (m) =>
+        ![m.id, m.conta_pagar_id, m.pagamento_id].some((i) => i !== null && jaLigados.has(i)) &&
+        (m.conta_id === null || m.conta_id === extrato.conta_id),
+    )
     .sort(
       (a, b) =>
         dias(a.data, extrato.data) - dias(b.data, extrato.data) ||

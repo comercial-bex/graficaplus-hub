@@ -53,7 +53,7 @@ export function ConciliarAMaoDialog({
     queryFn: async () => {
       const { data: movimentos, error: erroMov } = await supabase
         .from("caixa_movimentos")
-        .select("id, data, descricao, valor, conta_id")
+        .select("id, data, descricao, valor, conta_id, conta_pagar_id, pagamento_id")
         .eq("tipo", linha.tipo === "credito" ? "entrada" : "saida")
         .eq("valor", valor)
         .eq("realizado", true)
@@ -62,13 +62,26 @@ export function ConciliarAMaoDialog({
       if (erroMov) throw erroMov;
       const ids = (movimentos ?? []).map((m) => m.id);
       if (ids.length === 0) return [];
-      const { data: ligados, error: erroLig } = await supabase
-        .from("banco_transacoes")
-        .select("caixa_movimento_id")
-        .in("caixa_movimento_id", ids);
-      if (erroLig) throw erroLig;
+      const [ligados, doExtrato] = await Promise.all([
+        supabase
+          .from("banco_transacoes")
+          .select("caixa_movimento_id")
+          .in("caixa_movimento_id", ids),
+        // A conciliação automática marca a conta ou o pagamento na própria linha do extrato.
+        supabase
+          .from("caixa_movimentos")
+          .select("conta_pagar_id, pagamento_id")
+          .eq("origem", "extrato")
+          .eq("valor", valor)
+          .or("conta_pagar_id.not.is.null,pagamento_id.not.is.null"),
+      ]);
+      if (ligados.error) throw ligados.error;
+      if (doExtrato.error) throw doExtrato.error;
       const comDono = new Set(
-        (ligados ?? []).map((l) => l.caixa_movimento_id).filter((i): i is string => !!i),
+        [
+          ...(ligados.data ?? []).map((l) => l.caixa_movimento_id),
+          ...(doExtrato.data ?? []).flatMap((e) => [e.conta_pagar_id, e.pagamento_id]),
+        ].filter((i): i is string => !!i),
       );
       return candidatosParaLigar(movimentos ?? [], comDono, {
         data: linha.data,

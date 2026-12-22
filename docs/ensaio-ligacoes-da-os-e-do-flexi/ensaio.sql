@@ -33,6 +33,18 @@ SELECT confere('repetir não faz nada', (conciliar_transacao(u(700), u(601))->>'
 SELECT recusa('movimento já usado', $$SELECT conciliar_transacao(u(701), u(601))$$, 'já está ligado a outro');
 SELECT recusa('ligação conferida não se troca', $$INSERT INTO caixa_movimentos (id, tipo, origem, valor) VALUES (u(607), 'saida', 'manual', 80); SELECT conciliar_transacao(u(700), u(607))$$, 'movimento conferido');
 
+-- As automáticas ligam a linha do extrato pela conta (u(800)) ou pelo pagamento (u(801)); a segunda linha igual não pode entrar.
+INSERT INTO caixa_movimentos (id, tipo, origem, valor, conta_id, conta_pagar_id, pagamento_id) VALUES
+  (u(610), 'saida', 'conta_pagar', 90, u(30), u(800), NULL), (u(611), 'saida', 'extrato', 90, u(30), u(800), NULL), (u(612), 'saida', 'extrato', 90, u(30), NULL, NULL),
+  (u(613), 'entrada', 'pagamento', 90, u(30), NULL, u(801)), (u(614), 'entrada', 'extrato', 90, u(30), NULL, u(801)), (u(615), 'entrada', 'extrato', 90, u(30), NULL, NULL),
+  (u(616), 'saida', 'conta_pagar', 90, u(30), u(802), NULL);
+INSERT INTO banco_transacoes (id, conta_id, valor, tipo, conciliado, caixa_movimento_id) VALUES
+  (u(710), u(30), 90, 'debito', true, u(611)), (u(711), u(30), 90, 'debito', true, u(612)), (u(712), u(30), 90, 'credito', true, u(614)), (u(713), u(30), 90, 'credito', true, u(615));
+SELECT recusa('conta que a automática já ligou', $$SELECT conciliar_transacao(u(711), u(610))$$, 'já está ligado a outro');
+SELECT recusa('pagamento que a automática já ligou', $$SELECT conciliar_transacao(u(713), u(613))$$, 'já está ligado a outro');
+SELECT confere('nenhuma linha saiu do caixa', (SELECT count(*) FROM caixa_movimentos WHERE id IN (u(612), u(615))) = 2);
+SELECT confere('conta paga ainda sem extrato aceita a ligação', (conciliar_transacao(u(711), u(616))->>'removeu_repetido')::boolean);
+
 \echo '== 3. baixa, estorno e nova baixa'
 SELECT reservar_materiais_os_interno(u(101), u(1));
 SELECT baixar_estoque_os(u(101), jsonb_build_array(jsonb_build_object('material_id', u(10), 'quantidade', 1.5), jsonb_build_object('material_id', u(11), 'quantidade', 20)));
