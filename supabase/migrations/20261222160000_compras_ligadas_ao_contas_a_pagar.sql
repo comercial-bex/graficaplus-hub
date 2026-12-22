@@ -118,9 +118,7 @@ CREATE TRIGGER tg_liga_ao_fornecedor BEFORE INSERT OR UPDATE OF fornecedor ON pu
   FOR EACH ROW EXECUTE FUNCTION public.tg_liga_ao_fornecedor();
 
 -- 3. A conta a pagar da compra -------------------------------------------------------------------------
-CREATE FUNCTION public._reais(p numeric) RETURNS text
-LANGUAGE sql IMMUTABLE SET search_path TO 'public'
-AS $function$ SELECT translate(to_char(p, 'FM999,999,999,990.00'), ',.', '.,') $function$;
+-- O texto de dinheiro sai de _reais(numeric), que já existe (20261013090000) e traz o "R$ ".
 
 /*
  * A conta que pode ser a mesma compra: mesmo fornecedor, mesmo valor, lançada ou vencendo por perto.
@@ -205,7 +203,7 @@ BEGIN
   IF NOT coalesce((p_conta ->> 'confirmar_outra')::boolean, false) THEN
     SELECT * INTO v_c FROM public._conta_parecida(p_tipo, p_fornecedor_id, p_fornecedor, p_valor) LIMIT 1;
     IF v_c.id IS NOT NULL THEN
-      RAISE EXCEPTION 'Já existe uma conta de R$ % deste fornecedor (%, vencimento %).',
+      RAISE EXCEPTION 'Já existe uma conta de % deste fornecedor (%, vencimento %).',
         public._reais(v_c.valor), v_c.descricao, to_char(v_c.vencimento, 'DD/MM/YYYY')
         USING ERRCODE = 'CP001',
               DETAIL = jsonb_build_object('conta_id', v_c.id, 'descricao', v_c.descricao, 'valor', v_c.valor,
@@ -410,7 +408,7 @@ BEGIN
          SET valor = valor + v_total,
              status = CASE WHEN valor + v_total = 0 THEN 'cancelada'::public.status_conta_pagar ELSE status END,
              observacoes = concat_ws(E'\n', nullif(btrim(coalesce(observacoes, '')), ''),
-                                     format('%s abateu R$ %s desta conta.', v_documento, public._reais(-v_total)))
+                                     format('%s abateu %s desta conta.', v_documento, public._reais(-v_total)))
        WHERE id = v_conta_id;
     END IF;
   ELSE
@@ -926,7 +924,7 @@ END $p$;
 -- 9. Quem chama o quê ----------------------------------------------------------------------------------
 REVOKE ALL ON FUNCTION public.tg_liga_ao_fornecedor() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.tg_compra_paga_com_a_conta() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public._nome_comparavel(text), public._fornecedor_do_cadastro(text), public._reais(numeric),
+REVOKE ALL ON FUNCTION public._nome_comparavel(text), public._fornecedor_do_cadastro(text),
   public._conta_parecida(text, uuid, text, numeric, uuid),
   public._conta_da_compra(jsonb, text, uuid, uuid, text, numeric, text, text, text, text)
   FROM PUBLIC, anon, authenticated;

@@ -16,6 +16,9 @@ INSERT INTO perfil_permissoes SELECT unnest(string_to_array(p, ',')), k FROM (VA
   ('compras.receive','gestor,estoque,admin'), ('estoque.entry','admin,estoque,gestor'), ('estoque.cost.read','admin,estoque,gestor'),
   ('financeiro.read','admin,gestor,financeiro'), ('pagamentos.create','admin,vendedor,financeiro'),
   ('pagamentos.reverse','admin,financeiro')) t(k, p);
+CREATE FUNCTION _reais(p numeric) RETURNS text LANGUAGE sql IMMUTABLE SET search_path TO '' AS $function$
+  SELECT 'R$ ' || translate(to_char(coalesce(p, 0), 'FM999,999,990.00'), ',.', '.,')
+$function$;
 CREATE FUNCTION hoje_br() RETURNS date LANGUAGE sql STABLE AS $$ SELECT (now() AT TIME ZONE 'America/Belem')::date $$;
 CREATE FUNCTION has_role(u uuid, r app_role) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$ SELECT EXISTS (SELECT 1 FROM user_roles WHERE user_id = u AND role = r) $$;
 CREATE FUNCTION has_permission(u uuid, p text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$ SELECT EXISTS (SELECT 1 FROM user_roles ur JOIN perfil_permissoes pp ON pp.perfil = ur.role::text WHERE ur.user_id = u AND pp.permissao = p) $$;
