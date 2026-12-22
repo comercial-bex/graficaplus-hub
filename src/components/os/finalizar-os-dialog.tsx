@@ -1,3 +1,4 @@
+import { totalRecebido } from "@/domain/financeiro/pagamentos-validos";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2, PackageCheck, Store, Truck, TriangleAlert } from "lucide-react";
@@ -82,9 +83,9 @@ export function FinalizarOsDialog({
     enabled: aberto && canSeePrices,
     staleTime: 0,
     queryFn: async () => {
-      const { data, error } = await supabase.from("pagamentos").select("valor, status").eq("os_id", osId);
+      const { data, error } = await supabase.from("pagamentos").select("id, valor, status, pagamento_estornado_id").eq("os_id", osId);
       if (error) throw error;
-      return (data ?? []).filter((p: any) => p.status === "pago").reduce((s: number, p: any) => s + Number(p.valor), 0);
+      return totalRecebido(data ?? []);
     },
   });
 

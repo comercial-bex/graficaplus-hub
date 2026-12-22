@@ -1,3 +1,4 @@
+import { idsEstornados, situacaoDoEstorno, totalRecebido } from "@/domain/financeiro/pagamentos-validos";
 import { hojeBr } from "@/lib/hoje-br";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { STATUS, rotuloBloqueio, rotuloDe } from "@/domain/os/etapas";
@@ -1270,9 +1271,8 @@ function FinanceiroTab({ osId, userId, os }: { osId: string; userId?: string; os
     invalidarPainelDoCaixa(qc);
   }
 
-  const totalRecebido = pagamentos
-    .filter((p: any) => p.status === "pago")
-    .reduce((s: number, p: any) => s + Number(p.valor), 0);
+  const recebido = totalRecebido(pagamentos as any[]);
+  const estornados = idsEstornados(pagamentos as any[]);
   const totalCustos = custos.reduce((s: number, c: any) => s + Number(c.total), 0);
   // OS em produção com só parte do custo previsto lançado: o realizado é um
   // pedaço, não o resultado (ver custoParcial em domain/os/resultado).
@@ -1348,7 +1348,7 @@ function FinanceiroTab({ osId, userId, os }: { osId: string; userId?: string; os
 
       <div className="grid md:grid-cols-2 gap-4">
         <Card>
-          <CardHeader><CardTitle className="text-base">Pagamentos — Recebido R$ {totalRecebido.toFixed(2)}</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Pagamentos — Recebido R$ {recebido.toFixed(2)}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
           {podeLancar ? (
             <div className="grid grid-cols-4 gap-2">
@@ -1389,8 +1389,14 @@ function FinanceiroTab({ osId, userId, os }: { osId: string; userId?: string; os
                   <span className="text-muted-foreground">— venc. {p.data_vencimento ?? "—"}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant={p.status === "pago" ? "default" : "outline"}>{p.status}</Badge>
-                  {p.status !== "pago" && podeDarBaixa && (
+                  <Badge variant={p.status === "pago" && !estornados.has(p.id) ? "default" : "outline"}>
+                    {situacaoDoEstorno(p, estornados) === "linha_de_estorno"
+                      ? "estorno"
+                      : estornados.has(p.id)
+                        ? "estornado"
+                        : p.status}
+                  </Badge>
+                  {p.status !== "pago" && !situacaoDoEstorno(p, estornados) && podeDarBaixa && (
                     <Button size="sm" variant="ghost" onClick={() => marcarPago(p.id)}>
                       Marcar pago
                     </Button>
