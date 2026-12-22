@@ -7,7 +7,7 @@
  *
  *  - o que o cliente viu e o que está hoje;
  *  - o que mudou, com apelidos que a equipe entende (nunca o nome da coluna);
- *  - o que fazer, que depende de o orçamento estar enviado ou aprovado e de o valor ter mudado ou não.
+ *  - o que fazer, que depende de o orçamento estar enviado ou aprovado e de o valor ou os itens terem mudado.
  *
  * A faixa só aparece onde dá para agir: orçamento enviado ou aprovado. Em convertido, rejeitado, expirado ou
  * rascunho a instrução não serviria (das 38 faixas falsas de 05/11, 19 estavam em orçamento convertido ou
@@ -142,19 +142,36 @@ export function mudouDepoisDeAprovado(versao: DiferencaDaVersao | null | undefin
   return !!versao.mudou || !!versao.valor_mudou || termos.length > 0;
 }
 
+/**
+ * Os itens de hoje não são os que o cliente aprovou, mesmo com o total igual: a conversão em OS recusa (22/12/2026).
+ * A mesma conta de `_orcamento_exigir_conteudo_aprovado` no banco: trocar só a ordem das linhas não conta, e a mudança
+ * só nos termos (`mudou` falso) também não. Sem o detalhe do que mudou, vale o aviso do banco.
+ */
+export function itensMudaramDesdeAAprovacao(versao: DiferencaDaVersao): boolean {
+  const dif = versao.o_que_mudou;
+  if (!dif) return !!versao.mudou;
+  if ((dif.itens_novos ?? 0) > 0 || (dif.itens_tirados ?? 0) > 0) return true;
+  return (dif.itens_mudados ?? 0) > 0 && (dif.campos ?? []).some((c) => c !== "ordem");
+}
+
 /** O que fazer quando o orçamento aprovado mudou. Só cita o botão para quem o vê. */
 export function oQueFazerDepoisDeAprovado(
-  valorMudou: boolean,
+  mudanca: { valor: boolean; itens: boolean },
   podePedirNovaAprovacao: boolean,
 ): string {
-  if (valorMudou) {
+  if (mudanca.valor) {
     return podePedirNovaAprovacao
       ? "Do jeito que está, não vira OS. Volte ao valor aprovado ou peça nova aprovação ao cliente pelo botão abaixo."
       : "Do jeito que está, não vira OS. Volte ao valor aprovado ou peça a quem envia orçamentos para pedir nova aprovação ao cliente.";
   }
+  if (mudanca.itens) {
+    return podePedirNovaAprovacao
+      ? "O valor é o mesmo, mas os itens não são os que o cliente aprovou. Do jeito que está, não vira OS: peça nova aprovação ao cliente pelo botão abaixo."
+      : "O valor é o mesmo, mas os itens não são os que o cliente aprovou. Do jeito que está, não vira OS: peça a quem envia orçamentos para pedir nova aprovação ao cliente.";
+  }
   return podePedirNovaAprovacao
-    ? "O valor é o mesmo, então esta mudança não impede de virar OS. Se o cliente precisa concordar com a mudança, peça nova aprovação pelo botão abaixo."
-    : "O valor é o mesmo, então esta mudança não impede de virar OS. Confira com o cliente se ele sabe da mudança.";
+    ? "Os itens e o valor são os mesmos, então esta mudança não impede de virar OS. Se o cliente precisa concordar com a mudança, peça nova aprovação pelo botão abaixo."
+    : "Os itens e o valor são os mesmos, então esta mudança não impede de virar OS. Confira com o cliente se ele sabe da mudança.";
 }
 
 /**
@@ -206,7 +223,10 @@ export function frasesDaFaixa(
 
   const oQueFazer = !aprovada
     ? "Envie de novo para o cliente ver o orçamento certo."
-    : oQueFazerDepoisDeAprovado(valorMudou, opcoes.podePedirNovaAprovacao === true);
+    : oQueFazerDepoisDeAprovado(
+        { valor: valorMudou, itens: itensMudaramDesdeAAprovacao(versao) },
+        opcoes.podePedirNovaAprovacao === true,
+      );
 
   return {
     titulo: `Mudou depois de ${aprovada ? "aprovado" : "enviado"}`,
