@@ -635,7 +635,7 @@ export const dicas = {
   },
   "/pos-venda": {
     menu: "Pesquisa de satisfação e retorno do cliente.",
-    tela: "Pós-venda: pesquisa de satisfação, garantias e oportunidades de nova venda depois da entrega.",
+    tela: "Pesquisa de satisfação depois da entrega. Enviar manda ao WhatsApp do cliente um link para ele dar a nota; a resposta aparece aqui.",
   },
   "/producao-3d": {
     menu: "Fila de impressão 3D e apontamento das peças.",

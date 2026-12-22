@@ -105,6 +105,7 @@ import { Route as ParceiroIndexRouteImport } from './routes/parceiro.index'
 import { Route as ParceiroComprasRouteImport } from './routes/parceiro.compras'
 import { Route as ParceiroMarcaRouteImport } from './routes/parceiro.marca'
 import { Route as ParceiroTabelaRouteImport } from './routes/parceiro.tabela'
+import { Route as PesquisaTokenRouteImport } from './routes/pesquisa.$token'
 import { Route as PublicoTokenRouteImport } from './routes/publico.$token'
 import { Route as TvIndexRouteImport } from './routes/tv.index'
 import { Route as TvMaquinasRouteImport } from './routes/tv.maquinas'
@@ -663,6 +664,11 @@ const ParceiroTabelaRoute = ParceiroTabelaRouteImport.update({
   path: '/tabela',
   getParentRoute: () => ParceiroRoute,
 } as any)
+const PesquisaTokenRoute = PesquisaTokenRouteImport.update({
+  id: '/pesquisa/$token',
+  path: '/pesquisa/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PublicoTokenRoute = PublicoTokenRouteImport.update({
   id: '/publico/$token',
   path: '/publico/$token',
@@ -943,6 +949,7 @@ export interface FileRoutesByFullPath {
   '/parceiro/compras': typeof ParceiroComprasRoute
   '/parceiro/marca': typeof ParceiroMarcaRoute
   '/parceiro/tabela': typeof ParceiroTabelaRoute
+  '/pesquisa/$token': typeof PesquisaTokenRoute
   '/publico/$token': typeof PublicoTokenRoute
   '/tv/maquinas': typeof TvMaquinasRoute
   '/parceiro/': typeof ParceiroIndexRoute
@@ -1074,6 +1081,7 @@ export interface FileRoutesByTo {
   '/parceiro/compras': typeof ParceiroComprasRoute
   '/parceiro/marca': typeof ParceiroMarcaRoute
   '/parceiro/tabela': typeof ParceiroTabelaRoute
+  '/pesquisa/$token': typeof PesquisaTokenRoute
   '/publico/$token': typeof PublicoTokenRoute
   '/tv/maquinas': typeof TvMaquinasRoute
   '/parceiro': typeof ParceiroIndexRoute
@@ -1208,6 +1216,7 @@ export interface FileRoutesById {
   '/parceiro/compras': typeof ParceiroComprasRoute
   '/parceiro/marca': typeof ParceiroMarcaRoute
   '/parceiro/tabela': typeof ParceiroTabelaRoute
+  '/pesquisa/$token': typeof PesquisaTokenRoute
   '/publico/$token': typeof PublicoTokenRoute
   '/tv/maquinas': typeof TvMaquinasRoute
   '/parceiro/': typeof ParceiroIndexRoute
@@ -1342,6 +1351,7 @@ export interface FileRouteTypes {
     | '/parceiro/compras'
     | '/parceiro/marca'
     | '/parceiro/tabela'
+    | '/pesquisa/$token'
     | '/publico/$token'
     | '/tv/maquinas'
     | '/parceiro/'
@@ -1473,6 +1483,7 @@ export interface FileRouteTypes {
     | '/parceiro/compras'
     | '/parceiro/marca'
     | '/parceiro/tabela'
+    | '/pesquisa/$token'
     | '/publico/$token'
     | '/tv/maquinas'
     | '/parceiro'
@@ -1606,6 +1617,7 @@ export interface FileRouteTypes {
     | '/parceiro/compras'
     | '/parceiro/marca'
     | '/parceiro/tabela'
+    | '/pesquisa/$token'
     | '/publico/$token'
     | '/tv/maquinas'
     | '/parceiro/'
@@ -1659,6 +1671,7 @@ export interface RootRouteChildren {
   CatalogoTokenRoute: typeof CatalogoTokenRoute
   ConviteCodigoRoute: typeof ConviteCodigoRoute
   OrcamentoPublicoTokenRoute: typeof OrcamentoPublicoTokenRoute
+  PesquisaTokenRoute: typeof PesquisaTokenRoute
   PublicoTokenRoute: typeof PublicoTokenRoute
   TvMaquinasRoute: typeof TvMaquinasRoute
   TvIndexRoute: typeof TvIndexRoute
@@ -2355,6 +2368,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ParceiroTabelaRouteImport
       parentRoute: typeof ParceiroRoute
     }
+    '/pesquisa/$token': {
+      id: '/pesquisa/$token'
+      path: '/pesquisa/$token'
+      fullPath: '/pesquisa/$token'
+      preLoaderRoute: typeof PesquisaTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/publico/$token': {
       id: '/publico/$token'
       path: '/publico/$token'
@@ -2834,6 +2854,7 @@ const rootRouteChildren: RootRouteChildren = {
   CatalogoTokenRoute: CatalogoTokenRoute,
   ConviteCodigoRoute: ConviteCodigoRoute,
   OrcamentoPublicoTokenRoute: OrcamentoPublicoTokenRoute,
+  PesquisaTokenRoute: PesquisaTokenRoute,
   PublicoTokenRoute: PublicoTokenRoute,
   TvMaquinasRoute: TvMaquinasRoute,
   TvIndexRoute: TvIndexRoute,
