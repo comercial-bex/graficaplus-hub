@@ -25,7 +25,7 @@ const { dados, consulta } = vi.hoisted(() => {
   };
   return { dados, erros, consulta };
 });
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (n: string) => consulta(n) } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (n: string) => consulta(n), rpc: async () => ({ data: null, error: null }) } }));
 vi.mock("@/lib/supabase-financial-views", () => ({ fromFinancialView: (n: string) => consulta(n) }));
 
 import { calcularConsumoPrevisto } from "../src/lib/estoque-baixa";

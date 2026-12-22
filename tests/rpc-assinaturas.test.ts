@@ -44,6 +44,16 @@ const ASSINATURAS: Record<string, string[]> = {
   aplicar_custo_hora_sugerido: ["p_maquina_id"],
   avancar_os_status: ["os_id", "novo_status"], // sem p_
   avisar_manualmente: ["p_id", "p_observacao"],
+  // Comissão, manutenção e extrato (migrações 20261222170000 a 20261222172000, ainda não aplicadas).
+  comissoes_gerar_contas: ["p_ids", "p_vencimento"],
+  conciliar_extrato_com_contas_pagas: ["p_aplicar"],
+  manutencao_salvar: [
+    "p_id", "p_maquina_id", "p_tipo", "p_titulo", "p_inicio", "p_fim", "p_custo_previsto", "p_remarcar",
+  ],
+  manutencao_iniciar: ["p_id"],
+  manutencao_cancelar: ["p_id"],
+  manutencao_concluir: ["p_id", "p_valor", "p_fornecedor", "p_vencimento", "p_gerar_conta"],
+  manutencao_lancar_gasto: ["p_id", "p_valor", "p_fornecedor", "p_vencimento", "p_gerar_conta"],
   // Conferência do comprovante do orçamento (migração *_comprovantes).
   comprovantes_para_conferir: ["p_orcamento_id"],
   conferir_comprovante_do_orcamento: ["p_id", "p_conferido"],
@@ -76,6 +86,14 @@ const ASSINATURAS: Record<string, string[]> = {
   delete_filamento_3d: ["p_material_id"],
   delete_impressora_3d: ["p_maquina_id"],
   estornar_pagamento: ["p_pagamento_id", "p_motivo"],
+  // Correções com botão e efeitos do Flexi (20261222190000 e 20261222192000).
+  estornar_baixa_estoque_os: ["p_movimentacao_origem_id", "p_motivo"],
+  forcar_transicao_os: ["p_os_id", "p_novo_status", "p_motivo"],
+  conciliar_transacao: ["p_transacao_id", "p_caixa_movimento_id"],
+  flexi_medido_da_os: ["p_os_id"],
+  flexi_situacao_dos_jobs: ["p_ids"],
+  // Só o servidor chama (src/lib/api/flexi-vinculos.functions.ts).
+  rip_contar_tempo: ["p_usuario", "p_rip_job_id"],
   fechar_os: ["os_id"], // sem p_
   finalizar_apontamento: ["p_apontamento_id", "p_quantidade", "p_observacoes"],
   funil_comercial: ["p_inicio", "p_fim"],

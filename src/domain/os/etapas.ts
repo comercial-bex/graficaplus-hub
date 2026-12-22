@@ -189,6 +189,15 @@ export function rotuloDe(status: string | null | undefined): string {
   return statusInfo(status)?.rotulo ?? status ?? "—";
 }
 
+/**
+ * Para onde a OS pode ser forçada (`forcar_transicao_os`, só admin). Ficam de fora a etapa atual, o "Produção"
+ * legado, concluir e faturar (é o Finalizar pedido que grava o resultado) e cancelar, que não tem trava a vencer.
+ */
+export function etapasQueSeForcam(statusAtual: string): StatusOs[] {
+  const fora = new Set([statusAtual, "producao", "concluido", "faturado", "cancelado"]);
+  return STATUS.filter((s) => !fora.has(s.status));
+}
+
 export function setorDe(status: string | null | undefined): string {
   return statusInfo(status)?.setor ?? "—";
 }

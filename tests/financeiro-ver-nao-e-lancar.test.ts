@@ -244,7 +244,7 @@ const COBRA_RPC: Record<string, string[]> = {
   estornar_pagamento: ["pagamentos.reverse"],
   importar_extrato: ["pagamentos.confirm"],
   conciliar_transacao: ["pagamentos.confirm"],
-  comissoes_pagar: ["pagamentos.confirm"],
+  comissoes_gerar_contas: ["pagamentos.create"],
   portal_conferir_comprovante: ["pagamentos.confirm"],
   conferir_comprovante_do_orcamento: ["pagamentos.confirm"],
   // Contas a pagar, fase 1 (migração 20261116160000). Estornar e remover anexo são só do admin

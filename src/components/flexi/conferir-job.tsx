@@ -27,12 +27,13 @@ import {
   type DecisaoDeVinculo,
   type ItemParaEscolher,
 } from "@/lib/api/flexi-vinculos.functions";
+import { avisoDoTempo } from "@/domain/flexi/efeitos";
 import { MOTIVO_ROTULO, STATUS_DO_ORCAMENTO, type JobParaConferir } from "@/domain/flexi/rotulos";
 
 /**
  * Conferir o orçamento de um job do Flexi. O sistema sugere; aqui a PESSOA
- * decide. Confirmar não baixa estoque: a baixa é a fase 3 e só olhará os
- * vínculos confirmados.
+ * decide. Confirmar conta o tempo da máquina na OS; o material sai pela baixa
+ * da OS, que já abre com a metragem medida aqui.
  */
 
 const cm = (n: number | null) =>
@@ -83,15 +84,16 @@ export function ConferirJobDialog({
 
   const enviar = useMutation({
     mutationFn: async (d: DecisaoDeVinculo) => decidir({ data: d }),
-    onSuccess: (_r, d) => {
+    onSuccess: (r, d) => {
       toast.success(
         d.acao === "confirmar"
-          ? "Orçamento confirmado. Nada foi baixado do estoque."
+          ? `Orçamento confirmado. ${avisoDoTempo(r.tempo)}`
           : d.acao === "reabrir"
             ? "Job reaberto para conferência."
             : "Anotado.",
       );
       void queryClient.invalidateQueries({ queryKey: ["rip-jobs-recentes"] });
+      void queryClient.invalidateQueries({ queryKey: ["flexi-situacao"] });
       setEncontrados(null);
       setNumero("");
       onFechar();

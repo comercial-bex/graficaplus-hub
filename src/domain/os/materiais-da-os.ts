@@ -9,7 +9,12 @@ export const AVISO_GRANDE = { duration: 20000, style: { fontSize: 16 }, descript
 
 export type ConsumoDoMaterial = { material_id: string; consumido: number; reservado: number };
 
-type Movimento = { material_id: string; quantidade: number | string | null; tipo: string };
+type Movimento = {
+  material_id: string;
+  quantidade: number | string | null;
+  tipo: string;
+  origem?: string | null;
+};
 type Reserva = {
   material_id: string;
   quantidade: number | string | null;
@@ -26,6 +31,8 @@ export function consumoPorMaterial(movimentos: Movimento[], reservas: Reserva[])
   };
   for (const m of movimentos) {
     if (m.tipo === "saida") doMaterial(m.material_id).consumido += Number(m.quantidade ?? 0);
+    // O que foi estornado voltou ao estoque: não foi consumido por esta OS.
+    else if (m.origem === "estorno_os") doMaterial(m.material_id).consumido -= Number(m.quantidade ?? 0);
   }
   for (const r of reservas) {
     // Reserva liberada ou já baixada não segura material.

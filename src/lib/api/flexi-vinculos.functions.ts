@@ -8,11 +8,13 @@ import {
   type ItemCandidato,
   type JobParaVincular,
 } from "@/domain/flexi/vinculo";
+import type { TempoContado } from "@/domain/flexi/efeitos";
 
 /**
  * Vincular os jobs do Flexi aos orçamentos (fase 2 de docs/plano-importacao-flexi.md).
  *
- * O servidor SUGERE e a pessoa CONFIRMA. Nada aqui baixa estoque nem cria OS.
+ * O servidor SUGERE e a pessoa CONFIRMA. Nada aqui baixa estoque nem cria OS. Confirmar conta o tempo da máquina na
+ * OS (22/12/2026, `rip_contar_tempo`); o material sai só por "Baixar estoque" da OS.
  *
  * Por que o servidor lê os orçamentos com a chave de serviço: o operador, que é
  * quem importa e confere o job, não tem `orcamentos.read` — e não precisa ter.
@@ -236,6 +238,13 @@ const decisaoSchema = z.discriminatedUnion("acao", [
 
 export type DecisaoDeVinculo = z.infer<typeof decisaoSchema>;
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function contarTempo(db: any, usuario: string, ripJobId: string): Promise<TempoContado> {
+  const { data, error } = await db.rpc("rip_contar_tempo", { p_usuario: usuario, p_rip_job_id: ripJobId });
+  if (error) throw new Error(error.message);
+  return data as TempoContado;
+}
+
 export const decidirVinculo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => decisaoSchema.parse(d))
@@ -251,7 +260,25 @@ export const decidirVinculo = createServerFn({ method: "POST" })
       p_motivo: data.acao === "sem_orcamento" ? data.motivo : null,
     });
     if (error) throw new Error(error.message);
-    return r as { estado: string | null; orcamento_numero?: number };
+    // O vínculo já valeu. Se o tempo falhar, a pessoa conta depois pelo botão "Contar tempo".
+    let tempo: TempoContado | null = null;
+    if (data.acao === "confirmar") {
+      try {
+        tempo = await contarTempo(db, context.userId, data.ripJobId);
+      } catch {
+        tempo = null;
+      }
+    }
+    return { ...(r as { estado: string | null; orcamento_numero?: number }), tempo };
+  });
+
+/** Para o trabalho confirmado antes de o orçamento virar OS, ou cujo tempo falhou na hora. */
+export const contarTempoDoJob = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ ripJobId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await exigirUma(context.supabase, context.userId, PERMISSOES);
+    return contarTempo(await admin(), context.userId, data.ripJobId);
   });
 
 export type ItemParaEscolher = {

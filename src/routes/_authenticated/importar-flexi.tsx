@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,9 +24,12 @@ import {
   lerPrintDoFlexi,
   type LeituraDoPrint,
 } from "@/lib/api/flexi-importar.functions";
-import { sugerirVinculos } from "@/lib/api/flexi-vinculos.functions";
+import { contarTempoDoJob, sugerirVinculos } from "@/lib/api/flexi-vinculos.functions";
 import { areaM2, resumoDosJobs, type JobFlexi, type LinhaRejeitada } from "@/domain/flexi/jobs";
 import { ConferirJobDialog } from "@/components/flexi/conferir-job";
+import { BaixaEstoqueDialog } from "@/components/baixa-estoque-dialog";
+import { avisoDoTempo, motivoEmPalavras, podeContarTempo, type SituacaoDoJob } from "@/domain/flexi/efeitos";
+import { useAuth } from "@/lib/auth-context";
 import { rotuloDoVinculo, type JobParaConferir, type VinculoDoJob } from "@/domain/flexi/rotulos";
 
 export const Route = createFileRoute("/_authenticated/importar-flexi")({
@@ -108,6 +111,10 @@ function ImportarFlexiPage() {
   const [conferindo, setConferindo] = useState<JobParaConferir | null>(null);
   const [soPendentes, setSoPendentes] = useState(false);
   const procurarOrcamentos = useServerFn(sugerirVinculos);
+  const contarTempo = useServerFn(contarTempoDoJob);
+  const { user, hasPermission } = useAuth();
+  const podeBaixar = hasPermission("estoque.exit");
+  const [baixandoOs, setBaixandoOs] = useState<string | null>(null);
 
   const maquinas = useQuery({
     queryKey: ["maquinas-plotter"],
@@ -143,6 +150,29 @@ function ImportarFlexiPage() {
       if (error) throw error;
       return (data ?? []) as JobGravado[];
     },
+  });
+
+  // A OS de cada trabalho confirmado: tempo contado, se o material já saiu, ou por que não conta.
+  const confirmados = (recentes.data ?? []).filter((j) => vinculoDe(j)?.estado === "confirmado").map((j) => j.id);
+  const situacao = useQuery({
+    queryKey: ["flexi-situacao", confirmados],
+    enabled: confirmados.length > 0,
+    queryFn: async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase.rpc as any)("flexi_situacao_dos_jobs", { p_ids: confirmados });
+      if (error) throw error;
+      return new Map(((data ?? []) as SituacaoDoJob[]).map((s) => [s.rip_job_id, s]));
+    },
+  });
+
+  const contar = useMutation({
+    mutationFn: async (ripJobId: string) => contarTempo({ data: { ripJobId } }),
+    onSuccess: (r) => {
+      if (r.contado) toast.success(avisoDoTempo(r));
+      else toast.warning(avisoDoTempo(r));
+      void queryClient.invalidateQueries({ queryKey: ["flexi-situacao"] });
+    },
+    onError: (e) => toast.error(mensagemErro(e, "Não foi possível contar o tempo.")),
   });
 
   const procurar = useMutation({
@@ -272,7 +302,7 @@ function ImportarFlexiPage() {
       <SectionHeader
         breadcrumb="Produção"
         title="Jobs do Flexi"
-        description="Traga a fila do FlexiPRINT para o sistema. Nada aqui baixa estoque nem cria OS."
+        description="Traga a fila do FlexiPRINT para o sistema. Confirmar o orçamento conta o tempo da máquina na OS; o material sai pela baixa da OS."
         ajuda="Tire um print da fila do Production Manager (com a coluna do nome bem larga), cole aqui com Ctrl+V, leia, confira as linhas e grave. Importar o mesmo job duas vezes não duplica."
       />
 
@@ -441,7 +471,7 @@ function ImportarFlexiPage() {
               </Button>
               <span className="text-sm text-muted-foreground">
                 Grava só o fato da impressão e já procura o orçamento de cada job. Quem confirma é
-                você, mais abaixo; a baixa de bobina vem depois.
+                você, mais abaixo.
               </span>
             </div>
           </CardContent>
@@ -455,8 +485,9 @@ function ImportarFlexiPage() {
               <h2 className="text-lg font-semibold">Últimos jobs importados</h2>
               <p className="text-sm text-muted-foreground">
                 {contagem.confirmados} com orçamento confirmado · {contagem.sugeridos} sugerido(s) ·{" "}
-                {contagem.revisar} para escolher · {contagem.sem} sem orçamento ligado. Confirmar
-                não baixa estoque.
+                {contagem.revisar} para escolher · {contagem.sem} sem orçamento ligado.
+                Confirmar conta o tempo da máquina na OS; o material sai quando você baixar o
+                estoque dela.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -498,7 +529,8 @@ function ImportarFlexiPage() {
                     <th className="py-2 pr-3 font-medium">Medida (cm)</th>
                     <th className="py-2 pr-3 text-right font-medium">Cópias</th>
                     <th className="py-2 pr-3 text-right font-medium">m²</th>
-                    <th className="py-2 font-medium">Orçamento</th>
+                    <th className="py-2 pr-3 font-medium">Orçamento</th>
+                    <th className="py-2 font-medium">Na OS</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -518,7 +550,7 @@ function ImportarFlexiPage() {
                       </td>
                       <td className="py-2 pr-3 text-right tabular-nums">{j.copias}</td>
                       <td className="py-2 pr-3 text-right tabular-nums">{m2(Number(j.area_m2))}</td>
-                      <td className="py-2">
+                      <td className="py-2 pr-3">
                         <button
                           type="button"
                           className={`text-left ${TOM_DO_VINCULO[rotuloDoVinculo(vinculoDe(j)).tom]}`}
@@ -527,6 +559,14 @@ function ImportarFlexiPage() {
                         >
                           {rotuloDoVinculo(vinculoDe(j)).texto}
                         </button>
+                      </td>
+                      <td className="py-2">
+                        <NaOs
+                          s={situacao.data?.get(j.id)}
+                          contando={contar.isPending}
+                          onContar={() => contar.mutate(j.id)}
+                          onBaixar={podeBaixar ? setBaixandoOs : undefined}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -538,6 +578,58 @@ function ImportarFlexiPage() {
       </Card>
 
       <ConferirJobDialog job={conferindo} onFechar={() => setConferindo(null)} />
+      {baixandoOs && (
+        <BaixaEstoqueDialog
+          open
+          onOpenChange={(aberto) => !aberto && setBaixandoOs(null)}
+          osId={baixandoOs}
+          userId={user?.id ?? null}
+          onDone={() => {
+            void queryClient.invalidateQueries({ queryKey: ["flexi-situacao"] });
+            void queryClient.invalidateQueries({ queryKey: ["os", baixandoOs] });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function NaOs({
+  s,
+  contando,
+  onContar,
+  onBaixar,
+}: {
+  s: SituacaoDoJob | undefined;
+  contando: boolean;
+  onContar: () => void;
+  onBaixar?: (osId: string) => void;
+}) {
+  if (!s) return <span className="text-muted-foreground">—</span>;
+  const { os_id: osId } = s;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {osId && (
+        <Link to="/os/$id" params={{ id: osId }} className="underline underline-offset-4">
+          OS nº {s.os_numero}
+        </Link>
+      )}
+      {s.minutos !== null ? (
+        <span className="tabular-nums">{s.minutos} min</span>
+      ) : s.motivo ? (
+        <span className="text-muted-foreground">{motivoEmPalavras(s.motivo)}</span>
+      ) : null}
+      {podeContarTempo(s) && (
+        <Button type="button" variant="outline" size="sm" disabled={contando} onClick={onContar}>
+          Contar tempo
+        </Button>
+      )}
+      {osId && !s.motivo && s.estoque_baixado && <span className="text-muted-foreground">estoque baixado</span>}
+      {osId && !s.motivo && !s.estoque_baixado && !s.os_encerrada && onBaixar && (
+        <Button type="button" variant="outline" size="sm" onClick={() => onBaixar(osId)}>
+          Baixar estoque
+        </Button>
+      )}
     </div>
   );
 }

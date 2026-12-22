@@ -11,11 +11,14 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { History, Receipt } from "lucide-react";
+import { History, Receipt, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { gerarESalvarPDF } from "@/lib/pdf/generate";
 import { Carregando } from "@/components/bex/Carregando";
+import { EstornarBaixaDialog } from "@/components/os/estornar-baixa-dialog";
+import { saidasParaEstornar } from "@/domain/os/estorno-da-baixa";
+import { useAuth } from "@/lib/auth-context";
 
 type Movimento = {
   id: string;
@@ -25,16 +28,21 @@ type Movimento = {
   observacao: string | null;
   material_id: string;
   usuario_id: string | null;
+  origem: string | null;
+  movimentacao_origem_id: string | null;
+  motivo: string | null;
 };
 
-export function HistoricoEstoqueCard({ osId }: { osId: string }) {
+export function HistoricoEstoqueCard({ osId, encerrada = false }: { osId: string; encerrada?: boolean }) {
+  const { hasPermission } = useAuth();
+  const [estornando, setEstornando] = useState(false);
   const [gerando, setGerando] = useState(false);
   const { data, isLoading } = useQuery({
     queryKey: ["historico-estoque", osId],
     queryFn: async () => {
       const { data: movs } = await supabase
         .from("movimentacoes_estoque")
-        .select("id, created_at, tipo, quantidade, observacao, material_id, usuario_id")
+        .select("id, created_at, tipo, quantidade, observacao, material_id, usuario_id, origem, movimentacao_origem_id, motivo")
         .eq("os_id", osId)
         .order("created_at", { ascending: false });
       const movimentos = (movs ?? []) as Movimento[];
@@ -61,6 +69,8 @@ export function HistoricoEstoqueCard({ osId }: { osId: string }) {
   });
 
   const movimentos = data?.movimentos ?? [];
+  // Estornar é `estoque.reverse` no banco: admin, gestor e estoque.
+  const paraEstornar = hasPermission("estoque.reverse") ? saidasParaEstornar(movimentos) : [];
   const temSaida = movimentos.some((m) => m.tipo === "saida");
 
   async function emitirRecibo() {
@@ -85,12 +95,20 @@ export function HistoricoEstoqueCard({ osId }: { osId: string }) {
           </CardTitle>
           {/* Só há recibo a emitir quando material de fato saiu: entrada e
               inventário não geram retirada para alguém assinar. */}
-          {temSaida && (
-            <Button variant="outline" size="sm" disabled={gerando} onClick={emitirRecibo}>
-              <Receipt className="h-4 w-4 mr-1" />
-              {gerando ? "Gerando…" : "Recibo de retirada"}
-            </Button>
-          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            {paraEstornar.length > 0 && (
+              <Button variant="outline" size="sm" onClick={() => setEstornando(true)}>
+                <Undo2 className="h-4 w-4 mr-1" />
+                Estornar baixa
+              </Button>
+            )}
+            {temSaida && (
+              <Button variant="outline" size="sm" disabled={gerando} onClick={emitirRecibo}>
+                <Receipt className="h-4 w-4 mr-1" />
+                {gerando ? "Gerando…" : "Recibo de retirada"}
+              </Button>
+            )}
+          </div>
         </div>
       </CardHeader>
       <CardContent className="p-0">
@@ -139,7 +157,7 @@ export function HistoricoEstoqueCard({ osId }: { osId: string }) {
                       {usr?.nome ?? "—"}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
-                      {m.observacao ?? "—"}
+                      {m.observacao ?? m.motivo ?? "—"}
                     </TableCell>
                   </TableRow>
                 );
@@ -148,6 +166,21 @@ export function HistoricoEstoqueCard({ osId }: { osId: string }) {
           </Table>
         )}
       </CardContent>
+      {estornando && paraEstornar.length > 0 && (
+        <EstornarBaixaDialog
+          osId={osId}
+          osEncerrada={encerrada}
+          saidas={paraEstornar.map((m) => {
+            const mat = data?.materiais[m.material_id];
+            return {
+              id: m.id,
+              material: mat?.nome ?? "(removido)",
+              quantidade: `${Number(m.quantidade).toLocaleString("pt-BR")} ${mat?.unidade ?? ""}`.trim(),
+            };
+          })}
+          onFechar={() => setEstornando(false)}
+        />
+      )}
     </Card>
   );
 }

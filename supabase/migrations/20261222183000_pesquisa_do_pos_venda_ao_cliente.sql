@@ -2,7 +2,8 @@
 -- PESQUISA DO PÓS-VENDA CHEGA AO CLIENTE (22/12/2026)
 --
 -- ENSAIADA em banco LOCAL (Postgres 16) com o texto vivo das funções que ela chama:
--- bash docs/ensaio-pesquisa-do-pos-venda/rodar.sh. NÃO APLICADA no banco vivo: espera o sim do dono.
+-- bash docs/ensaio-pesquisa-do-pos-venda/rodar.sh. APLICADA no banco vivo em 22/12/2026, com o sim do
+-- dono, direto pela consulta da Lovable (não passou pelo Drizzle: não está em drizzle/migrations).
 -- ORDEM OBRIGATÓRIA: aplicar ANTES do Publish. Tela nova sem esta migração diz que o envio não está
 -- disponível e não marca nada.
 --
