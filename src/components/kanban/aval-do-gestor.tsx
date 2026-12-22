@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SaldoEmAberto } from "@/components/os/saldo-em-aberto";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, Factory, Hourglass, Megaphone, Percent, UserCog, Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -586,6 +587,30 @@ export function usePedidosAoGestor() {
   });
 }
 
+type LiberacaoPendente = {
+  id: string;
+  os_id: string;
+  numero: string;
+  cliente: string | null;
+  solicitante: string | null;
+  solicitado_em: string;
+};
+
+function useLiberacoesPendentes() {
+  return useQuery({
+    queryKey: ["liberacoes-pendentes"],
+    staleTime: 30_000,
+    retry: false,
+    queryFn: async (): Promise<LiberacaoPendente[]> => {
+      const { data, error } = await (supabase.rpc as any)("liberacoes_de_saldo_pendentes");
+      // A tela pode ser publicada antes de a função existir no banco: a fila segue sem estes pedidos.
+      if (error?.code === "PGRST202") return [];
+      if (error) throw error;
+      return (data ?? []) as LiberacaoPendente[];
+    },
+  });
+}
+
 type OsDoQuadro = OsResumo & { titulo?: string | null; cliente_nome?: string | null };
 
 /**
@@ -612,8 +637,13 @@ export function EsperandoOGestor({
   // Sem a tabela (antes da migração) ou com a consulta caída: o quadro segue sem a faixa.
   const porId = new Map(os.map((o) => [o.id, o]));
   const fila = filaDoGestor(pedidos.data ?? [], travas).filter((p) => porId.has(p.os_id));
+  // Entrega com saldo devedor (22/12/2026): não depende de trava, a OS pode ter entrada paga e saldo em aberto.
+  const liberacoes = useLiberacoesPendentes();
+  const deSaldo = liberacoes.data ?? [];
+  const [decidindo, setDecidindo] = useState<string | null>(null);
   const semPedido = esperandoValidacaoSemPedido(pedidos.data ?? [], travas).filter((id) => porId.has(id));
-  if (pedidos.isError || (fila.length === 0 && (!gestor || semPedido.length === 0))) return null;
+  const total = fila.length + deSaldo.length;
+  if (total === 0 && (pedidos.isError || !gestor || semPedido.length === 0)) return null;
 
   const nome = (id: string) => primeiroNome(equipe.data?.find((p) => p.id === id)?.nome ?? null);
   const quando = (em: string) => {
@@ -630,10 +660,37 @@ export function EsperandoOGestor({
         <Hourglass className="h-4 w-4 shrink-0 text-[color:var(--bex-amber)]" aria-hidden />
         {gestor ? "Esperando você (gestor)" : "Esperando o gestor"}
         <span className="font-mono text-xs text-muted-foreground">
-          {fila.length} {fila.length === 1 ? "pedido" : "pedidos"}
+          {total} {total === 1 ? "pedido" : "pedidos"}
           {gestor && semPedido.length > 0 && ` · ${semPedido.length} no Atendimento sem validar`}
         </span>
       </summary>
+      {deSaldo.length > 0 && (
+        <ul className="mt-2 space-y-1.5" aria-label="Pedidos de entrega com saldo em aberto">
+          {deSaldo.map((p) => (
+            <li key={p.id} className="space-y-1.5 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <span className="font-medium">
+                    #{p.numero} · {p.cliente ?? "Cliente não informado"}
+                  </span>{" "}
+                  <span className="text-muted-foreground">
+                    Entregar com saldo em aberto · pedido por {primeiroNome(p.solicitante)} {quando(p.solicitado_em)}
+                  </span>
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-expanded={decidindo === p.os_id}
+                  onClick={() => setDecidindo(decidindo === p.os_id ? null : p.os_id)}
+                >
+                  {decidindo === p.os_id ? "Fechar" : gestor ? "Decidir" : "Ver"}
+                </Button>
+              </div>
+              {decidindo === p.os_id && <SaldoEmAberto osId={p.os_id} />}
+            </li>
+          ))}
+        </ul>
+      )}
       {fila.length > 0 && (
         <ul className="mt-2 space-y-1.5" aria-label="Pedidos ao gestor">
           {fila.map((p) => {

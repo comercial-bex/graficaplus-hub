@@ -61,6 +61,7 @@ import { KpiCard } from "@/components/bex/KpiCard";
 import { Clock, Package, Factory as FactoryIcon, DollarSign, AlertTriangle } from "lucide-react";
 import { mensagemErro } from "@/lib/erros";
 import { FinalizarOsDialog } from "@/components/os/finalizar-os-dialog";
+import { SaldoEmAberto } from "@/components/os/saldo-em-aberto";
 import { invalidarPainelDoCaixa } from "@/lib/invalidar-caixa";
 import { nomesDaEquipe } from "@/lib/api/equipe";
 import { ReembolsosDaOS } from "@/components/reembolsos/da-os";
@@ -475,6 +476,8 @@ function OSDetailPage() {
           />
         )}
       </div>
+
+      <SaldoEmAberto osId={id} />
 
       <Tabs defaultValue="resumo">
         <TabsList className="flex-wrap h-auto">
