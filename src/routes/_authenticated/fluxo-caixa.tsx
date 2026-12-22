@@ -89,6 +89,7 @@ import {
   recursoAusente,
   type AnexoDaConta,
 } from "@/domain/financeiro/contas-a-pagar-anexos";
+import { CampoDeFornecedor } from "@/components/fornecedores/campo-de-fornecedor";
 import { CampoDeAnexos } from "@/components/financeiro/contas-a-pagar/campo-de-anexos";
 import { PagarContaDialog, type ContaBancariaDaLista } from "@/components/financeiro/contas-a-pagar/pagar-conta-dialog";
 import { EstornarContaDialog } from "@/components/financeiro/contas-a-pagar/estornar-conta-dialog";
@@ -836,9 +837,10 @@ function FluxoCaixaPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="fluxo-9-fornecedor" className="flex items-center gap-1.5">Fornecedor<DicaIcone texto={dicaCampo("/fluxo-caixa", "Fornecedor")} rotulo="Fornecedor" /></Label>
-              <Input id="fluxo-9-fornecedor"
+              <CampoDeFornecedor
+                id="fluxo-9-fornecedor"
                 value={conta.fornecedor}
-                onChange={(e) => setConta((c) => ({ ...c, fornecedor: e.target.value }))}
+                onChange={(v) => setConta((c) => ({ ...c, fornecedor: v }))}
               />
             </div>
             <div className="space-y-2">

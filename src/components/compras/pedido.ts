@@ -27,22 +27,34 @@ export function emAberto(status: string): boolean {
 /** Uma linha do formulário, como a pessoa digitou. */
 export type LinhaDoPedido = {
   chave: string;
+  /** Linha sem material do estoque (o brinde da OS): o item gravado que ela corrige e o que ele é. */
+  avulso?: { item_id: string; descricao: string; unidade: string };
   material_id: string;
   quantidade: string;
   custo_unitario: string;
 };
 
-export type ItemParaGravar = { material_id: string; quantidade: number; custo_unitario: number };
+export type ItemParaGravar =
+  | { material_id: string; quantidade: number; custo_unitario: number }
+  | { item_id: string; quantidade: number; custo_unitario: number };
 
 /** Um item gravado, como vem de `pedido_compra_itens`. */
 export type ItemDoPedido = {
   id: string;
-  material_id: string;
+  /** Nulo no brinde comprado para a OS, que não passa pelo estoque: quem o nomeia é `descricao`. */
+  material_id: string | null;
+  descricao?: string | null;
+  unidade?: string | null;
   quantidade: number | string;
   quantidade_recebida: number | string;
   custo_unitario: number | string;
   material?: { nome: string; unidade: string | null } | null;
 };
+
+export const nomeDoItem = (i: Pick<ItemDoPedido, "material" | "descricao">) =>
+  i.material?.nome ?? i.descricao ?? "Material";
+export const unidadeDoItem = (i: Pick<ItemDoPedido, "material" | "unidade">) =>
+  i.material?.unidade ?? i.unidade ?? "un";
 
 /** Um pedido como a lista lê: cabeçalho de `pedidos_compra` e os itens embutidos. */
 export type PedidoDeCompra = {
@@ -64,7 +76,7 @@ export type PedidoDeCompra = {
  */
 export const SELECT_DO_PEDIDO =
   "id, numero, fornecedor, status, previsao_entrega, observacoes, os_id, created_at, " +
-  "pedido_compra_itens(id, material_id, quantidade, quantidade_recebida, custo_unitario, material:material_id(nome, unidade))";
+  "pedido_compra_itens(id, material_id, descricao, unidade, quantidade, quantidade_recebida, custo_unitario, material:material_id(nome, unidade))";
 
 /** Um material na hora de pedir. Custo e fornecedor só vêm na visão financeira. */
 export type MaterialParaCompra = {
@@ -83,7 +95,9 @@ export type MaterialParaCompra = {
  * fornecedor cobrou da última vez); sem ele, o médio. Sem nenhum, em branco —
  * a pessoa digita o da cotação.
  */
-export function custoSugerido(m: Pick<MaterialParaCompra, "custo_unitario" | "custo_medio"> | undefined): string {
+export function custoSugerido(
+  m: Pick<MaterialParaCompra, "custo_unitario" | "custo_medio"> | undefined,
+): string {
   if (!m) return "";
   const ultimo = Number(m.custo_unitario);
   if (Number.isFinite(ultimo) && ultimo > 0) return String(ultimo);
@@ -111,7 +125,7 @@ export function numeroDoCampo(valor: string | number | null | undefined): number
 }
 
 const linhaEmBranco = (l: LinhaDoPedido) =>
-  !l.material_id && !l.quantidade.trim() && !l.custo_unitario.trim();
+  !l.avulso && !l.material_id && !l.quantidade.trim() && !l.custo_unitario.trim();
 
 export function subtotalDaLinha(l: LinhaDoPedido): number {
   const q = numeroDoCampo(l.quantidade);
@@ -125,7 +139,9 @@ export function totalDoFormulario(linhas: LinhaDoPedido[]): number {
 }
 
 /** Total do pedido gravado. */
-export function totalDoPedido(itens: Pick<ItemDoPedido, "quantidade" | "custo_unitario">[]): number {
+export function totalDoPedido(
+  itens: Pick<ItemDoPedido, "quantidade" | "custo_unitario">[],
+): number {
   return r2(itens.reduce((s, i) => s + num(i.quantidade) * num(i.custo_unitario), 0));
 }
 
@@ -163,22 +179,27 @@ export function conferirPedido(entrada: {
   const vistos = new Set<string>();
   entrada.linhas.forEach((l, i) => {
     if (linhaEmBranco(l)) return;
-    if (!l.material_id) {
+    if (!l.avulso && !l.material_id) {
       problemas.push(`Escolha o material da linha ${i + 1}.`);
       return;
     }
-    const nome = entrada.nomeDe(l.material_id);
-    if (vistos.has(l.material_id)) {
+    const nome = l.avulso?.descricao ?? entrada.nomeDe(l.material_id);
+    const chave = l.avulso?.item_id ?? l.material_id;
+    if (vistos.has(chave)) {
       problemas.push(`O material ${nome} aparece duas vezes. Junte as quantidades numa linha só.`);
       return;
     }
-    vistos.add(l.material_id);
+    vistos.add(chave);
     const q = numeroDoCampo(l.quantidade);
     const c = numeroDoCampo(l.custo_unitario);
     if (q === null || q <= 0) problemas.push(`Informe a quantidade de ${nome}.`);
     if (c === null || c < 0) problemas.push(`Informe o custo unitário de ${nome}.`);
     if (q !== null && q > 0 && c !== null && c >= 0) {
-      itens.push({ material_id: l.material_id, quantidade: q, custo_unitario: c });
+      itens.push(
+        l.avulso
+          ? { item_id: l.avulso.item_id, quantidade: q, custo_unitario: c }
+          : { material_id: l.material_id, quantidade: q, custo_unitario: c },
+      );
     }
   });
 
@@ -192,7 +213,10 @@ export function conferirPedido(entrada: {
 export function linhasDoPedido(itens: ItemDoPedido[], novaChave: () => string): LinhaDoPedido[] {
   return itens.map((i) => ({
     chave: novaChave(),
-    material_id: i.material_id,
+    ...(i.material_id
+      ? {}
+      : { avulso: { item_id: i.id, descricao: nomeDoItem(i), unidade: unidadeDoItem(i) } }),
+    material_id: i.material_id ?? "",
     quantidade: String(num(i.quantidade)),
     custo_unitario: String(num(i.custo_unitario)),
   }));
@@ -232,7 +256,8 @@ export function acoesDoPedido(
   const temPendente = pedido.itens.some((i) => faltaReceber(i) > 0);
   // Rascunho NÃO se recebe: pode estar com fornecedor "A definir", e a entrada
   // grava o fornecedor no lote e no cadastro do material. O banco recusa também.
-  const esperando = (pedido.status === "enviado" || pedido.status === "recebido_parcial") && temPendente;
+  const esperando =
+    (pedido.status === "enviado" || pedido.status === "recebido_parcial") && temPendente;
   return {
     revisar: perm.criar && pedido.status === "rascunho",
     editar: perm.criar && pedido.status === "enviado" && !algoChegou,
@@ -264,8 +289,8 @@ export function conferirRecebimento(
   for (const l of linhas) {
     const item = porId.get(l.item_id);
     if (!item) continue;
-    const nome = item.material?.nome ?? "material";
-    const unidade = item.material?.unidade ?? "un";
+    const nome = nomeDoItem(item);
+    const unidade = unidadeDoItem(item);
     const q = numeroDoCampo(l.quantidade);
     if (q === null || q === 0) continue;
     if (q < 0) {
@@ -284,13 +309,28 @@ export function conferirRecebimento(
       problemas.push(`O custo de ${nome} não pode ser negativo.`);
       continue;
     }
-    recebidos.push(c === null ? { item_id: l.item_id, quantidade: q } : { item_id: l.item_id, quantidade: q, custo_unitario: c });
+    recebidos.push(
+      c === null
+        ? { item_id: l.item_id, quantidade: q }
+        : { item_id: l.item_id, quantidade: q, custo_unitario: c },
+    );
   }
 
   if (recebidos.length === 0 && problemas.length === 0) {
     problemas.push("Informe a quantidade que chegou de pelo menos um item.");
   }
   return { itens: recebidos, problemas };
+}
+
+/** Quanto vale o que está sendo recebido: a mesma conta que o banco faz para a conta a pagar. */
+export function valorDoRecebimento(recebidos: ItemRecebido[], itens: ItemDoPedido[]): number {
+  const custoDe = new Map(itens.map((i) => [i.id, num(i.custo_unitario)]));
+  return r2(
+    recebidos.reduce(
+      (s, r) => s + r2(r.quantidade * (r.custo_unitario ?? custoDe.get(r.item_id) ?? 0)),
+      0,
+    ),
+  );
 }
 
 /** O recebimento já preenchido com tudo o que falta: o caso comum é chegar tudo. */
