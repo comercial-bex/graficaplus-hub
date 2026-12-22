@@ -29,7 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ArrowLeft, Upload, Plus, CheckCircle2, FileDown, PackageMinus, Receipt, MoreHorizontal, CalendarClock, HandCoins } from "lucide-react";
+import { ArrowLeft, Upload, Plus, CheckCircle2, FileDown, PackageMinus, Receipt, MoreHorizontal, CalendarClock, HandCoins, FastForward } from "lucide-react";
 import { Dica } from "@/components/bex/Dica";
 import {
   DropdownMenu,
@@ -47,6 +47,7 @@ import { BaixaEstoqueDialog } from "@/components/baixa-estoque-dialog";
 import { HistoricoEstoqueCard } from "@/components/historico-estoque-card";
 import { MateriaisPrevistosCard } from "@/components/materiais-previstos-card";
 import { motivosDaEstimativa } from "@/domain/os/materiais-da-os";
+import { ForcarEtapaDialog } from "@/components/os/forcar-etapa-dialog";
 import { TarefasDaOS } from "@/components/os/tarefas-card";
 import { ApontamentoDaOS } from "@/components/os/apontamento-card";
 import { ApontamentoDeUmToque } from "@/components/os/um-toque";
@@ -185,6 +186,7 @@ function OSDetailPage() {
   }
   const [baixaOpen, setBaixaOpen] = useState(false);
   const [finalizarOpen, setFinalizarOpen] = useState(false);
+  const [forcarOpen, setForcarOpen] = useState(false);
 
   const { data: os, isLoading } = useQuery({
     queryKey: ["os", id, nivelDeVisao],
@@ -251,6 +253,9 @@ function OSDetailPage() {
   if (isLoading) return <Carregando tela />;
   if (!os) return <div className="p-6">OS não encontrada</div>;
 
+  // Passar por cima das travas é só do admin (`os.status.override`), e OS concluída não volta de etapa.
+  const podeForcarEtapa = hasPermission("os.status.override") && !["concluido", "faturado"].includes(os.status);
+
   return (
     <div className="space-y-6">
       <FinalizarOsDialog
@@ -260,6 +265,15 @@ function OSDetailPage() {
         aberto={finalizarOpen}
         onFechar={() => setFinalizarOpen(false)}
       />
+      {podeForcarEtapa && (
+        <ForcarEtapaDialog
+          osId={id}
+          numero={os.numero}
+          status={os.status}
+          aberto={forcarOpen}
+          onFechar={() => setForcarOpen(false)}
+        />
+      )}
       <SectionHeader
         ajuda={dicaTela("/os")}
         breadcrumb={`Ordem de Serviço · #${os.numero}`}
@@ -362,6 +376,11 @@ function OSDetailPage() {
                 </Link>
               </Button>
             )}
+            {podeForcarEtapa && (
+              <Button variant="outline" className="hidden md:inline-flex" onClick={() => setForcarOpen(true)}>
+                <FastForward className="h-4 w-4 mr-1" /> Forçar etapa
+              </Button>
+            )}
             {/* Celular: os secundários vão para o menu "Mais", com os MESMOS gates dos botões acima. */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -406,6 +425,11 @@ function OSDetailPage() {
                     <Link to="/meus-reembolsos" search={{ os: id }}>
                       <HandCoins className="h-4 w-4 mr-2" /> Pedir reembolso
                     </Link>
+                  </DropdownMenuItem>
+                )}
+                {podeForcarEtapa && (
+                  <DropdownMenuItem className="py-3" onClick={() => setForcarOpen(true)}>
+                    <FastForward className="h-4 w-4 mr-2" /> Forçar etapa
                   </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
@@ -511,7 +535,7 @@ function OSDetailPage() {
 
       <MateriaisPrevistosCard osId={id} encerrada={["concluido", "faturado", "cancelado"].includes(os.status)} />
 
-      <HistoricoEstoqueCard osId={id} />
+      <HistoricoEstoqueCard osId={id} encerrada={["concluido", "faturado", "cancelado"].includes(os.status)} />
 
       <PDFPreviewDialog
         open={previewOpen !== null}

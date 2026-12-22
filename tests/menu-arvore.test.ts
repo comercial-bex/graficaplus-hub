@@ -338,6 +338,7 @@ describe("barra de abas do hub", () => {
     expect(abasDaTela("/manutencao", de(["operador"]))?.telas.map((t) => t.title)).toEqual([
       "Máquinas",
       "Manutenção",
+      "Jobs do Flexi",
     ]);
   });
 

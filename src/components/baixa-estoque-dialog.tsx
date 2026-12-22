@@ -53,7 +53,7 @@ export function BaixaEstoqueDialog({
   useEffect(() => {
     if (open && plano?.linhas) {
       const initial: Record<string, string> = {};
-      for (const l of plano.linhas) initial[l.material_id] = String(l.quantidade_prevista);
+      for (const l of plano.linhas) initial[l.material_id] = String(l.quantidade_sugerida);
       setEdits(initial);
     }
   }, [open, plano]);
@@ -61,7 +61,7 @@ export function BaixaEstoqueDialog({
   const linhas: LinhaConsumo[] = plano?.linhas ?? [];
 
   const linhasComCalculo = linhas.map((l) => {
-    const editado = Number(edits[l.material_id] ?? l.quantidade_prevista);
+    const editado = Number(edits[l.material_id] ?? l.quantidade_sugerida);
     const restante = l.estoque_atual - (isNaN(editado) ? 0 : editado);
     return { ...l, editado: isNaN(editado) ? 0 : editado, restante };
   });
@@ -158,6 +158,7 @@ export function BaixaEstoqueDialog({
                             )
                             .join(" · ")}
                         </div>
+                        {l.medido && <div className="mt-1 text-xs text-foreground">{l.medido}</div>}
                       </TableCell>
                       <TableCell className="text-right font-mono text-sm">
                         {l.estoque_atual} {l.unidade}

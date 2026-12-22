@@ -82,6 +82,14 @@ const ASSINATURAS: Record<string, string[]> = {
   delete_filamento_3d: ["p_material_id"],
   delete_impressora_3d: ["p_maquina_id"],
   estornar_pagamento: ["p_pagamento_id", "p_motivo"],
+  // Correções com botão e efeitos do Flexi (20261222190000 e 20261222192000).
+  estornar_baixa_estoque_os: ["p_movimentacao_origem_id", "p_motivo"],
+  forcar_transicao_os: ["p_os_id", "p_novo_status", "p_motivo"],
+  conciliar_transacao: ["p_transacao_id", "p_caixa_movimento_id"],
+  flexi_medido_da_os: ["p_os_id"],
+  flexi_situacao_dos_jobs: ["p_ids"],
+  // Só o servidor chama (src/lib/api/flexi-vinculos.functions.ts).
+  rip_contar_tempo: ["p_usuario", "p_rip_job_id"],
   fechar_os: ["os_id"], // sem p_
   finalizar_apontamento: ["p_apontamento_id", "p_quantidade", "p_observacoes"],
   funil_comercial: ["p_inicio", "p_fim"],

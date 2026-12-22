@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, Package, PackageCheck, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
+import { Checkbox } from "@/components/ui/checkbox";
 import { consumoPorMaterial } from "@/domain/os/materiais-da-os";
 
 /** Brinde do catálogo: não é material do estoque, compra-se para esta OS. */
@@ -40,39 +41,72 @@ const n2 = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 }
  * de imprimir é tarde para comprar. Por isso o card mostra necessário × disponível
  * mesmo antes de qualquer reserva.
  *
+ * "Obrigatório" (22/12/2026) é marcado à mão, material por material: sem saldo dele, a OS não entra em produção
+ * (`os_bloqueios_para`). Ninguém marca sozinho, então nenhuma OS aberta passa a travar sem alguém ter pedido.
+ *
  * Em OS `encerrada` (concluída, faturada ou cancelada) o card só conta o que houve: sem reservar e sem avisos de
  * compra, que comparam com o saldo de hoje. "Baixar estoque", no topo da OS, continua valendo.
  */
 export function MateriaisPrevistosCard({ osId, encerrada = false }: { osId: string; encerrada?: boolean }) {
   const qc = useQueryClient();
-  const { hasPermission } = useAuth();
+  const { hasPermission, hasAnyRole } = useAuth();
+  // Os mesmos papéis da regra de escrita de os_materiais_obrigatorios.
+  const podeMarcar = !encerrada && hasAnyRole(["admin", "gestor", "estoque", "operador"]);
   const podeReservar = hasPermission("estoque.reserve");
   const podeComprar = hasPermission("compras.create");
 
   const { data, isLoading } = useQuery({
     queryKey: ["os-materiais", osId],
     queryFn: async () => {
-      const [faltaRes, movRes, resRes, brindesRes] = await Promise.all([
+      const [faltaRes, movRes, resRes, obrRes, brindesRes] = await Promise.all([
         (supabase.rpc as any)("materiais_faltantes_os", { p_os_id: osId }),
         // Coluna `quantidade` — a versão anterior pedia `quantidade_prevista`, que
         // não existe, e o PostgREST derruba a consulta inteira: o card nunca
         // mostrou nada e não havia erro na tela.
         (supabase as any)
           .from("movimentacoes_estoque")
-          .select("material_id, quantidade, tipo")
+          .select("material_id, quantidade, tipo, origem")
           .eq("os_id", osId),
         (supabase as any)
           .from("estoque_reservas")
           .select("material_id, quantidade, quantidade_baixada, status")
           .eq("os_id", osId),
+        supabase.from("os_materiais_obrigatorios").select("material_id").eq("os_id", osId),
         (supabase.rpc as any)("brindes_da_os", { p_os_id: osId }),
       ]);
 
       const faltas = (faltaRes.data ?? []) as Falta[];
       const porMaterial = consumoPorMaterial(movRes.data ?? [], resRes.data ?? []);
+      const obrigatorios = new Set((obrRes.data ?? []).map((o) => o.material_id));
       const brindes = (brindesRes.data ?? []) as Brinde[];
-      return { faltas, porMaterial, brindes };
+      return { faltas, porMaterial, obrigatorios, brindes };
     },
+  });
+
+  const marcar = useMutation({
+    mutationFn: async ({ falta, obrigatorio }: { falta: Falta; obrigatorio: boolean }) => {
+      const { error } = obrigatorio
+        ? await supabase
+            .from("os_materiais_obrigatorios")
+            .upsert(
+              { os_id: osId, material_id: falta.material_id, quantidade: Number(falta.necessario) },
+              { onConflict: "os_id,material_id" },
+            )
+        : await supabase
+            .from("os_materiais_obrigatorios")
+            .delete()
+            .eq("os_id", osId)
+            .eq("material_id", falta.material_id);
+      if (error) throw error;
+    },
+    onSuccess: (_r, { falta, obrigatorio }) => {
+      if (!obrigatorio) toast.success(`${falta.material} deixou de ser obrigatório nesta OS`);
+      else if (Number(falta.faltante) > 0)
+        toast.warning(`${falta.material} está em falta: esta OS não entra em produção até ele chegar.`);
+      else toast.success(`${falta.material} é obrigatório: sem ele, esta OS não entra em produção`);
+      qc.invalidateQueries({ queryKey: ["os-materiais", osId] });
+    },
+    onError: (e) => toast.error(mensagemErro(e, "Não foi possível marcar o material.")),
   });
 
   const reservar = useMutation({
@@ -189,10 +223,32 @@ export function MateriaisPrevistosCard({ osId, encerrada = false }: { osId: stri
                     em estoque
                   </Badge>
                 )}
+                {podeMarcar ? (
+                  <span className="flex items-center gap-1.5 font-sans">
+                    <Checkbox
+                      id={`obrigatorio-${f.material_id}`}
+                      checked={data?.obrigatorios.has(f.material_id) ?? false}
+                      disabled={marcar.isPending}
+                      onCheckedChange={(v) => marcar.mutate({ falta: f, obrigatorio: v === true })}
+                    />
+                    <label htmlFor={`obrigatorio-${f.material_id}`}>obrigatório</label>
+                  </span>
+                ) : (
+                  data?.obrigatorios.has(f.material_id) && (
+                    <Badge variant="outline" className="font-normal">
+                      obrigatório
+                    </Badge>
+                  )
+                )}
               </span>
             </div>
           );
         })}
+        {podeMarcar && (
+          <p className="text-xs text-muted-foreground">
+            Marque como obrigatório o material sem o qual a OS não pode entrar em produção.
+          </p>
+        )}
 
         {brindes.map((b) => {
           const chegou = Number(b.recebido);

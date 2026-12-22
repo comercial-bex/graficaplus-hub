@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { fromFinancialView } from "@/lib/supabase-financial-views";
 import { resumoDaBaixa } from "@/domain/os/materiais-da-os";
+import { sugestaoComMedido, textoDoMedido, type MedidoNaOs } from "@/domain/flexi/efeitos";
 
 export type LinhaConsumo = {
   material_id: string;
@@ -10,6 +11,10 @@ export type LinhaConsumo = {
   quantidade_prevista: number;
   // De que item veio e quanto (a previsão da OS já conta área e peças)
   origens: { produto_nome: string; quantidade: number }[];
+  /** O que a janela sugere baixar: o previsto, ou o medido no Flexi quando a impressão terminou. */
+  quantidade_sugerida: number;
+  /** O que o Flexi mediu deste material, em uma frase. */
+  medido?: string;
 };
 
 export type PlanoBaixa = {
@@ -90,15 +95,23 @@ export async function calcularConsumoPrevisto(osId: string): Promise<PlanoBaixa>
     .select("id, nome, estoque, unidade")
     .in("id", materialIds);
 
+  // O que o Flexi mediu nos trabalhos confirmados desta OS. É ajuda: se não der para ler, vale o previsto.
+  const { data: medidos } = await (supabase.rpc as any)("flexi_medido_da_os", { p_os_id: osId });
+  const medidoDe = new Map(((medidos ?? []) as MedidoNaOs[]).map((m) => [m.material_id, m]));
+
   const linhas: LinhaConsumo[] = materialIds.map((mid) => {
     const mat = (materiais ?? []).find((m: any) => m.id === mid) as any;
     const acc = acumulador.get(mid)!;
+    const prevista = Number(acc.quantidade.toFixed(4));
+    const medido = medidoDe.get(mid);
     return {
       material_id: mid,
       material_nome: mat?.nome ?? "(material removido)",
       unidade: mat?.unidade ?? "un",
       estoque_atual: Number(mat?.estoque ?? 0),
-      quantidade_prevista: Number(acc.quantidade.toFixed(4)),
+      quantidade_prevista: prevista,
+      quantidade_sugerida: sugestaoComMedido(prevista, medido),
+      medido: medido && textoDoMedido(medido, mat?.unidade ?? "m²"),
       origens: acc.origens,
     };
   });

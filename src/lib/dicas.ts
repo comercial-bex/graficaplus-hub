@@ -105,7 +105,7 @@ export const dicas = {
   },
   "/contas-bancarias": {
     menu: "Saldo real das contas e importação do extrato do banco.",
-    tela: "Cadastre as contas da gráfica e envie o extrato (OFX do banco ou planilha CSV). Cada lançamento novo entra no caixa e atualiza o saldo real; lançamentos já importados são ignorados, então pode reenviar o mesmo arquivo sem duplicar nada.",
+    tela: "Cadastre as contas da gráfica e envie o extrato (OFX do banco ou planilha CSV). Cada lançamento novo entra no caixa e atualiza o saldo real; lançamentos já importados são ignorados, então pode reenviar o mesmo arquivo sem duplicar nada. Se o mesmo dinheiro já tinha sido lançado no sistema, use Conciliar na linha do extrato: ele passa a contar uma vez só.",
   },
   "/avisos": {
     menu: "Fila de mensagens automáticas e manuais que serão enviadas aos clientes.",
