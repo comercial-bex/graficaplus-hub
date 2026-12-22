@@ -1,3 +1,4 @@
+import { idsEstornados, situacaoDoEstorno, totalRecebido } from "@/domain/financeiro/pagamentos-validos";
 import { hojeBr } from "@/lib/hoje-br";
 import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
 import { createFileRoute } from "@tanstack/react-router";
@@ -104,9 +105,8 @@ function FinanceiroPage() {
   });
 
   const today = hojeBr();
-  const totalRecebido = pagamentos
-    .filter((p: any) => p.status === "pago")
-    .reduce((s: number, p: any) => s + Number(p.valor), 0);
+  const estornados = idsEstornados(pagamentos as any[]);
+  const recebido = totalRecebido(pagamentos as any[]);
   const totalPendente = pagamentos
     .filter((p: any) => p.status === "pendente")
     .reduce((s: number, p: any) => s + Number(p.valor), 0);
@@ -313,7 +313,7 @@ function FinanceiroPage() {
             <CardTitle className="text-sm text-muted-foreground">Recebido</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">R$ {totalRecebido.toFixed(2)}</div>
+            <div className="text-2xl font-bold text-green-600">R$ {recebido.toFixed(2)}</div>
           </CardContent>
         </Card>
         <Card>
@@ -366,7 +366,8 @@ function FinanceiroPage() {
               {pagamentos.map((p: any) => {
                 const atrasado =
                   p.status !== "pago" && p.data_vencimento && p.data_vencimento < today;
-                const status = atrasado ? "atrasado" : p.status;
+                const estorno_ = situacaoDoEstorno(p, estornados);
+                const status = estorno_ === "estornado" ? "estornado" : atrasado ? "atrasado" : p.status;
                 return (
                   <TableRow key={p.id}>
                     <TableCell>
@@ -391,14 +392,16 @@ function FinanceiroPage() {
                       <Badge variant={statusVariant[status] ?? "outline"}>{status}</Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      {p.status !== "pago" ? (
+                      {estorno_ ? (
+                        <span className="text-xs text-muted-foreground">
+                          {estorno_ === "linha_de_estorno" ? "estorno" : "estornado"}
+                        </span>
+                      ) : p.status !== "pago" ? (
                         podeDarBaixa && (
                           <Button size="sm" variant="outline" onClick={() => marcarPago(p)}>
                             <CheckCircle2 className="h-3 w-3 mr-1" /> Marcar pago
                           </Button>
                         )
-                      ) : p.pagamento_estornado_id ? (
-                        <span className="text-xs text-muted-foreground">estorno</span>
                       ) : (
                         podeEstornar && (
                           <Button

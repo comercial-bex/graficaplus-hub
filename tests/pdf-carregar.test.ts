@@ -246,7 +246,7 @@ function semear(): BancoFalso {
       status: "paga",
     },
   ];
-  b.tabelas.pagamentos = [{ id: "pg1", os_id: OS, valor: 396.22, status: "pago" }];
+  b.tabelas.pagamentos = [{ id: "pg1", os_id: OS, valor: 396.22, status: "pago", pagamento_estornado_id: null }];
   b.tabelas.os_resultados_financeiros = [{ os_id: OS, status_financeiro: "parcial" }];
 
   // estoque

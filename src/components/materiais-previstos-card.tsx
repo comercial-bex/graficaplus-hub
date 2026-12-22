@@ -10,6 +10,18 @@ import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { consumoPorMaterial } from "@/domain/os/materiais-da-os";
 
+/** Brinde do catálogo: não é material do estoque, compra-se para esta OS. */
+type Brinde = {
+  os_item_id: string;
+  descricao: string;
+  unidade: string;
+  necessario: number;
+  pedido: number;
+  recebido: number;
+  faltante: number;
+  fornecedor: string | null;
+};
+
 type Falta = {
   material_id: string;
   material: string;
@@ -46,7 +58,7 @@ export function MateriaisPrevistosCard({ osId, encerrada = false }: { osId: stri
   const { data, isLoading } = useQuery({
     queryKey: ["os-materiais", osId],
     queryFn: async () => {
-      const [faltaRes, movRes, resRes, obrRes] = await Promise.all([
+      const [faltaRes, movRes, resRes, obrRes, brindesRes] = await Promise.all([
         (supabase.rpc as any)("materiais_faltantes_os", { p_os_id: osId }),
         // Coluna `quantidade` — a versão anterior pedia `quantidade_prevista`, que
         // não existe, e o PostgREST derruba a consulta inteira: o card nunca
@@ -60,12 +72,14 @@ export function MateriaisPrevistosCard({ osId, encerrada = false }: { osId: stri
           .select("material_id, quantidade, quantidade_baixada, status")
           .eq("os_id", osId),
         supabase.from("os_materiais_obrigatorios").select("material_id").eq("os_id", osId),
+        (supabase.rpc as any)("brindes_da_os", { p_os_id: osId }),
       ]);
 
       const faltas = (faltaRes.data ?? []) as Falta[];
       const porMaterial = consumoPorMaterial(movRes.data ?? [], resRes.data ?? []);
       const obrigatorios = new Set((obrRes.data ?? []).map((o) => o.material_id));
-      return { faltas, porMaterial, obrigatorios };
+      const brindes = (brindesRes.data ?? []) as Brinde[];
+      return { faltas, porMaterial, obrigatorios, brindes };
     },
   });
 
@@ -119,61 +133,34 @@ export function MateriaisPrevistosCard({ osId, encerrada = false }: { osId: stri
 
   const comprar = useMutation({
     mutationFn: async () => {
-      const { data: sugestao, error: erroSugestao } = await (supabase.rpc as any)(
-        "sugerir_compra_da_os",
-        { p_os_id: osId },
-      );
-      if (erroSugestao) throw erroSugestao;
-      const itens = (sugestao ?? []) as {
-        material_id: string;
-        faltante: number;
-        // Nulos para quem não vê custo de material (04/11/2026): o banco só entrega custo e fornecedor a quem pode ler.
-        ultimo_custo: number | null;
-        fornecedor_sugerido: string | null;
-      }[];
-      if (itens.length === 0) throw new Error("Não falta material nesta OS.");
-
-      const { data: auth } = await supabase.auth.getUser();
-      const { data: pedido, error } = await (supabase as any)
-        .from("pedidos_compra")
-        .insert({
-          // Fornecedor do primeiro item como palpite; a tela de Compras deixa
-          // corrigir antes de enviar. Melhor um rascunho preenchido que uma
-          // tela em branco na hora do aperto.
-          fornecedor: itens[0].fornecedor_sugerido ?? "A definir",
-          status: "rascunho",
-          os_id: osId,
-          created_by: auth.user?.id ?? null,
-        })
-        .select("id, numero")
-        .single();
-      if (error || !pedido) {
-        throw new Error(error?.message ?? "Seu perfil não pode criar pedido de compra.");
-      }
-
-      const { error: erroItens } = await (supabase as any).from("pedido_compra_itens").insert(
-        itens.map((i) => ({
-          pedido_id: pedido.id,
-          material_id: i.material_id,
-          quantidade: i.faltante,
-          // A coluna não aceita nulo: quem não vê o custo cria o rascunho com zero e o comprador preenche em Compras.
-          custo_unitario: i.ultimo_custo ?? 0,
-        })),
-      );
-      if (erroItens) throw erroItens;
-      return pedido as { numero: number };
+      // Um rascunho por fornecedor, numa transação só; o que já está pedido para esta OS não se repete.
+      const { data, error } = await (supabase.rpc as any)("comprar_falta_da_os", { p_os_id: osId });
+      if (error) throw error;
+      return (data as { pedidos: { numero: number; fornecedor: string }[] }).pedidos;
     },
-    onSuccess: (p) => {
-      toast.success(`Pedido de compra #${p.numero} criado como rascunho. Confira em Compras.`);
+    onSuccess: (pedidos) => {
+      const quais = pedidos.map((p) => `#${p.numero} (${p.fornecedor})`).join(", ");
+      toast.success(
+        pedidos.length === 1
+          ? `Rascunho de compra ${quais} criado. Confira em Compras.`
+          : `${pedidos.length} rascunhos de compra criados, um por fornecedor: ${quais}. Confira em Compras.`,
+      );
       qc.invalidateQueries({ queryKey: ["pedidos-compra"] });
+      qc.invalidateQueries({ queryKey: ["os-materiais", osId] });
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Falha ao criar pedido"),
+    onError: (e: unknown) => toast.error(mensagemErro(e, "Falha ao criar pedido")),
   });
 
   const faltas = data?.faltas ?? [];
-  if (isLoading || faltas.length === 0) return null;
+  const brindes = data?.brindes ?? [];
+  if (isLoading || faltas.length + brindes.length === 0) return null;
 
   const semSaldo = faltas.filter((f) => Number(f.faltante) > 0);
+  const semPedido = brindes.filter((b) => Number(b.faltante) > 0);
+  const falta = [
+    ...semSaldo.map((f) => `${f.material} (${n2(Number(f.faltante))} ${f.unidade})`),
+    ...semPedido.map((b) => `${b.descricao} (${n2(Number(b.faltante))} ${b.unidade})`),
+  ];
   const jaReservado = [...(data?.porMaterial.values() ?? [])].some((c) => c.reservado > 0);
 
   return (
@@ -184,7 +171,7 @@ export function MateriaisPrevistosCard({ osId, encerrada = false }: { osId: stri
             <Package className="h-4 w-4 text-[color:var(--bex-cyan)]" />
             Materiais da OS
           </CardTitle>
-          {!encerrada && podeReservar && !jaReservado && (
+          {!encerrada && podeReservar && faltas.length > 0 && !jaReservado && (
             <Button size="sm" variant="outline" disabled={reservar.isPending} onClick={() => reservar.mutate()}>
               <PackageCheck className="h-4 w-4 mr-1" />
               {reservar.isPending ? "Reservando…" : "Reservar estoque"}
@@ -194,15 +181,14 @@ export function MateriaisPrevistosCard({ osId, encerrada = false }: { osId: stri
       </CardHeader>
 
       <CardContent className="space-y-2">
-        {!encerrada && semSaldo.length > 0 && (
+        {!encerrada && falta.length > 0 && (
           <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm flex gap-2">
             <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
             <div>
-              {semSaldo.length === 1
-                ? "Falta material para esta OS:"
-                : `Faltam ${semSaldo.length} materiais para esta OS:`}{" "}
-              {semSaldo.map((f) => `${f.material} (${n2(Number(f.faltante))} ${f.unidade})`).join(" · ")}.
-              Compre antes de produzir — a baixa não vai conseguir tirar o que não existe.
+              {falta.length === 1 ? "Falta comprar para esta OS:" : `Faltam ${falta.length} itens para esta OS:`}{" "}
+              {falta.join(" · ")}.
+              {semSaldo.length > 0 &&
+                " Compre antes de produzir — a baixa não vai conseguir tirar o que não existe."}
               {podeComprar && (
                 <div className="mt-2">
                   <Button size="sm" variant="outline" disabled={comprar.isPending} onClick={() => comprar.mutate()}>
@@ -263,6 +249,34 @@ export function MateriaisPrevistosCard({ osId, encerrada = false }: { osId: stri
             Marque como obrigatório o material sem o qual a OS não pode entrar em produção.
           </p>
         )}
+
+        {brindes.map((b) => {
+          const chegou = Number(b.recebido);
+          const aCaminho = Number(b.pedido) - chegou;
+          return (
+            <div
+              key={b.os_item_id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-card/40 px-3 py-2 text-sm"
+            >
+              <span>
+                <span className="font-medium">{b.descricao}</span>
+                <span className="block text-xs text-muted-foreground">
+                  Brinde do catálogo{b.fornecedor ? ` · ${b.fornecedor}` : ""}
+                </span>
+              </span>
+              <span className="flex flex-wrap items-center gap-3 font-mono text-xs text-muted-foreground">
+                <span>precisa {n2(Number(b.necessario))} {b.unidade}</span>
+                {aCaminho > 0 && <span>em pedido {n2(aCaminho)}</span>}
+                {chegou > 0 && <span>chegou {n2(chegou)}</span>}
+                {!encerrada && Number(b.faltante) > 0 && (
+                  <Badge variant="destructive" className="font-normal">
+                    falta pedir {n2(Number(b.faltante))}
+                  </Badge>
+                )}
+              </span>
+            </div>
+          );
+        })}
       </CardContent>
     </Card>
   );

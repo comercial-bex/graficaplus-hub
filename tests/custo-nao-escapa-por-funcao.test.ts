@@ -48,9 +48,16 @@ describe("sugestão de compra", () => {
     expect(migracao).toContain("and public.is_staff(auth.uid())");
   });
 
-  it("a tela aceita custo nulo e grava zero (a coluna é NOT NULL): o comprador preenche em Compras", () => {
-    expect(cartao).toContain("ultimo_custo: number | null;");
-    expect(cartao).toContain("custo_unitario: i.ultimo_custo ?? 0,");
+  it("quem não vê custo abre o rascunho com custo zero: agora é o banco que grava (20261222160000)", () => {
+    const compras = readFileSync(
+      "supabase/migrations/20261222160000_compras_ligadas_ao_contas_a_pagar.sql",
+      "utf8",
+    );
+    const funcao = compras.slice(compras.indexOf("FUNCTION public.comprar_falta_da_os(p_os_id uuid) RETURNS"));
+    expect(funcao).toContain("CASE WHEN v_ve_custo THEN coalesce(nullif(m.custo_unitario, 0), m.custo_medio, 0) ELSE 0 END AS custo");
+    expect(funcao).toContain("CASE WHEN v_ve_custo THEN coalesce(i.custo_unitario, 0) ELSE 0 END");
+    expect(cartao).toContain('"comprar_falta_da_os"');
+    expect(cartao).not.toContain("ultimo_custo");
   });
 });
 
