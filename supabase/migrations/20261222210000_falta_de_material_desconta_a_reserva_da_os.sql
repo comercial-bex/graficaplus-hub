@@ -1,6 +1,6 @@
 -- Falta de material: o que está reservado para a própria OS, ou já saiu para ela, não falta.
 --
--- ESCRITA em 22/12/2026, AINDA NÃO APLICADA no banco vivo: depende do ok do dono.
+-- APLICADA no banco vivo em 23/12/2026, com o sim do dono, direto pela consulta da Lovable (não está em drizzle/migrations).
 --
 -- Antes, `faltante` = previsto - saldo LIVRE. O saldo livre não conta o que está reservado, nem para a própria OS, então a
 -- OS com tudo separado (ou já baixado) aparecia como "falta comprar", e "Comprar o que falta" abria rascunho de compra de
