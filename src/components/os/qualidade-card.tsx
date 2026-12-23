@@ -19,6 +19,7 @@ import {
   rotuloDoChecklist,
   type ChecklistDeQualidade,
 } from "@/domain/qualidade/escolher-checklist";
+import { motivoParaNaoRegistrar, type ResultadoDaInspecao } from "@/domain/qualidade/decidir-inspecao";
 import {
   Select,
   SelectContent,
@@ -45,11 +46,16 @@ type Situacao = {
   total_inspecoes: number;
 };
 
-const RESULTADOS = [
-  { valor: "aprovado", rotulo: "Aprovado", icone: CheckCircle2, tom: "default" as const },
-  { valor: "aprovado_com_ressalva", rotulo: "Aprovado com ressalva", icone: AlertTriangle, tom: "outline" as const },
-  { valor: "retrabalho", rotulo: "Refazer", icone: XCircle, tom: "destructive" as const },
-  { valor: "reprovado", rotulo: "Reprovado", icone: XCircle, tom: "destructive" as const },
+const RESULTADOS: {
+  valor: ResultadoDaInspecao;
+  rotulo: string;
+  icone: typeof CheckCircle2;
+  tom: "default" | "outline" | "destructive";
+}[] = [
+  { valor: "aprovado", rotulo: "Aprovado", icone: CheckCircle2, tom: "default" },
+  { valor: "aprovado_com_ressalva", rotulo: "Aprovado com ressalva", icone: AlertTriangle, tom: "outline" },
+  { valor: "retrabalho", rotulo: "Refazer", icone: XCircle, tom: "destructive" },
+  { valor: "reprovado", rotulo: "Reprovado", icone: XCircle, tom: "destructive" },
 ];
 
 const rotuloResultado: Record<string, string> = Object.fromEntries(
@@ -164,8 +170,10 @@ export function QualidadeDaOS({ osId }: { osId: string }) {
   }
 
   const registrar = useMutation({
-    mutationFn: async (resultado: string) => {
+    mutationFn: async (resultado: ResultadoDaInspecao) => {
       const itens = itensDoChecklist(checklist);
+      const motivo = motivoParaNaoRegistrar(resultado, itens, marcados, observacao);
+      if (motivo) throw new Error(motivo);
       const respostas = itens.map((item) => ({ item, ok: !!marcados[item] }));
       const { error } = await (supabase.rpc as any)("registrar_inspecao", {
         p_os_id: osId,
@@ -277,7 +285,7 @@ export function QualidadeDaOS({ osId }: { osId: string }) {
 
             <div>
               <Label htmlFor="insp-obs" className="text-xs">
-                Observação {"(obrigatória para reprovar)"}
+                Observação {"(obrigatória para ressalva, refazer ou reprovar)"}
               </Label>
               <Textarea
                 id="insp-obs"
@@ -311,8 +319,8 @@ export function QualidadeDaOS({ osId }: { osId: string }) {
 
             {itens.length > 0 && !todosMarcados && (
               <p className="text-xs text-amber-600">
-                Nem todos os itens estão marcados — aprovar assim registra as respostas como
-                estão.
+                Marque o que você conferiu. Sem nenhum item marcado, só dá para liberar com ressalva
+                e com o motivo escrito.
               </p>
             )}
 
