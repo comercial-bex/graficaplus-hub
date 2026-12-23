@@ -148,7 +148,7 @@ function ler(html: string): Lido {
     itens: [...html.matchAll(/<a([^>]*\bdata-item="[^"]+"[^>]*)>([\s\S]*?)<\/a>/g)].map(
       ([, attrs, dentro]) => ({
         href: /href="([^"]+)"/.exec(attrs)![1],
-        titulo: /<span class="min-w-0 flex-1 truncate">([^<]*)<\/span>/.exec(dentro)![1],
+        titulo: /<span class="line-clamp-3 min-w-0 flex-1 leading-tight">([^<]*)<\/span>/.exec(dentro)![1],
         selo: /data-selo="([^"]+)"/.exec(dentro)?.[1] ?? null,
       }),
     ),

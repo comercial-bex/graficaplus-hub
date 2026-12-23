@@ -383,7 +383,7 @@ export function MenuLateral({
               adivinhar o ícone (01/11/2026). */}
           <nav
             aria-label="Módulos"
-            className="flex w-16 shrink-0 flex-col items-center gap-1.5 bg-[var(--sidebar-trilho)] py-3"
+            className="flex w-[4.75rem] shrink-0 flex-col items-center gap-1.5 bg-[var(--sidebar-trilho)] py-3"
           >
             {modulos.map((m) => {
               const ehAtivo = m.id === ativo;
@@ -397,14 +397,14 @@ export function MenuLateral({
                     aria-current={ehAtivo ? "true" : undefined}
                     onClick={() => escolherModulo(m.id)}
                     className={cn(
-                      "relative flex w-14 flex-col items-center justify-center gap-0.5 rounded-xl py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring md:h-14 md:w-14 md:py-1.5",
+                      "relative flex w-[4.5rem] flex-col items-center justify-center gap-0.5 rounded-xl py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring md:h-14 md:py-1.5",
                       ehAtivo
                         ? "bg-sidebar-accent text-[var(--sidebar-marca)] shadow-lg"
                         : "text-[var(--sidebar-trilho-foreground)]/75 hover:bg-sidebar-accent hover:text-[var(--sidebar-trilho-foreground)]",
                     )}
                   >
                     <m.icon className="h-5 w-5" aria-hidden="true" />
-                    <span className="max-w-full truncate text-xs font-bold leading-none">
+                    <span className="max-w-full truncate text-[12px] font-bold leading-none tracking-tight">
                       {m.curto}
                     </span>
                     {/* Módulo fechado não esconde pendência: a soma vai no canto do ícone. */}
@@ -613,10 +613,10 @@ export function MenuLateral({
                               {...marcas}
                               data-active={ehAtiva}
                               aria-current={ehAtiva ? "page" : undefined}
-                              className="group/item flex h-11 w-full items-center gap-3 rounded-lg px-3 text-base font-medium text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:font-bold data-[active=true]:text-sidebar-accent-foreground md:h-9 pr-11"
+                              className="group/item flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-base font-medium text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:font-bold data-[active=true]:text-sidebar-accent-foreground py-1 md:min-h-9 pr-11"
                             >
                               <e.icon className="h-4 w-4 shrink-0 group-data-[active=true]/item:text-[var(--sidebar-marca)]" aria-hidden="true" />
-                              <span className="min-w-0 flex-1 truncate">{e.title}</span>
+                              <span className="line-clamp-3 min-w-0 flex-1 leading-tight">{e.title}</span>
                               <SeloDaContagem
                                 tipo={e.badge}
                                 valor={e.badge ? contagens[e.badge] : undefined}

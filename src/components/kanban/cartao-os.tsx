@@ -64,7 +64,8 @@ export function CartaoOs({
   /** O próximo passo e com quem está (calculado no quadro: `quemFazAgora` + `comQuem`). */
   agora?: { passo: string; comQuem: string; comigo: boolean } | null;
 }) {
-  const prazo = prazoEmPalavras(os.prazo_entrega);
+  // Entregue não atrasa mais: sem selo de prazo.
+  const prazo = ["concluido", "faturado", "cancelado"].includes(os.status) ? null : prazoEmPalavras(os.prazo_entrega);
   const atrasada = prazo?.tom === "magenta";
   const producao = resumoDaProducao(os.itens);
   // "Parada há" conta da última troca de etapa (os_status_historico), não do
@@ -101,7 +102,7 @@ export function CartaoOs({
           <div className="ml-auto flex min-w-0 flex-wrap justify-end gap-1">
             {pausada && <StatusChip compacto label="Pausada" tone="muted" />}
             {prazo && prazo.tom !== "muted" && (
-              <StatusChip compacto label={prazo.texto} tone={prazo.tom === "magenta" ? "magenta" : "amber"} />
+              <StatusChip compacto label={prazo.texto.replace(/^(\d+) dias de/, "$1d de")} tone={prazo.tom === "magenta" ? "magenta" : "amber"} />
             )}
           </div>
         </div>

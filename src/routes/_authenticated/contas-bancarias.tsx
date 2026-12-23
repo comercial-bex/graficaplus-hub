@@ -424,8 +424,8 @@ function ContasBancariasPage() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <Landmark className="h-4 w-4 text-[color:var(--bex-cyan)]" />
-                    <span className="truncate font-semibold">{c.nome}</span>
+                    <Landmark className="h-4 w-4 shrink-0 text-[color:var(--bex-cyan)]" />
+                    <span className="line-clamp-2 min-w-0 break-words font-semibold">{c.nome}</span>
                   </div>
                   <div className="mt-1 text-xs uppercase tracking-wider text-muted-foreground">
                     {[c.banco, c.agencia && `Ag. ${c.agencia}`, c.conta && `C/C ${c.conta}`]
@@ -434,6 +434,7 @@ function ContasBancariasPage() {
                   </div>
                 </div>
                 <StatusChip
+                  className="shrink-0"
                   label={c.nao_conciliados > 0 ? `${c.nao_conciliados} a conciliar` : "Conciliada"}
                   tone={c.nao_conciliados > 0 ? "amber" : "lime"}
                 />
@@ -471,7 +472,6 @@ function ContasBancariasPage() {
               <TableRow>
                 <TableHead>Data</TableHead>
                 <TableHead>Descrição</TableHead>
-                <TableHead>Documento</TableHead>
                 <TableHead>Origem</TableHead>
                 <TableHead className="text-right">Valor</TableHead>
                 <TableHead>Situação</TableHead>
@@ -482,9 +482,11 @@ function ContasBancariasPage() {
               {filtradas.map((t) => (
                 <TableRow key={t.id}>
                   <TableCell className="whitespace-nowrap tabular-nums">{dataBR(t.data)}</TableCell>
-                  <TableCell className="max-w-[380px] truncate">{t.descricao}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {t.documento || "—"}
+                  <TableCell className="max-w-[380px]">
+                    <span className="line-clamp-2 break-words">{t.descricao}</span>
+                    {t.documento && (
+                      <span className="block truncate text-xs text-muted-foreground">Doc. {t.documento}</span>
+                    )}
                   </TableCell>
                   <TableCell className="text-xs uppercase text-muted-foreground">
                     {t.origem}

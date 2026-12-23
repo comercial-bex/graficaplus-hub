@@ -154,6 +154,12 @@ export function itensMudaramDesdeAAprovacao(versao: DiferencaDaVersao): boolean 
   return (dif.itens_mudados ?? 0) > 0 && (dif.campos ?? []).some((c) => c !== "ordem");
 }
 
+/** O orçamento aprovado mudou de um jeito que o banco recusa virar OS: a tela trava o botão em vez de prometer. */
+export function conversaoTravadaPelaMudanca(versao: DiferencaDaVersao | null | undefined): boolean {
+  if (!versao?.tem_versao || versao.status !== "aprovada") return false;
+  return !!versao.valor_mudou || itensMudaramDesdeAAprovacao(versao);
+}
+
 /** O que fazer quando o orçamento aprovado mudou. Só cita o botão para quem o vê. */
 export function oQueFazerDepoisDeAprovado(
   mudanca: { valor: boolean; itens: boolean },

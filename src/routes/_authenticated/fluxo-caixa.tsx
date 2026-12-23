@@ -73,6 +73,7 @@ import {
   FILTRO_VAZIO,
   contarPorSituacao,
   filtrarPorPeriodoEBusca,
+  emAbertoPrimeiro,
   filtrarPorSituacao,
   periodosDaLista,
   situacaoDaConta,
@@ -117,6 +118,15 @@ type ErroDoBanco = { code?: string | null; message?: string | null };
 const idDaContaAPagar = (c: { id: string }) => c.id;
 const TELA_A_PAGAR = { singular: "conta a pagar", plural: "contas a pagar", rotuloPagas: "Pagas" };
 const ROTULO_DA_SITUACAO: Record<string, string> = { a_vencer: "A vencer", vencida: "Vencida", paga: "Paga", cancelada: "Cancelada" };
+const DIAS_DA_PROJECAO = 90;
+
+/** Soma dias a uma data AAAA-MM-DD, sem passar pelo fuso. */
+function somarDias(data: string, dias: number): string {
+  const d = new Date(`${data}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
+
 export const Route = createFileRoute("/_authenticated/fluxo-caixa")({
   head: () => ({
     meta: [
@@ -287,7 +297,7 @@ function FluxoCaixaPage() {
   );
   const contagens = useMemo(() => contarPorSituacao(doPeriodo, hojeDaLista), [doPeriodo, hojeDaLista]);
   const visiveis = useMemo(
-    () => filtrarPorSituacao(doPeriodo, filtro.situacao, hojeDaLista),
+    () => emAbertoPrimeiro(filtrarPorSituacao(doPeriodo, filtro.situacao, hojeDaLista)),
     [doPeriodo, filtro.situacao, hojeDaLista],
   );
   const totaisDaTela = useMemo(() => totaisDaLista(visiveis, hojeDaLista), [visiveis, hojeDaLista]);
@@ -398,13 +408,19 @@ function FluxoCaixaPage() {
     onError: (e: Error) => toast.error(mensagemErro(e)),
   });
 
+  // A projeção para em 90 dias (22/12/2026). Antes somava até a última parcela dos financiamentos, em 2029, sem somar
+  // as vendas que ainda virão: o cartão mostrava um rombo que não ajuda a decidir nada hoje.
+  const limiteDaProjecao = useMemo(() => somarDias(hoje(), DIAS_DA_PROJECAO), []);
+
   const kpis = useMemo(() => {
     let entradaPrev = 0,
       entradaReal = 0,
       saidaPrev = 0,
-      saidaReal = 0;
+      saidaReal = 0,
+      saldo90 = 0;
     for (const f of fluxo) {
       const valor = Number(f.valor ?? 0);
+      if (String(f.data) <= limiteDaProjecao) saldo90 += f.tipo === "entrada" ? valor : -valor;
       if (f.tipo === "entrada") {
         entradaPrev += valor;
         if (f.realizado) entradaReal += valor;
@@ -419,9 +435,10 @@ function FluxoCaixaPage() {
       saidaPrev,
       saidaReal,
       saldoReal: entradaReal - saidaReal,
-      saldoPrev: entradaPrev - saidaPrev,
+      saldoPrev: saldo90,
+      saldoTotal: entradaPrev - saidaPrev,
     };
-  }, [fluxo]);
+  }, [fluxo, limiteDaProjecao]);
 
   /**
    * Saldo REAL das contas, do extrato bancário.
@@ -462,6 +479,7 @@ function FluxoCaixaPage() {
     const mapa = new Map<string, { data: string; entradas: number; saidas: number; saldo: number }>();
     for (const f of fluxo) {
       const dia = String(f.data);
+      if (dia > limiteDaProjecao) continue;
       const atual = mapa.get(dia) ?? { data: dia, entradas: 0, saidas: 0, saldo: 0 };
       const valor = Number(f.valor ?? 0);
       if (f.tipo === "entrada") atual.entradas += valor;
@@ -481,7 +499,7 @@ function FluxoCaixaPage() {
         }),
       };
     });
-  }, [fluxo]);
+  }, [fluxo, limiteDaProjecao]);
 
   const atrasadas = contas.filter(
     (c) => c.status !== "paga" && c.status !== "cancelada" && c.vencimento < hoje(),
@@ -551,18 +569,22 @@ function FluxoCaixaPage() {
           }
         />
         <KpiCard
-          label="Saldo projetado"
+          label={`Projetado em ${DIAS_DA_PROJECAO} dias`}
           value={brl(kpis.saldoPrev)}
           icon={TrendingUp}
           tone={kpis.saldoPrev >= 0 ? "cyan" : "magenta"}
-          hint={atrasadas.length > 0 ? `${atrasadas.length} conta(s) atrasada(s)` : undefined}
+          hint={
+            `${dicaCampo("/fluxo-caixa", "projecao")}` +
+            ` Com todas as parcelas já contratadas: ${brl(kpis.saldoTotal)}.` +
+            (atrasadas.length > 0 ? ` ${atrasadas.length} conta(s) atrasada(s).` : "")
+          }
         />
       </div>
 
       <Card className="mb-6">
         <CardContent className="p-5">
           <div className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground mb-4">
-            Projeção de saldo
+            Projeção de saldo · até {DIAS_DA_PROJECAO} dias à frente
           </div>
           {serie.length === 0 ? (
             <div className="py-12 text-center text-sm text-muted-foreground">
@@ -581,7 +603,11 @@ function FluxoCaixaPage() {
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="label" stroke="var(--muted-foreground)" fontSize={11} />
-                  <YAxis stroke="var(--muted-foreground)" fontSize={11} />
+                  <YAxis
+                    stroke="var(--muted-foreground)"
+                    fontSize={11}
+                    tickFormatter={(v) => (Math.abs(v) >= 1000 ? `${Math.round(v / 1000)} mil` : String(v))}
+                  />
                   <RTooltip
                     formatter={(v) => brl(Number(v))}
                     contentStyle={{

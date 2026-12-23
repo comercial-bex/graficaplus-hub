@@ -1,5 +1,6 @@
 import { idsEstornados, situacaoDoEstorno, totalRecebido } from "@/domain/financeiro/pagamentos-validos";
 import { hojeBr } from "@/lib/hoje-br";
+import { lerContasAReceber } from "@/lib/contas-a-receber-leitura";
 import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -89,7 +90,7 @@ function FinanceiroPage() {
       const { data, error } = await supabase
         .from("pagamentos")
         .select("*, ordens_servico(numero, titulo, cliente_id, clientes(nome))")
-        .order("data_vencimento", { ascending: true });
+        .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
     },
@@ -109,12 +110,12 @@ function FinanceiroPage() {
   const today = hojeBr();
   const estornados = idsEstornados(pagamentos as any[]);
   const recebido = totalRecebido(pagamentos as any[]);
-  const totalPendente = pagamentos
-    .filter((p: any) => p.status === "pendente")
-    .reduce((s: number, p: any) => s + Number(p.valor), 0);
-  const totalAtrasado = pagamentos
-    .filter((p: any) => p.status !== "pago" && p.data_vencimento && p.data_vencimento < today)
-    .reduce((s: number, p: any) => s + Number(p.valor), 0);
+  // "A receber" e "Atrasado" vêm das parcelas das contas, a mesma leitura da tela Contas a receber. Antes somavam só
+  // pagamento digitado como pendente, e o cartão dizia R$ 0,00 com parcela vencida na tela ao lado (22/12/2026).
+  const contas = useQuery({ queryKey: ["contas-a-receber", "relacionados"], queryFn: lerContasAReceber });
+  const totalPendente = (contas.data ?? []).reduce((s, c) => s + Number(c.a_receber), 0);
+  const totalAtrasado = (contas.data ?? []).reduce((s, c) => s + Number(c.vencido), 0);
+  const naoLeu = contas.isError ? "não consegui ler" : contas.isLoading ? "…" : null;
 
   // Trava contra o segundo toque (21/10/2026): o "Novo orçamento" sem trava gerou
   // #93 e #94 com 0,08 s de diferença, e o "Novo cliente" a YRLEN ×5. Aqui
@@ -156,6 +157,7 @@ function FinanceiroPage() {
       total_parcelas: "1",
     });
     qc.invalidateQueries({ queryKey: ["pagamentos"] });
+    qc.invalidateQueries({ queryKey: ["contas-a-receber"] });
     invalidarPainelDoCaixa(qc);
   }
 
@@ -181,6 +183,7 @@ function FinanceiroPage() {
     setEstorno(null);
     setMotivoEstorno("");
     qc.invalidateQueries({ queryKey: ["pagamentos"] });
+    qc.invalidateQueries({ queryKey: ["contas-a-receber"] });
     invalidarPainelDoCaixa(qc);
     qc.invalidateQueries({ queryKey: ["fluxo-caixa"] });
   }
@@ -194,12 +197,13 @@ function FinanceiroPage() {
     if (error) return toast.error(mensagemErro(error));
     toast.success("Pagamento confirmado");
     qc.invalidateQueries({ queryKey: ["pagamentos"] });
+    qc.invalidateQueries({ queryKey: ["contas-a-receber"] });
     invalidarPainelDoCaixa(qc);
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight">Financeiro</h1>
@@ -323,7 +327,7 @@ function FinanceiroPage() {
             <CardTitle className="text-sm text-muted-foreground">A receber</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{dinheiro(totalPendente)}</div>
+            <div className="text-2xl font-bold">{naoLeu ?? dinheiro(totalPendente)}</div>
           </CardContent>
         </Card>
         <Card>
@@ -331,7 +335,7 @@ function FinanceiroPage() {
             <CardTitle className="text-sm text-muted-foreground">Atrasado</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-destructive">{dinheiro(totalAtrasado)}</div>
+            <div className="text-2xl font-bold text-destructive">{naoLeu ?? dinheiro(totalAtrasado)}</div>
           </CardContent>
         </Card>
       </div>
@@ -345,6 +349,7 @@ function FinanceiroPage() {
                 <TableHead>Cliente</TableHead>
                 <TableHead>Valor</TableHead>
                 <TableHead>Parcela</TableHead>
+                <TableHead>Pago em</TableHead>
                 <TableHead>Vencimento</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
@@ -353,14 +358,14 @@ function FinanceiroPage() {
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell colSpan={7} className="py-2">
+                  <TableCell colSpan={8} className="py-2">
                     <Carregando />
                   </TableCell>
                 </TableRow>
               )}
               {!isLoading && pagamentos.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center text-muted-foreground">
+                  <TableCell colSpan={8} className="text-center text-muted-foreground">
                     Nenhum pagamento
                   </TableCell>
                 </TableRow>
@@ -389,7 +394,8 @@ function FinanceiroPage() {
                     <TableCell>
                       {p.parcela}/{p.total_parcelas}
                     </TableCell>
-                    <TableCell>{p.data_vencimento ? dataBR(p.data_vencimento) : "—"}</TableCell>
+                    <TableCell className="whitespace-nowrap">{p.data_pagamento ? dataBR(p.data_pagamento) : "—"}</TableCell>
+                    <TableCell className="whitespace-nowrap">{p.data_vencimento ? dataBR(p.data_vencimento) : "—"}</TableCell>
                     <TableCell>
                       <Badge variant={statusVariant[status] ?? "outline"}>{status}</Badge>
                     </TableCell>

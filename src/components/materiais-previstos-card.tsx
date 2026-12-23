@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, Package, PackageCheck, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
-import { consumoPorMaterial } from "@/domain/os/materiais-da-os";
+import { consumoPorMaterial, faltaDeVerdade } from "@/domain/os/materiais-da-os";
 
 /** Brinde do catálogo: não é material do estoque, compra-se para esta OS. */
 type Brinde = {
@@ -75,8 +75,11 @@ export function MateriaisPrevistosCard({ osId, encerrada = false }: { osId: stri
         (supabase.rpc as any)("brindes_da_os", { p_os_id: osId }),
       ]);
 
-      const faltas = (faltaRes.data ?? []) as Falta[];
       const porMaterial = consumoPorMaterial(movRes.data ?? [], resRes.data ?? []);
+      const faltas = ((faltaRes.data ?? []) as Falta[]).map((f) => ({
+        ...f,
+        faltante: faltaDeVerdade(f, porMaterial.get(f.material_id)),
+      }));
       const obrigatorios = new Set((obrRes.data ?? []).map((o) => o.material_id));
       const brindes = (brindesRes.data ?? []) as Brinde[];
       return { faltas, porMaterial, obrigatorios, brindes };
@@ -220,7 +223,7 @@ export function MateriaisPrevistosCard({ osId, encerrada = false }: { osId: stri
                   </Badge>
                 ) : (
                   <Badge variant="secondary" className="font-normal">
-                    em estoque
+                    {c && c.consumido > 0 ? "já saiu" : c && c.reservado > 0 ? "separado" : "em estoque"}
                   </Badge>
                 )}
                 {podeMarcar ? (

@@ -61,9 +61,9 @@ describe("forçar a etapa", () => {
     expect(opcoes).toContain("em_acabamento");
   });
 
-  it("o botão existe no computador e no celular, os dois atrás de os.status.override", () => {
+  it("fica no menu Mais, no computador e no celular, atrás de os.status.override", () => {
     expect(TELA_DA_OS).toContain('const podeForcarEtapa = hasPermission("os.status.override")');
-    expect(TELA_DA_OS.match(/\{podeForcarEtapa && \(/g)).toHaveLength(3); // janela, botão e menu Mais
+    expect(TELA_DA_OS.match(/\{podeForcarEtapa && \(/g)).toHaveLength(2); // janela e menu Mais
   });
 });
 

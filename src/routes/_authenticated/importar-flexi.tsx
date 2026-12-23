@@ -298,7 +298,7 @@ function ImportarFlexiPage() {
     jobs.length > 0 && !!maquinaId && jobs.every((j) => j.copias >= 1 && j.nome.trim() !== "");
 
   return (
-    <div className="mx-auto max-w-6xl p-4 sm:p-6">
+    <div className="mx-auto max-w-6xl">
       <SectionHeader
         breadcrumb="Produção"
         title="Jobs do Flexi"

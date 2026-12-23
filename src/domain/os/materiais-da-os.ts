@@ -9,6 +9,21 @@ export const AVISO_GRANDE = { duration: 20000, style: { fontSize: 16 }, descript
 
 export type ConsumoDoMaterial = { material_id: string; consumido: number; reservado: number };
 
+/**
+ * O que ainda falta para esta OS: tira do necessário o que ela já baixou e o que está reservado para ela mesma.
+ * `materiais_faltantes_os` só desconta o saldo LIVRE, então a OS com tudo reservado aparecia como "falta comprar"
+ * (22/12/2026). `disponivel` é o saldo livre, sem a reserva desta OS.
+ */
+export function faltaDeVerdade(
+  f: { necessario: number | string; disponivel: number | string; faltante: number | string },
+  c?: ConsumoDoMaterial,
+): number {
+  if (!c) return Number(f.faltante);
+  const falta = Number(f.necessario) - c.consumido - c.reservado - Number(f.disponivel);
+  // A baixa arredonda em duas casas: sobra menor que um centésimo não é falta.
+  return falta < 0.01 ? 0 : Math.min(falta, Number(f.faltante));
+}
+
 type Movimento = {
   material_id: string;
   quantidade: number | string | null;

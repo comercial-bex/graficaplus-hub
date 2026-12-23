@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { formatarData } from "@/domain/os/prazo";
 import { hojeBr, diasAntesDeHojeBr } from "@/lib/hoje-br";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
@@ -216,7 +217,9 @@ function formatHours(value: number | null | undefined) {
 
 function formatMinutes(value: number | null | undefined) {
   if (value === null || value === undefined) return "—";
-  return `${decimal.format(Number(value))} min`;
+  const minutos = Number(value);
+  // "1.332,37 min" ninguém lê: a partir de duas horas, fala em horas.
+  return minutos >= 120 ? `${decimal.format(minutos / 60)} h` : `${decimal.format(minutos)} min`;
 }
 
 function csvEscape(value: string | number | null | undefined) {
@@ -446,7 +449,7 @@ function RelatPage() {
             <DicaIcone texto={dicaTela("/relatorios")} rotulo="Relatórios" lado="bottom" className="h-5 w-5" />
           </div>
           <p className="text-muted-foreground">
-            Indicadores gerenciais e operacionais com dados reais do Supabase
+            Indicadores gerenciais e operacionais da gráfica
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
@@ -829,7 +832,7 @@ function RelatPage() {
                         <TableRow key={row.os_id}>
                           <TableCell className="font-medium">#{row.numero}</TableCell>
                           <TableCell>{row.cliente}</TableCell>
-                          <TableCell>{row.prazo_entrega}</TableCell>
+                          <TableCell>{formatarData(row.prazo_entrega)}</TableCell>
                           <TableCell className="text-right">{row.dias_atraso} dias</TableCell>
                         </TableRow>
                       ))

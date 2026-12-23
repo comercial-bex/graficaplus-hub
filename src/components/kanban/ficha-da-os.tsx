@@ -1,3 +1,4 @@
+import { PRIORIDADE } from "@/domain/os/prioridade";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -847,13 +848,6 @@ function Visualizador({ arquivo, url, carregando }: { arquivo: ArquivoDaOs; url:
   );
 }
 
-const PRIORIDADE: Record<number, string> = {
-  1: "Urgente",
-  2: "Alta",
-  3: "Normal",
-  4: "Baixa",
-  5: "Mínima",
-};
 
 function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
