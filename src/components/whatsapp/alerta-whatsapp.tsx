@@ -4,7 +4,11 @@ import { TriangleAlert } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { mensagemErro } from "@/lib/erros";
-import { alertasDaConexao } from "@/domain/whatsapp/diagnostico-webhooks";
+import {
+  alertasDaConexao,
+  envioRecusadoPorAssinatura,
+  TRECHO_ASSINATURA_VENCIDA,
+} from "@/domain/whatsapp/diagnostico-webhooks";
 
 /** Faixa de alerta no topo do sistema quando o WhatsApp cai ou fica mudo. */
 export function AlertaWhatsapp({ compacto = false }: { compacto?: boolean }) {
@@ -59,7 +63,38 @@ export function AlertaWhatsapp({ compacto = false }: { compacto?: boolean }) {
         .is("processado_em", null)
         .gte("created_at", desde);
       if (erroEventos) throw erroEventos;
-      return alertasDaConexao(inst ?? null, count ?? 0);
+      // Assinatura do Z-API vencida: a instância segue "conectada" e recebendo, mas nada sai.
+      const { data: recusa, error: erroRecusa } = await supabase
+        .from("notificacoes_fila")
+        // pai-arbitrario-ok: só LÊ a data mais recente da fila, não grava vínculo nenhum.
+        .select("updated_at")
+        .in("status", ["pendente", "falhou"])
+        .ilike("ultimo_erro", `%${TRECHO_ASSINATURA_VENCIDA}%`)
+        .gte("updated_at", desde)
+        .order("updated_at", { ascending: false })
+        .limit(1);
+      if (erroRecusa) throw erroRecusa;
+      const ultimaRecusa = recusa?.[0]?.updated_at ?? null;
+      let ultimoEnvio: string | null = null;
+      if (ultimaRecusa) {
+        const { data: envio, error: erroEnvio } = await supabase
+          .from("notificacoes_fila")
+          // pai-arbitrario-ok: só LÊ a data mais recente da fila, não grava vínculo nenhum.
+          .select("enviado_em")
+          .eq("status", "enviado")
+          .eq("enviado_manualmente", false)
+          .gte("enviado_em", ultimaRecusa)
+          .order("enviado_em", { ascending: false })
+          .limit(1);
+        if (erroEnvio) throw erroEnvio;
+        ultimoEnvio = envio?.[0]?.enviado_em ?? null;
+      }
+      return alertasDaConexao(
+        inst ?? null,
+        count ?? 0,
+        new Date(),
+        envioRecusadoPorAssinatura(ultimaRecusa, ultimoEnvio),
+      );
     },
   });
 
@@ -82,7 +117,10 @@ export function AlertaWhatsapp({ compacto = false }: { compacto?: boolean }) {
             </span>
           </div>
           {!compacto && abreMonitor && (
-            <Link to="/whatsapp-monitor" className="shrink-0 text-xs font-medium text-link underline">
+            <Link
+              to="/whatsapp-monitor"
+              className="shrink-0 text-xs font-medium text-link underline"
+            >
               Abrir Monitor
             </Link>
           )}
@@ -116,7 +154,10 @@ export function AlertaWhatsapp({ compacto = false }: { compacto?: boolean }) {
               whatsapp.read/manage). Link para uma tela que responde "sem
               acesso" é beco sem saída — então só aparece para quem entra. */}
           {!compacto && abreMonitor && (
-            <Link to="/whatsapp-monitor" className="shrink-0 text-xs font-medium text-link underline">
+            <Link
+              to="/whatsapp-monitor"
+              className="shrink-0 text-xs font-medium text-link underline"
+            >
               Abrir Monitor
             </Link>
           )}

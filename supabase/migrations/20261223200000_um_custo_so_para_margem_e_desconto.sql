@@ -1,3 +1,4 @@
+-- APLICADA no banco vivo em 23/12/2026, a pedido do dono, pela consulta da Lovable (não está em drizzle/migrations).
 -- Um custo só para margem, desconto e preço mínimo (23/12/2026). Pedido do dono depois do diagnóstico de fórmulas.
 --
 -- 1) produto_custo_real: a margem líquida passa a ser 1 - taxa - custo de produção / preço. A conta antiga usava
