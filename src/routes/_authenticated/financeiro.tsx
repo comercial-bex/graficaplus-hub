@@ -1,8 +1,9 @@
 import { idsEstornados, situacaoDoEstorno, totalRecebido } from "@/domain/financeiro/pagamentos-validos";
+import { emAbertoDaOs } from "@/domain/financeiro/contas-a-receber-filtros";
 import { hojeBr } from "@/lib/hoje-br";
 import { lerContasAReceber } from "@/lib/contas-a-receber-leitura";
 import { LinkDoRegistro } from "@/components/relacionados/link-do-registro";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -115,6 +116,9 @@ function FinanceiroPage() {
   const contas = useQuery({ queryKey: ["contas-a-receber", "relacionados"], queryFn: lerContasAReceber });
   const totalPendente = (contas.data ?? []).reduce((s, c) => s + Number(c.a_receber), 0);
   const totalAtrasado = (contas.data ?? []).reduce((s, c) => s + Number(c.vencido), 0);
+  // "Registrar pagamento" grava o valor solto: não baixa a parcela. Se a OS já tem conta em aberto, o dinheiro entra
+  // e a cobrança continua cheia (visto em 23/12/2026). O caminho certo é o "Dar baixa" da conta.
+  const abertoDaOs = emAbertoDaOs(contas.data ?? [], form.os_id);
   const naoLeu = contas.isError ? "não consegui ler" : contas.isLoading ? "…" : null;
 
   // Trava contra o segundo toque (21/10/2026): o "Novo orçamento" sem trava gerou
@@ -242,6 +246,19 @@ function FinanceiroPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                {abertoDaOs > 0 && (
+                  <div role="alert" className="space-y-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+                    <p>
+                      Esta OS já tem {dinheiro(abertoDaOs)} em aberto. Para receber esse valor, use "Dar baixa": registrar
+                      por aqui não diminui a cobrança.
+                    </p>
+                    <Button asChild size="sm" variant="outline">
+                      <Link to="/a-receber" search={{ os: form.os_id }}>
+                        Ir para Dar baixa
+                      </Link>
+                    </Button>
+                  </div>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">

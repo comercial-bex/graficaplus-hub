@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { emAbertoDaOs } from "../src/domain/financeiro/contas-a-receber-filtros";
 import { emAbertoPrimeiro } from "../src/domain/financeiro/lista-de-contas";
 import { conversaoTravadaPelaMudanca } from "../src/domain/orcamentos/o-que-mudou";
 import { faltaDeVerdade } from "../src/domain/os/materiais-da-os";
@@ -54,4 +55,11 @@ it("contas a pagar: o que falta pagar vem antes, sem mudar a ordem de cada grupo
   const c = (id: number, status: string) => ({ id, status });
   const lista = [c(1, "paga"), c(2, "aberta"), c(3, "cancelada"), c(4, "aberta")];
   expect(emAbertoPrimeiro(lista).map((x) => x.id)).toEqual([2, 4, 1, 3]);
+});
+
+it("registrar pagamento avisa só quando a OS escolhida tem conta em aberto", () => {
+  const contas = [{ os_id: "a", a_receber: 80 }, { os_id: "b", a_receber: 0 }, { os_id: null, a_receber: 30 }];
+  expect(emAbertoDaOs(contas, "a")).toBe(80);
+  expect(emAbertoDaOs(contas, "b")).toBe(0);
+  expect(emAbertoDaOs(contas, "")).toBe(0);
 });
