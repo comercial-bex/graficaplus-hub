@@ -157,6 +157,7 @@ function FinanceiroPage() {
       total_parcelas: "1",
     });
     qc.invalidateQueries({ queryKey: ["pagamentos"] });
+    qc.invalidateQueries({ queryKey: ["contas-a-receber"] });
     invalidarPainelDoCaixa(qc);
   }
 
@@ -182,6 +183,7 @@ function FinanceiroPage() {
     setEstorno(null);
     setMotivoEstorno("");
     qc.invalidateQueries({ queryKey: ["pagamentos"] });
+    qc.invalidateQueries({ queryKey: ["contas-a-receber"] });
     invalidarPainelDoCaixa(qc);
     qc.invalidateQueries({ queryKey: ["fluxo-caixa"] });
   }
@@ -195,6 +197,7 @@ function FinanceiroPage() {
     if (error) return toast.error(mensagemErro(error));
     toast.success("Pagamento confirmado");
     qc.invalidateQueries({ queryKey: ["pagamentos"] });
+    qc.invalidateQueries({ queryKey: ["contas-a-receber"] });
     invalidarPainelDoCaixa(qc);
   }
 

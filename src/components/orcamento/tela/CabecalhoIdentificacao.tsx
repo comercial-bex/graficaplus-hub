@@ -94,7 +94,7 @@ export function CabecalhoIdentificacao({
               descontoPendente
                 ? dicaCampo("/orcamentos", "desconto_pendente")
                 : mudouDepoisDeAprovado
-                  ? "O orçamento mudou depois de aprovado. Peça nova aprovação ao cliente antes de virar OS."
+                  ? dicaCampo("/orcamentos", "mudou_depois_de_aprovado")
                   : null
             }
           >

@@ -574,7 +574,7 @@ function FluxoCaixaPage() {
           icon={TrendingUp}
           tone={kpis.saldoPrev >= 0 ? "cyan" : "magenta"}
           hint={
-            `O lançado até hoje, mais o que vence nos próximos ${DIAS_DA_PROJECAO} dias. Vendas novas não entram.` +
+            `${dicaCampo("/fluxo-caixa", "projecao")}` +
             ` Com todas as parcelas já contratadas: ${brl(kpis.saldoTotal)}.` +
             (atrasadas.length > 0 ? ` ${atrasadas.length} conta(s) atrasada(s).` : "")
           }

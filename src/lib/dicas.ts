@@ -242,6 +242,8 @@ export const dicas = {
         "Piso é onde o lucro zera pelo custo da ficha: material, máquina, mão de obra e rateio, mais imposto e cartão. Não conta perda, ocupação nem extras da plotter, então o lucro real zera um pouco acima. Abaixo dele, cada peça vendida sai do bolso da gráfica. Só quem aprova desconto aplica, e o sistema pede confirmação.",
       desconto_pendente:
         "A aprovação vale para o orçamento como estava. Os itens mudaram depois dela e, com os valores de agora, o desconto passa da alçada de quem vende: precisa de nova aprovação. Sem ela, o orçamento não vira OS.",
+      mudou_depois_de_aprovado:
+        "O orçamento mudou depois de aprovado. Peça nova aprovação ao cliente antes de virar OS.",
       desconto_sem_custo:
         "Item digitado à mão, sem custo cadastrado: o sistema não sabe onde fica o mínimo. Por isso vale o limite fixo de 10% do subtotal para quem vende; acima disso, é com quem aprova desconto.",
       desconto_so_material:
@@ -617,6 +619,8 @@ export const dicas = {
     menu: "Saldo das contas e movimento de caixa.",
     tela: "Caixa e contas bancárias. Mostra o saldo real das contas e o previsto com base no que ainda vai entrar e sair.",
     campos: {
+      projecao:
+        "O lançado até hoje, mais o que vence nos próximos 90 dias. Vendas novas não entram.",
       saldo_inicial:
         "Saldo da conta na data em que você começou a usar o sistema. Serve de ponto de partida.",
       conta: "A qual conta bancária o lançamento pertence.",
