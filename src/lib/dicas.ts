@@ -479,7 +479,7 @@ export const dicas = {
   },
   "/atendente-ensaio": {
     menu: "O atendente automático em teste, sem falar com cliente.",
-    tela: "Escreva como um cliente e veja o que o atendente responderia, o que entendeu e a conta da tabela. A réplica passa as conversas reais por ele e mostra ao lado o que a equipe respondeu. Nada sai pelo WhatsApp.",
+    tela: "Escreva como um cliente e veja o que o atendente responderia, o que entendeu e a conta da tabela. A réplica passa as conversas reais por ele e mostra ao lado o que a equipe respondeu. Em Autoatendimento o cliente escolhe o produto e a medida, e o orçamento prévio espera a equipe aprovar. Nada sai pelo WhatsApp.",
   },
   "/preencher-pastas": {
     menu: "O que falta preencher nas pastas dos produtos.",
