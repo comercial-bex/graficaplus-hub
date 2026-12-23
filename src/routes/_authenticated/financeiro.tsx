@@ -349,8 +349,7 @@ function FinanceiroPage() {
                 <TableHead>Cliente</TableHead>
                 <TableHead>Valor</TableHead>
                 <TableHead>Parcela</TableHead>
-                <TableHead>Pago em</TableHead>
-                <TableHead>Vencimento</TableHead>
+                <TableHead>Data</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow>
@@ -358,14 +357,14 @@ function FinanceiroPage() {
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell colSpan={8} className="py-2">
+                  <TableCell colSpan={7} className="py-2">
                     <Carregando />
                   </TableCell>
                 </TableRow>
               )}
               {!isLoading && pagamentos.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center text-muted-foreground">
                     Nenhum pagamento
                   </TableCell>
                 </TableRow>
@@ -394,8 +393,16 @@ function FinanceiroPage() {
                     <TableCell>
                       {p.parcela}/{p.total_parcelas}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">{p.data_pagamento ? dataBR(p.data_pagamento) : "—"}</TableCell>
-                    <TableCell className="whitespace-nowrap">{p.data_vencimento ? dataBR(p.data_vencimento) : "—"}</TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {/* Uma coluna só: com duas, o botão da última saía cortado em telas menores. */}
+                      {p.data_pagamento && <div>pago {dataBR(p.data_pagamento)}</div>}
+                      {p.data_vencimento && (
+                        <div className={p.data_pagamento ? "text-muted-foreground" : undefined}>
+                          vence {dataBR(p.data_vencimento)}
+                        </div>
+                      )}
+                      {!p.data_pagamento && !p.data_vencimento && "—"}
+                    </TableCell>
                     <TableCell>
                       <Badge variant={statusVariant[status] ?? "outline"}>{status}</Badge>
                     </TableCell>
