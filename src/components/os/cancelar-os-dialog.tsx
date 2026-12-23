@@ -50,8 +50,8 @@ export function CancelarOsDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Cancelar a OS #{numero ?? ""}?</AlertDialogTitle>
           <AlertDialogDescription>
-            A OS sai do quadro e o cliente não recebe aviso. A conta a receber dela continua aberta:
-            trate-a em Contas a receber.
+            A OS sai do quadro e o cliente não recebe aviso. O que faltava pagar deixa de ser cobrado. Se o
+            cliente já pagou alguma parte, devolva pelo estorno, no financeiro da OS.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <Textarea
