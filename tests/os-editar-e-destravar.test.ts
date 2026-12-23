@@ -48,6 +48,16 @@ describe("toda trava tem saída", () => {
   });
 });
 
+describe("resolver na aba atualiza o painel do que falta", () => {
+  it("todo gesto que refaz os arquivos ou os pagamentos da OS refaz as travas", () => {
+    const refaz = TELA.match(/queryKey: \["(?:arquivos-os|pag-os)", osId\] \}\);/g) ?? [];
+    const comTravas =
+      TELA.match(/queryKey: \["(?:arquivos-os|pag-os)", osId\] \}\);\s*void qc\.invalidateQueries\(\{ queryKey: \["kanban-bloqueios"\]/g) ?? [];
+    expect(refaz.length).toBeGreaterThan(3);
+    expect(comTravas.length).toBe(refaz.length);
+  });
+});
+
 describe("concluir e cancelar não saem num toque só", () => {
   it("na tela da OS, a lista de etapas abre o diálogo de cada um", () => {
     expect(TELA).toMatch(/novoStatus === "concluido"\) \{\s*setFinalizar\("concluir"\);\s*return;/);

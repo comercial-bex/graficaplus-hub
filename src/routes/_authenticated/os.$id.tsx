@@ -937,6 +937,7 @@ function ArquivosTab({ osId, userId }: { osId: string; userId?: string }) {
       toast.success(substituir ? "Nova versão enviada e versão anterior substituída" : "Arquivo enviado");
       setSubstituir(null);
       qc.invalidateQueries({ queryKey: ["arquivos-os", osId] });
+      void qc.invalidateQueries({ queryKey: ["kanban-bloqueios"] });
     } catch (err: any) {
       toast.error(mensagemErro(err));
     } finally {
@@ -949,6 +950,7 @@ function ArquivosTab({ osId, userId }: { osId: string; userId?: string }) {
     const { error } = await (supabase as any).from("arquivos").update({ status: "inativo", ativo: false }).eq("id", id);
     if (error) return toast.error(mensagemErro(error));
     qc.invalidateQueries({ queryKey: ["arquivos-os", osId] });
+    void qc.invalidateQueries({ queryKey: ["kanban-bloqueios"] });
     toast.success("Arquivo marcado como inativo");
   }
 
@@ -987,6 +989,7 @@ function ArquivosTab({ osId, userId }: { osId: string; userId?: string }) {
     setAprovar(null);
     setAprovacao({ canal: "sistema", cliente_contato_id: "sem-contato", observacao: "" });
     qc.invalidateQueries({ queryKey: ["arquivos-os", osId] });
+    void qc.invalidateQueries({ queryKey: ["kanban-bloqueios"] });
     qc.invalidateQueries({ queryKey: ["os", osId] });
     toast.success(
       decisao === "aprovado"
@@ -1010,6 +1013,7 @@ function ArquivosTab({ osId, userId }: { osId: string; userId?: string }) {
       return toast.error("Seu perfil não pode marcar o arquivo como final. Peça a quem pode.");
     }
     qc.invalidateQueries({ queryKey: ["arquivos-os", osId] });
+    void qc.invalidateQueries({ queryKey: ["kanban-bloqueios"] });
     toast.success("Arquivo marcado como final de produção: é o que vai para a máquina.");
   }
 
@@ -1337,6 +1341,7 @@ function FinanceiroTab({ osId, userId, os, ehVenda }: { osId: string; userId?: s
     if (error) return toast.error(mensagemErro(error));
     setPag({ valor: "", data_vencimento: "", forma_pagamento: "" });
     qc.invalidateQueries({ queryKey: ["pag-os", osId] });
+    void qc.invalidateQueries({ queryKey: ["kanban-bloqueios"] });
   }
 
   // Lançar custo: o banco aceita de quem vê o financeiro (a mesma porta desta
@@ -1368,6 +1373,7 @@ function FinanceiroTab({ osId, userId, os, ehVenda }: { osId: string; userId?: s
     });
     if (error) return toast.error(mensagemErro(error));
     qc.invalidateQueries({ queryKey: ["pag-os", osId] });
+    void qc.invalidateQueries({ queryKey: ["kanban-bloqueios"] });
     invalidarPainelDoCaixa(qc);
   }
 
