@@ -28,7 +28,7 @@ CREATE TABLE clientes (id uuid PRIMARY KEY, nome text);
 CREATE TABLE ordens_servico (id uuid PRIMARY KEY, numero int, titulo text, finalidade text DEFAULT 'venda', status status_os, status_producao text, cliente_id uuid, orcamento_id uuid, responsavel_id uuid, maquina_id uuid,
   prazo_entrega date, precisa_entrega boolean, precisa_instalacao boolean, custo_real numeric, margem_real numeric, fechamento_estimativas jsonb, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
 CREATE TABLE maquinas (id uuid PRIMARY KEY, nome text, ativa boolean DEFAULT true, horas_produtivas_mensais numeric);
-CREATE TABLE maquinas_agenda (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), maquina_id uuid, os_id uuid, status text, inicio timestamptz, fim timestamptz, inicio_previsto timestamptz, fim_previsto timestamptz, minutos_previstos int);
+CREATE TABLE maquinas_agenda (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), maquina_id uuid, os_id uuid, status text, inicio timestamptz, fim timestamptz, inicio_previsto timestamptz, fim_previsto timestamptz, minutos_previstos int, manutencao_id uuid);
 CREATE TABLE apontamentos_producao (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), os_id uuid, maquina_id uuid, operador_id uuid, finalizado_em timestamptz);
 CREATE TABLE materiais (id uuid PRIMARY KEY, nome text, unidade text, estoque numeric, estoque_minimo numeric);
 CREATE TABLE material_lotes (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), material_id uuid, quantidade numeric, quantidade_reservada numeric DEFAULT 0, unidade text, custo_unitario_snapshot numeric, validade date, created_at timestamptz DEFAULT now());

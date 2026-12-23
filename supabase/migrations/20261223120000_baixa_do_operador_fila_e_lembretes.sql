@@ -50,8 +50,10 @@ END $troca$;
 -- ---------------------------------------------------------------- 2. fila das máquinas
 -- Conta o que AINDA FALTA fazer, também o que ficou para trás na agenda: reserva vencida de OS aberta é trabalho a fazer.
 -- Um dia de máquina é horas_produtivas_mensais / 20, a mesma conta da tela Capacidade.
-CREATE OR REPLACE FUNCTION public.fila_das_maquinas()
-RETURNS TABLE (maquina_id uuid, maquina text, horas_na_fila numeric, os_na_fila integer, livre_em date)
+-- Manutenção começada segura a máquina até alguém encerrar, mesmo depois do fim previsto.
+DROP FUNCTION IF EXISTS public.fila_das_maquinas();
+CREATE FUNCTION public.fila_das_maquinas()
+RETURNS TABLE (maquina_id uuid, maquina text, horas_na_fila numeric, os_na_fila integer, livre_em date, em_manutencao boolean)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
 BEGIN
   IF NOT public.is_staff(auth.uid()) THEN
@@ -60,6 +62,7 @@ BEGIN
   RETURN QUERY
   WITH fila AS (
     SELECT a.maquina_id AS m, count(DISTINCT a.os_id)::int AS n,
+           bool_or(a.manutencao_id IS NOT NULL AND a.status = 'em_producao') AS man,
            sum(GREATEST(COALESCE(NULLIF(a.minutos_previstos, 0),
                EXTRACT(epoch FROM (COALESCE(a.fim_previsto, a.fim) - COALESCE(a.inicio_previsto, a.inicio))) / 60), 0)) / 60.0 AS h
       FROM public.maquinas_agenda a
@@ -67,13 +70,14 @@ BEGIN
      WHERE a.status IN ('agendado', 'em_producao')
        -- A OS que já saiu da oficina (retirada, entrega) não ocupa mais a máquina, mesmo com a reserva esquecida.
        AND ((o.id IS NOT NULL AND public.etapa_da_os(o.status) NOT IN ('saida', 'fora_do_fluxo'))
-         OR (a.os_id IS NULL AND COALESCE(a.fim_previsto, a.fim) > now()))
+         OR (a.os_id IS NULL AND (a.status = 'em_producao' OR COALESCE(a.fim_previsto, a.fim) > now())))
      GROUP BY a.maquina_id
   )
   SELECT mq.id, mq.nome::text, round(COALESCE(f.h, 0)::numeric, 1), COALESCE(f.n, 0),
          (SELECT d::date FROM generate_series(public.hoje_br()::timestamp, public.hoje_br()::timestamp + interval '400 days', interval '1 day') d
            WHERE extract(isodow FROM d) < 6
-           OFFSET LEAST(floor(COALESCE(f.h, 0) / COALESCE(NULLIF(mq.horas_produtivas_mensais, 0) / 20.0, 8)), 250)::int LIMIT 1)
+           OFFSET LEAST(floor(COALESCE(f.h, 0) / COALESCE(NULLIF(mq.horas_produtivas_mensais, 0) / 20.0, 8)), 250)::int LIMIT 1),
+         COALESCE(f.man, false)
     FROM public.maquinas mq LEFT JOIN fila f ON f.m = mq.id
    WHERE mq.ativa
    ORDER BY 3 DESC, 2;

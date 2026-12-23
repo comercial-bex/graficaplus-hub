@@ -50,6 +50,12 @@ describe("fila das máquinas", () => {
     expect(textoDaFila(filas[1], "2026-12-23")).toBe("Plotter: 30,5 h em 2 OS, livre a partir de 28/12/2026");
     expect(textoDaFila(filas[0], "2026-12-23")).toContain("cabe trabalho novo hoje");
   });
+  it("máquina em manutenção aparece como parada, nunca como livre", () => {
+    const parada = { ...f("UV", 0, "2026-12-23"), os_na_fila: 0, em_manutencao: true };
+    expect(comFila([parada])).toHaveLength(1);
+    expect(textoDaFila(parada, "2026-12-23")).toContain("em manutenção");
+    expect(textoDaFila({ ...f("UV", 2, "2026-12-23"), os_na_fila: 0 }, "2026-12-23")).toContain("2 h reservadas");
+  });
   it("avisa quando a data prometida vem antes de a máquina ficar livre", () => {
     expect(maquinasQueNaoAlcancam(filas, "2026-12-24").map((x) => x.maquina)).toEqual(["Plotter"]);
     expect(maquinasQueNaoAlcancam(filas, "2026-12-28")).toEqual([]);

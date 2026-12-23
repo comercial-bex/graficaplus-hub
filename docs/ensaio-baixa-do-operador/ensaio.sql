@@ -36,6 +36,11 @@ INSERT INTO maquinas_agenda (maquina_id, os_id, status, inicio_previsto, fim_pre
  (t_id(21), t_id(14), 'agendado', now(), now(), 6000), (t_id(21), t_id(12), 'cancelado', now(), now(), 6000);
 SELECT t_ok((SELECT horas_na_fila = 25 AND os_na_fila = 1 FROM fila_das_maquinas() WHERE maquina = 'Plotter'), 'conta a reserva vencida de OS aberta, não a de OS que já saiu');
 SELECT t_ok((SELECT count(*) FROM generate_series(hoje_br(), (SELECT livre_em - 1 FROM fila_das_maquinas() WHERE maquina = 'Plotter'), interval '1 day') d WHERE extract(isodow FROM d) < 6) = 3, '25 h são 3 dias úteis cheios de fila');
+INSERT INTO maquinas VALUES (t_id(24), 'UV', true, 160), (t_id(25), 'Router', true, 160);
+INSERT INTO maquinas_agenda (maquina_id, status, inicio_previsto, fim_previsto, minutos_previstos, manutencao_id) VALUES
+ (t_id(24), 'em_producao', now() - interval '2 days', now() - interval '1 day', 60, t_id(51)), (t_id(25), 'agendado', now() - interval '2 days', now() - interval '1 day', 60, t_id(52));
+SELECT t_ok((SELECT em_manutencao FROM fila_das_maquinas() WHERE maquina = 'UV') AND (SELECT NOT em_manutencao AND horas_na_fila = 0 FROM fila_das_maquinas() WHERE maquina = 'Router'), 'manutenção começada e passada do prazo segura a máquina; a que nem começou não');
+DELETE FROM maquinas WHERE id IN (t_id(24), t_id(25));
 SELECT t_ok((SELECT count(*) = 2 AND min(horas_na_fila) = 0 FROM fila_das_maquinas()), 'máquina sem fila aparece com zero, a desativada não');
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000ff', false); SELECT t_recusa($$SELECT * FROM fila_das_maquinas()$$, 'Acesso negado');
 
