@@ -36,8 +36,12 @@ export type SaidaDaTrava =
  */
 export function saidaDaTrava(
   codigo: string,
-  pode: { verFinanceiro: boolean; editar: boolean; trocarResponsavel: boolean },
+  pode: { verFinanceiro: boolean; editar: boolean; trocarResponsavel: boolean; atender: boolean },
 ): SaidaDaTrava {
+  // Preço e margem são do atendimento e do gestor: quem só cria ou produz não recebe botão que não é dele.
+  if (!pode.atender && (codigo === "margem_baixa" || codigo === "desconto_alto")) {
+    return { tipo: "pedir", texto: "O atendimento resolve com o gestor." };
+  }
   switch (codigo) {
     case "sem_responsavel":
       return pode.editar && pode.trocarResponsavel

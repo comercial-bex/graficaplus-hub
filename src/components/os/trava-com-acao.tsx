@@ -43,9 +43,12 @@ export function TravaComAcao({
   const [aceite, setAceite] = useState(false);
   const gestor = hasRole("gestor");
   const acao = acaoDaTrava(trava.codigo, gestor);
+  // Quem move o quadro (atendimento e gestão) conversa com o gestor sobre dinheiro; quem cria ou produz, não.
+  const atende = hasPermission("kanban.move");
   const saida = saidaDaTrava(trava.codigo, {
     verFinanceiro: canSeeFinancials,
-    editar: hasPermission("os.update") && hasPermission("kanban.move"),
+    atender: atende,
+    editar: hasPermission("os.update") && atende,
     trocarResponsavel: hasPermission("os.assign"),
   });
 
@@ -86,15 +89,15 @@ export function TravaComAcao({
           {trava.codigo === "sem_pagamento" &&
             (gestor ? (
               <AutorizarSaldoDevedor osId={os.id} />
-            ) : (
+            ) : atende ? (
               <PedirAoGestor osId={os.id} assunto="saldo_devedor" rotulo="Vai ficar devendo: pedir ao gestor" />
-            ))}
+            ) : null)}
           {trava.codigo === "margem_baixa" &&
             (gestor ? (
               <AutorizarMargemBaixa osId={os.id} />
-            ) : (
+            ) : atende ? (
               <PedirAoGestor osId={os.id} assunto="margem_baixa" rotulo="Pedir ao gestor para liberar" />
-            ))}
+            ) : null)}
         </div>
       </div>
     </li>

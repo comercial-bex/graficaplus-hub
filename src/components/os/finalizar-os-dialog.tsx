@@ -173,6 +173,8 @@ export function FinalizarOsDialog({
             <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Conferindo…</p>
           ) : travas.error ? (
             <p className="text-sm text-destructive" role="alert">Não consegui conferir agora: {mensagemErro(travas.error)}</p>
+          ) : (travas.data ?? []).length === 0 && recusas.length > 0 ? (
+            <p className="text-sm text-muted-foreground">O sistema recusou. Resolva os itens abaixo e confirme de novo.</p>
           ) : (travas.data ?? []).length === 0 ? (
             <p className="flex items-center gap-2 text-sm text-[color:var(--bex-lime)]"><CheckCircle2 className="h-4 w-4" /> Nada pendente: pode confirmar.</p>
           ) : (

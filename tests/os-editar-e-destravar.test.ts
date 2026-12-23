@@ -9,8 +9,8 @@ const QUADRO = ler("src/routes/_authenticated/kanban.tsx");
 const TRAVA = ler("src/components/os/trava-com-acao.tsx");
 const SQL = ler("supabase/migrations/20261223240000_editar_os.sql");
 
-const TUDO = { verFinanceiro: true, editar: true, trocarResponsavel: true };
-const NADA = { verFinanceiro: false, editar: false, trocarResponsavel: false };
+const TUDO = { verFinanceiro: true, editar: true, trocarResponsavel: true, atender: true };
+const NADA = { verFinanceiro: false, editar: false, trocarResponsavel: false, atender: false };
 
 /** As que não travam mais (fechamento assistido) ou têm botão próprio no componente. */
 const SEM_SAIDA_PROPRIA = [
@@ -31,7 +31,7 @@ describe("toda trava tem saída", () => {
     expect(saidaDaTrava(codigo, NADA)).not.toBeNull();
   });
   it("quem não vê o financeiro nem troca o responsável lê a quem pedir, sem botão", () => {
-    for (const c of ["sem_pagamento", "pagamentos_pendentes", "sem_custo_previsto", "sem_responsavel"]) {
+    for (const c of ["sem_pagamento", "pagamentos_pendentes", "sem_custo_previsto", "sem_responsavel", "margem_baixa"]) {
       expect(saidaDaTrava(c, NADA)?.tipo).toBe("pedir");
       expect(saidaDaTrava(c, TUDO)?.tipo).toBe("parte");
     }
