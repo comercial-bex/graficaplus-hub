@@ -10,7 +10,7 @@
 export type MargemDoOrcamento = {
   custo: number;
   margem: number | null;
-  /** Falso: algum item não tem custo e o número é só o material conhecido. */
+  /** Falso: algum item não tem custo. O custo é só o material conhecido, e não há margem para mostrar. */
   completa: boolean;
 };
 
@@ -22,7 +22,7 @@ export function margemDoOrcamento(
   const completa = situacao?.custo != null;
   const custo = completa ? Number(situacao!.custo) : custoSoMaterial;
   const taxa = completa ? (situacao!.taxa ?? 0) : 0;
-  return { custo, margem: total > 0 ? (1 - taxa - custo / total) * 100 : null, completa };
+  return { custo, margem: completa && total > 0 ? (1 - taxa - custo / total) * 100 : null, completa };
 }
 
 export type CustoDeProducaoDoProduto = { custo_producao: number; taxa: number };

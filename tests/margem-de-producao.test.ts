@@ -21,7 +21,7 @@ describe("margem pelo custo de produção", () => {
   });
 
   it("item sem custo: diz que a conta é só do material", () => {
-    expect(margemDoOrcamento(100, 40, { custo: null })).toEqual({ custo: 40, margem: 60, completa: false });
+    expect(margemDoOrcamento(100, 40, { custo: null })).toEqual({ custo: 40, margem: null, completa: false });
     expect(margemDoOrcamento(0, 0, null).margem).toBeNull();
   });
 

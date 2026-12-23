@@ -77,7 +77,12 @@ export function calcularPrevia(item: ItemDaIa, catalogo: CatalogoDoAutoatendimen
       linhas.push({ descricao: c.servico.nome, total: c.total });
       cobrados.add(c.servico.id);
       // Processo sem serviço ligado (máscara, embalagem) não é cobrado à parte: não há o que confirmar com o cliente.
-    } else if (c.estado === "falta_quantidade" || c.estado === "falta_medida")
+      // Serviço ligado e sem preço, sim: a equipe precisa saber que ele ficou de fora.
+    } else if (
+      c.estado === "falta_quantidade" ||
+      c.estado === "falta_medida" ||
+      (c.estado === "sem_preco" && c.servico)
+    )
       aConfirmar.push(c.nome);
   }
 
