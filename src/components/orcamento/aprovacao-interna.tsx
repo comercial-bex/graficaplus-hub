@@ -42,7 +42,11 @@ export function AprovacaoInterna({ orcamentoId, status }: { orcamentoId: string;
     },
     onError: (e) => toast.error(mensagemErro(e)),
   });
-  if (status !== "rascunho" || !aprovacao.data?.exige_aprovacao_interna) return null;
+  if (
+    !["rascunho", "enviado", "expirado"].includes(status) ||
+    !aprovacao.data?.exige_aprovacao_interna
+  )
+    return null;
   const em = aprovacao.data.aprovacao_interna_em;
   if (em)
     return (

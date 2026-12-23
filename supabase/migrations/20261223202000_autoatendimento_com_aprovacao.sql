@@ -106,7 +106,7 @@ BEGIN
   -- FOR UPDATE: dois cliques ao mesmo tempo não geram dois tokens; o segundo
   -- espera o primeiro terminar e devolve o mesmo.
   SELECT o.token_publico,
-         o.exige_aprovacao_interna AND o.status::text = 'rascunho'
+         o.exige_aprovacao_interna AND o.status::text IN ('rascunho', 'enviado', 'expirado')
            AND (o.aprovacao_interna_em IS NULL OR o.aprovacao_interna_total IS DISTINCT FROM o.valor_total)
     INTO v_token, v_falta
     FROM public.orcamentos o

@@ -19,6 +19,8 @@ const gravados: { tabela: string; verbo: string; valor: Linha }[] = [];
 const rpcs: { nome: string; p: Linha }[] = [];
 let cobre = true;
 let gravou = true;
+/** Simula outra mensagem do cliente que grava primeiro. */
+let concorrente: null | (() => void) = null;
 
 /** Banco de mentira: filtra só por eq e in, que é o que o roteiro usa. */
 const db = {
@@ -47,6 +49,11 @@ const db = {
   },
   rpc: async (nome: string, p: Linha) => {
     rpcs.push({ nome, p });
+    if (nome === "autoatendimento_gravar" && concorrente) {
+      concorrente();
+      concorrente = null;
+      return { data: false, error: null };
+    }
     return { data: nome === "autoatendimento_cobre" ? cobre : gravou, error: null };
   },
 };
@@ -114,6 +121,19 @@ describe("autoatendimento no WhatsApp", () => {
     despachar.mockClear();
     expect((await mandar("sim")).r).toEqual({ atende: true, motivo: "ja_andou" });
     expect([gravados, despachar.mock.calls]).toEqual([[], []]);
+  });
+  it("duas mensagens ao mesmo tempo: a que perdeu a corrida é respondida a partir do passo novo", async () => {
+    await mandar("banner 80x120 cm");
+    const antes = tabelas.autoatendimento_conversas[0];
+    concorrente = () => {
+      tabelas.autoatendimento_conversas = [
+        { ...antes, versao: 2, ultima_mensagem_id: "outra", estado: { ...(antes.estado as Linha), passo: "conferir", quantidade: 3 } },
+      ];
+    };
+    const { r, g } = await mandar("sim");
+    expect(r).toEqual({ atende: true, motivo: "pronto" });
+    expect(g?.p_versao).toBe(2);
+    expect(gravados.filter((x) => x.tabela === "orcamentos")).toHaveLength(1);
   });
   it("áudio ou foto passa para a equipe", async () => {
     const { g } = await mandar(null, "audio");

@@ -88,6 +88,7 @@ export async function atender(
   conversaId: string,
   mensagemId: string,
   despachar: () => Promise<void> = despacharAgora,
+  tentativas = 3,
 ): Promise<ResultadoDoAutoatendimento> {
   const { data: config, error } = await db
     .from("autoatendimento_config")
@@ -103,7 +104,7 @@ export async function atender(
   const [guardada, mensagem, conversa, catalogo] = await Promise.all([
     db
       .from("autoatendimento_conversas")
-      .select("estado, versao, terminou_em, updated_at")
+      .select("estado, versao, terminou_em, updated_at, ultima_mensagem_id")
       .eq("conversa_id", conversaId)
       .maybeSingle(),
     db.from("whatsapp_mensagens").select("tipo, texto").eq("id", mensagemId).maybeSingle(),
@@ -134,8 +135,23 @@ export async function atender(
     p_fim: fim,
   });
   falhar(gravou.error);
-  // Outra mensagem andou primeiro, ou alguém da equipe assumiu neste instante: não responde de novo.
-  if (gravou.data !== true) return { atende: true, motivo: "ja_andou" };
+  if (gravou.data !== true) {
+    const { data: agora, error: erroAgora } = await db
+      .from("autoatendimento_conversas")
+      .select("versao, ultima_mensagem_id")
+      .eq("conversa_id", conversaId)
+      .maybeSingle();
+    falhar(erroAgora);
+    // Outra mensagem do cliente andou no meio: responde esta a partir de onde a conversa está agora.
+    const outraAndou =
+      agora &&
+      agora.ultima_mensagem_id !== mensagemId &&
+      agora.versao !== (guardada.data?.versao ?? 0);
+    if (outraAndou && tentativas > 1)
+      return atender(db, conversaId, mensagemId, despachar, tentativas - 1);
+    // Mensagem repetida, ou alguém da equipe assumiu neste instante: não responde.
+    return { atende: true, motivo: "ja_andou" };
+  }
 
   const pedido = passo === "pronto" ? pedidoPronto(passada.estado, catalogo) : null;
   if (pedido) {
