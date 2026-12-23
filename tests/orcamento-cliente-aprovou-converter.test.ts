@@ -7,8 +7,8 @@ const tela = telaDoOrcamento();
 describe("Cliente aprovou: converter em OS num clique", () => {
   it("aprova pela função do banco (com observação) antes de converter", () => {
     expect(tela).toContain('"aprovar_orcamento"');
-    expect(tela).toContain("Aprovado pela equipe");
-    expect(tela).toContain('converterEmOS(conferindo === "enviado")');
+    expect(tela).toContain("p_observacao: comoAprovou ?? null");
+    expect(tela).toContain('converterEmOS(conferindo === "enviado", comoAprovou)');
     expect(tela).toContain('setConferindo("enviado")');
   });
   it("só aparece em orçamento enviado, para quem converte e aprova", () => {

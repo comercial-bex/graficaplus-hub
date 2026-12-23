@@ -36,7 +36,7 @@ describe("Começar e Terminar de um toque", () => {
 
   it("está na OS, no painel da oficina, na ficha do quadro e na agenda de máquinas", () => {
     expect(ler("src/routes/_authenticated/os.$id.tsx")).toContain(
-      "<ApontamentoDeUmToque os={os} />",
+      "<ApontamentoDeUmToque",
     );
     expect(ler("src/components/painel/PainelProducao.tsx")).toContain(
       "<BotoesTerminar abertos={abertos} />",

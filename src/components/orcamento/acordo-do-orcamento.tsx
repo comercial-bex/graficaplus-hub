@@ -31,6 +31,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { mensagemErro } from "@/lib/erros";
 import { cn } from "@/lib/utils";
+import { FilaDasMaquinas } from "@/components/maquinas/fila-das-maquinas";
 import { diasAte } from "@/domain/os/prazo";
 import {
   CONDICAO_PADRAO_DA_CASA,
@@ -261,6 +262,8 @@ export function EntregaEPrazos({
                 : textoDaOsSemDataDeEntrega(prazoDaOsAoConverter(acordo, isoLocal(new Date()), prazoPadrao))}
           </p>
         </div>
+
+        {podeEditar && !fechado && <FilaDasMaquinas prazo={acordo.prazo ?? acordo.data_entrega_prometida} />}
 
         <Collapsible open={maisDatas} onOpenChange={setMaisDatas}>
           <CollapsibleTrigger asChild>

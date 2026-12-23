@@ -205,6 +205,6 @@ describe("as telas", () => {
 
   it("'Baixar estoque' não depende de a OS estar aberta", () => {
     expect(TELA.match(/disabled=\{os\.estoque_baixado\}/g)).toHaveLength(2);
-    expect(TELA).toContain('const podeBaixarEstoque = hasPermission("estoque.exit");');
+    expect(TELA).toContain('const temEstoque = hasPermission("estoque.exit");');
   });
 });

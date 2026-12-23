@@ -29,6 +29,8 @@ export function ConfirmarAcao({
   rotuloConfirmar = "Confirmar",
   destrutivo = false,
   grande = false,
+  corpo,
+  travado = false,
   aoConfirmar,
   children,
 }: {
@@ -37,6 +39,10 @@ export function ConfirmarAcao({
   rotuloConfirmar?: string;
   destrutivo?: boolean;
   grande?: boolean;
+  /** Campos que a pessoa preenche antes de confirmar. */
+  corpo?: ReactNode;
+  /** Falta preencher algo do `corpo`: o botão de confirmar fica desligado. */
+  travado?: boolean;
   aoConfirmar: () => void;
   children: ReactNode;
 }) {
@@ -52,10 +58,12 @@ export function ConfirmarAcao({
             </AlertDialogDescription>
           ) : null}
         </AlertDialogHeader>
+        {corpo}
         <AlertDialogFooter>
           <AlertDialogCancel className={cn(grande && "h-11 min-h-11 text-base")}>Voltar</AlertDialogCancel>
           <AlertDialogAction
             onClick={aoConfirmar}
+            disabled={travado}
             className={cn(
               destrutivo && buttonVariants({ variant: "destructive" }),
               grande && "h-11 min-h-11 text-base",

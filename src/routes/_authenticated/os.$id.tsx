@@ -118,7 +118,18 @@ function OSDetailPage() {
   const podeAgendar = hasPermission("kanban.move") || hasPermission("os.update");
   // Dar baixa no estoque é `estoque.exit` no banco (`baixar_estoque_os`): admin, gestor e o papel estoque. Quem não tem
   // não vê o botão que o banco recusaria (a mesma regra do "Agendar" logo acima).
-  const podeBaixarEstoque = hasPermission("estoque.exit");
+  const temEstoque = hasPermission("estoque.exit");
+  // Quem trabalhou nesta OS também baixa o material dela (23/12/2026). Quem responde é o banco.
+  const { data: trabalhouNela } = useQuery({
+    queryKey: ["os", id, "pode-baixar-material"],
+    enabled: !temEstoque && hasPermission("producao.finish"),
+    queryFn: async () => {
+      const { data, error } = await (supabase.rpc as any)("pode_baixar_material_da_os", { p_os_id: id });
+      if (error) throw error;
+      return data === true;
+    },
+  });
+  const podeBaixarEstoque = temEstoque || trabalhouNela === true;
   const podePedirReembolso = hasPermission("reembolsos.request");
   const [agendando, setAgendando] = useState(false);
   const [agendamento, setAgendamento] = useState<ResultadoAgendamento | null>(null);
@@ -440,7 +451,10 @@ function OSDetailPage() {
       )}
 
       {/* O toque de quem está na oficina fica no alto, antes de qualquer leitura. */}
-      <ApontamentoDeUmToque os={os} />
+      <ApontamentoDeUmToque
+        os={os}
+        aoBaixarMaterial={podeBaixarEstoque && !os.estoque_baixado ? () => setBaixaOpen(true) : undefined}
+      />
 
       {/* O motivo fica escrito na tela: a dica do chip não abre bem no celular e é pequena para ler. */}
       {os.fechamento_estimado && (
@@ -551,6 +565,7 @@ function OSDetailPage() {
         onOpenChange={setBaixaOpen}
         osId={id}
         userId={user?.id ?? null}
+        semVerCusto={!temEstoque}
         onDone={() => {
           qc.invalidateQueries({ queryKey: ["os", id] });
           qc.invalidateQueries({ queryKey: ["historico-estoque", id] });

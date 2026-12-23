@@ -35,12 +35,15 @@ export function BaixaEstoqueDialog({
   onOpenChange,
   osId,
   userId,
+  semVerCusto = false,
   onDone,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   osId: string;
   userId: string | null;
+  /** Quem trabalhou na OS, sem permissão geral de estoque: a previsão vem sem custo. */
+  semVerCusto?: boolean;
   onDone: () => void;
 }) {
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -48,7 +51,7 @@ export function BaixaEstoqueDialog({
 
   const { data: plano, isLoading, refetch } = useQuery({
     queryKey: ["baixa-preview", osId],
-    queryFn: () => calcularConsumoPrevisto(osId),
+    queryFn: () => calcularConsumoPrevisto(osId, semVerCusto),
     enabled: open,
   });
 
