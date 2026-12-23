@@ -761,6 +761,7 @@ function ResumoTab({ os }: { os: any }) {
  * palavra para quem enviava. Mockup é o que o cliente vê e aprova; arquivo de
  * impressão é o que vai para a máquina.
  */
+const reais = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const TIPOS_DE_ARQUIVO: [string, string][] = [
   ["arte", "Mockup / arte (o cliente aprova)"],
   ["producao", "Arquivo de impressão (vai para a máquina)"],
@@ -1367,7 +1368,7 @@ function FinanceiroTab({ osId, userId, os }: { osId: string; userId?: string; os
               </div>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">O resultado será calculado quando houver custos operacionais e pagamentos registrados. Valor atual da OS: R$ {Number(os.valor_total ?? 0).toFixed(2)}.</p>
+            <p className="text-sm text-muted-foreground">O resultado será calculado quando houver custos operacionais e pagamentos registrados. Valor atual da OS: {reais(Number(os.valor_total ?? 0))}.</p>
           )}
         </CardContent>
       </Card>
@@ -1375,7 +1376,7 @@ function FinanceiroTab({ osId, userId, os }: { osId: string; userId?: string; os
 
       <div className="grid md:grid-cols-2 gap-4">
         <Card>
-          <CardHeader><CardTitle className="text-base">Pagamentos — Recebido R$ {recebido.toFixed(2)}</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Pagamentos — Recebido {reais(recebido)}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
           {podeLancar ? (
             <div className="grid grid-cols-4 gap-2">
@@ -1412,8 +1413,8 @@ function FinanceiroTab({ osId, userId, os }: { osId: string; userId?: string; os
                 className="flex items-center justify-between text-sm border rounded p-2"
               >
                 <div>
-                  R$ {Number(p.valor).toFixed(2)}{" "}
-                  <span className="text-muted-foreground">— venc. {p.data_vencimento ?? "—"}</span>
+                  {reais(Number(p.valor))}{" "}
+                  <span className="text-muted-foreground">— venc. {p.data_vencimento ? p.data_vencimento.slice(0, 10).split("-").reverse().join("/") : "—"}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant={p.status === "pago" && !estornados.has(p.id) ? "default" : "outline"}>
@@ -1436,7 +1437,7 @@ function FinanceiroTab({ osId, userId, os }: { osId: string; userId?: string; os
         </Card>
 
         <Card>
-          <CardHeader><CardTitle className="text-base">Custos reais — Total R$ {totalCustos.toFixed(2)}</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Custos reais — Total {reais(totalCustos)}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
           <div className="grid grid-cols-4 gap-2">
             <Input
@@ -1482,7 +1483,7 @@ function FinanceiroTab({ osId, userId, os }: { osId: string; userId?: string; os
                   {c.origem}{" "}
                   {c.categoria && <span className="text-muted-foreground">({c.categoria})</span>}
                 </div>
-                <div>R$ {Number(c.total).toFixed(2)}</div>
+                <div>{reais(Number(c.total))}</div>
               </div>
             ))}
           </div>

@@ -161,6 +161,11 @@ export async function aplicarBaixaEstoque(
     quantidade: a.quantidade,
   }));
 
+  // A baixa só tira o que está RESERVADO. Quando o material chegou depois de a OS nascer, a reserva não existe: a janela
+  // mostrava "OK" e o banco respondia "falta material". Reservar antes resolve, e não mexe no que já está reservado.
+  // Sem a permissão de reservar, ou em OS encerrada (o banco reserva sozinho), a recusa aqui não impede a baixa.
+  await (supabase as any).rpc("reservar_materiais_os", { p_os_id: osId });
+
   const { data, error } = await (supabase as any).rpc("baixar_estoque_os", {
     p_os_id: osId,
     p_consumos: consumos,

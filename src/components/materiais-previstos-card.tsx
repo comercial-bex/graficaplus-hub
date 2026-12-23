@@ -161,7 +161,7 @@ export function MateriaisPrevistosCard({ osId, encerrada = false }: { osId: stri
     ...semSaldo.map((f) => `${f.material} (${n2(Number(f.faltante))} ${f.unidade})`),
     ...semPedido.map((b) => `${b.descricao} (${n2(Number(b.faltante))} ${b.unidade})`),
   ];
-  const jaReservado = [...(data?.porMaterial.values() ?? [])].some((c) => c.reservado > 0);
+  const jaReservado = [...(data?.porMaterial.values() ?? [])].some((c) => c.reservado > 0 || c.consumido > 0);
 
   return (
     <Card>

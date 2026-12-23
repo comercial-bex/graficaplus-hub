@@ -360,8 +360,8 @@ export function ItensDaOS({
                 </TableCell>
                 {canSeePrices && (
                   <>
-                    <TableCell>R$ {Number(i.valor_unitario).toFixed(2)}</TableCell>
-                    <TableCell>R$ {Number(i.valor_total).toFixed(2)}</TableCell>
+                    <TableCell>{dinheiro(Number(i.valor_unitario))}</TableCell>
+                    <TableCell>{dinheiro(Number(i.valor_total))}</TableCell>
                   </>
                 )}
                 <TableCell>
