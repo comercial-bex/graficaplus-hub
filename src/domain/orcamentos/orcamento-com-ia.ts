@@ -9,6 +9,7 @@ import {
   camposDaLinhaPorArea,
   acabamentoCobravel,
   ladosSugeridos,
+  partesDosAcabamentos,
   quantidadeDoAcabamento,
 } from "@/domain/orcamentos/cobranca-do-acabamento";
 
@@ -290,7 +291,7 @@ export function linhasDoAcabamento(i: ItemDaIa, servicos: ServicoDoAcabamento[])
     preco_m2?: number;
   }[] = [];
   const pendentes: string[] = [];
-  for (const nome of i.acabamentos) {
+  for (const nome of partesDosAcabamentos(i.acabamentos)) {
     const regra = acabamentoCobravel(nome);
     const servico = servicos.find((s) => s.acabamento === nome);
     if (!regra || !servico) {

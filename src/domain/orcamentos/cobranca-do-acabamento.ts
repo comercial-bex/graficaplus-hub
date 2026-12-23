@@ -42,6 +42,20 @@ export function acabamentoCobravel(nome: string): AcabamentoCobravel | null {
   return ACABAMENTOS_COBRAVEIS.find((a) => chave(a.acabamento) === chave(nome)) ?? null;
 }
 
+/**
+ * O acabamento combinado é cobrado pelos dois serviços ativos, bainha e ilhós, como na tela do orçamento.
+ * O serviço combinado está desativado e guardava um preço próprio: o pedido lido pela IA saía a R$ 12,00/m
+ * e o digitado à mão a R$ 9,00/m.
+ */
+const ACABAMENTOS_COMBINADOS: Readonly<Record<string, readonly string[]>> = {
+  "bainha + ilhós": ["Só bainha", "Só ilhós"],
+};
+
+/** Troca o combinado pelas partes que o cobram, sem repetir ("Bainha + ilhós" e "Só bainha" dão uma bainha só). */
+export function partesDosAcabamentos(nomes: readonly string[]): string[] {
+  return [...new Set(nomes.flatMap((n) => ACABAMENTOS_COMBINADOS[chave(n)] ?? [n]))];
+}
+
 const arred = (n: number, casas: number) => {
   const f = 10 ** casas;
   return Math.round((n + Number.EPSILON) * f) / f;

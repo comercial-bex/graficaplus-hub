@@ -16,6 +16,7 @@ import {
   respostaDefinidaParaIa,
   type PerguntaDoProduto,
 } from "@/domain/orcamentos/perguntas-do-item";
+import { partesDosAcabamentos } from "@/domain/orcamentos/cobranca-do-acabamento";
 import {
   FERRAMENTA_DO_ORCAMENTO,
   interpretarLeitura,
@@ -269,7 +270,7 @@ export const criarRascunhoDaIa = createServerFn({ method: "POST" })
 
     const falharam: string[] = [];
     // O serviço de cada acabamento pedido, com o preço da tabela.
-    const nomesPedidos = [...new Set(itens.flatMap((i) => i.acabamentos ?? []))];
+    const nomesPedidos = partesDosAcabamentos(itens.flatMap((i) => i.acabamentos ?? []));
     let servicos: ServicoDoAcabamento[] = [];
     if (nomesPedidos.length > 0) {
       const { data: acab } = await db
