@@ -125,7 +125,7 @@ export function ResumoLateral({
                 )}
               </div>
               {!contaDaMargem.completa && Number(orc.valor_total) > 0 && (
-                <p className="text-xs text-warning">Há item sem custo: a margem real é menor.</p>
+                <p className="text-xs text-warning">Há item sem custo de produção: complete o custo para ver a margem.</p>
               )}
             </>
           )}

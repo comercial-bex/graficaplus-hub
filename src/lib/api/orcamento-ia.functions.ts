@@ -382,6 +382,7 @@ export async function gravarRascunho(
       itemAtualId: null,
     })) {
       if (c.estado === "falta_quantidade") falharam.push(`${c.nome} em ${item.nome}: informe a quantidade no item`);
+      if (c.estado === "sem_preco" && c.servico) falharam.push(`${c.nome} em ${item.nome}: serviço sem preço`);
       if (c.estado === "falta_medida") falharam.push(`${c.nome} em ${item.nome}: falta a medida para cobrar`);
       if (c.estado !== "cobra") continue;
       const { data: cobrada, error: erroCobranca } = await db
