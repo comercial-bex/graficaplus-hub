@@ -23,6 +23,8 @@ describe("decidir a inspeção", () => {
     expect(readFileSync("src/components/os/qualidade-card.tsx", "utf8")).toContain("motivoParaNaoRegistrar(resultado");
     const sql = readFileSync("supabase/migrations/20261223230000_qualidade_so_aprova_conferida.sql", "utf8");
     expect(sql).toContain("p_resultado = 'aprovado'");
+    // sem resposta nenhuma, quem manda é a lista cadastrada
+    expect(sql).toContain("from public.qualidade_checklists c");
     expect(sql).toContain("p_resultado = 'aprovado_com_ressalva'");
   });
 });
