@@ -5,6 +5,9 @@
 -- 4. OS cancelada para de cobrar o que faltava, e volta a cobrar se for reaberta.
 -- 5. O lembrete das 9h cobra o print do Flexi e a comissão que ficou para conferir.
 
+-- Se uma cópia de segurança estiver segurando as tabelas, desiste em vez de fazer a equipe esperar na fila.
+SET lock_timeout = '3s';
+
 -- ---------------------------------------------------------------- 1. fechar sozinha
 -- `fechar_os` pede `os.close`, que operador e financeiro não têm. O fechamento automático decorre de um fato já
 -- registrado (saída, pagamento), não de uma decisão da pessoa: passa pela mesma função e pelas mesmas travas.
@@ -228,3 +231,5 @@ BEGIN
     'v_lista := nullif(concat_ws(E''\n\n'', public._lembrete_das_ligacoes(''operacao''), public._lembrete_do_flexi_e_comissao(''operacao'')), '''');');
   EXECUTE v;
 END $troca$;
+
+RESET lock_timeout;
