@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { avisoDoStatus } from "../src/domain/os/movimentos";
 
 const DIALOGO = readFileSync("src/components/os/finalizar-os-dialog.tsx", "utf8");
+const TRAVA = readFileSync("src/components/os/trava-com-acao.tsx", "utf8");
 const TELA = readFileSync("src/routes/_authenticated/os.$id.tsx", "utf8");
 const SQL = readFileSync("supabase/migrations/20261024160000_avisos_criacao_e_acabamento.sql", "utf8");
 
@@ -24,11 +25,13 @@ describe("finalizar a OS, guiado", () => {
     expect(DIALOGO).toContain("const bloqueado = (travas.data?.length ?? 0) > 0;");
   });
   it("a trava de atendimento traz a saída: o gestor valida ali, os outros pedem ao gestor", () => {
-    expect(DIALOGO).toContain("acaoDaTrava(b.codigo, hasRole(\"gestor\"))");
-    expect(DIALOGO).toContain("<ValidarAtendimento");
-    expect(DIALOGO).toContain('<PedirAoGestor osId={osId} assunto="atendimento"');
+    expect(DIALOGO).toContain("<TravaComAcao");
+    expect(TRAVA).toContain('const gestor = hasRole("gestor");');
+    expect(TRAVA).toContain("acaoDaTrava(trava.codigo, gestor)");
+    expect(TRAVA).toContain("<ValidarAtendimento");
+    expect(TRAVA).toContain('<PedirAoGestor osId={os.id} assunto="atendimento"');
     // depois de validar, a conferência das travas é refeita
-    expect(DIALOGO).toContain("aoValidar={() => void travas.refetch()}");
+    expect(DIALOGO).toContain("aoResolver={() => void travas.refetch()}");
   });
   it("o dinheiro só aparece para quem vê preço", () => {
     expect(DIALOGO).toContain("canSeePrices");

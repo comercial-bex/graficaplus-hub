@@ -34,17 +34,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
@@ -76,6 +65,8 @@ import { dicaTela } from "@/lib/dicas";
 import { StatusChip } from "@/components/bex/StatusChip";
 import { mensagemErro } from "@/lib/erros";
 import { CartaoOs, type BloqueioOs } from "@/components/kanban/cartao-os";
+import { CancelarOsDialog, registrarMotivoDoCancelamento } from "@/components/os/cancelar-os-dialog";
+import { FinalizarOsDialog } from "@/components/os/finalizar-os-dialog";
 import { FichaDaOs } from "@/components/kanban/ficha-da-os";
 import { escolherCapa, type ArquivoDaOs } from "@/domain/os/arquivos-da-os";
 import { urlsAssinadas } from "@/lib/urls-dos-arquivos";
@@ -169,7 +160,7 @@ function KanbanPage() {
   const navigate = useNavigate();
   const [activeOs, setActiveOs] = useState<any>(null);
   const [cancelando, setCancelando] = useState<{ id: string; numero: number | null } | null>(null);
-  const [motivoDoCancelamento, setMotivoDoCancelamento] = useState("");
+  const [concluindo, setConcluindo] = useState<any | null>(null);
   const [fichaId, setFichaId] = useState<string | null>(null);
   // Soltar o cartão em "Atendimento validado" ou na "Fila de produção" não muda o
   // status direto: abre o aval do gestor ou a escolha do operador (14/11/2026).
@@ -862,7 +853,11 @@ function KanbanPage() {
           if (novo === "cancelado") {
             const alvo = (os as any[]).find((o) => o.id === osId);
             setCancelando({ id: osId, numero: alvo?.numero ?? null });
-            setMotivoDoCancelamento("");
+            return;
+          }
+          // Concluir não tem volta e avisa o cliente: passa pelo mesmo diálogo da tela da OS.
+          if (novo === "concluido") {
+            setConcluindo((os as any[]).find((o) => o.id === osId) ?? null);
             return;
           }
           void mover(osId, novo);
@@ -876,48 +871,29 @@ function KanbanPage() {
         <EscolherOperadorDialog os={mandandoParaFila} aberto onAberto={(v) => !v && setMandandoParaFila(null)} />
       )}
 
-      <AlertDialog open={!!cancelando} onOpenChange={(aberto) => !aberto && setCancelando(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Cancelar a OS #{cancelando?.numero ?? ""}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              A OS sai do quadro e o cliente não recebe aviso. A conta a receber dela continua aberta:
-              trate-a em Contas a receber.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <Textarea
-            aria-label="Motivo do cancelamento"
-            placeholder="Motivo (ex.: cliente desistiu, pedido em duplicidade)"
-            value={motivoDoCancelamento}
-            onChange={(e) => setMotivoDoCancelamento(e.target.value)}
-          />
-          <AlertDialogFooter>
-            <AlertDialogCancel>Voltar</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={motivoDoCancelamento.trim().length < 5}
-              onClick={async () => {
-                if (!cancelando) return;
-                const { id: alvoId } = cancelando;
-                const motivo = motivoDoCancelamento.trim();
-                setCancelando(null);
-                const cancelou = await mover(alvoId, "cancelado");
-                if (cancelou) {
-                  // O motivo fica no rastro da OS (quem e quando já estão no histórico de status).
-                  const { error: erroLog } = await supabase.from("logs_auditoria").insert({
-                    entidade: "ordens_servico",
-                    entidade_id: alvoId,
-                    acao: "cancelamento",
-                    detalhes: { motivo },
-                  });
-                  if (erroLog) toast.warning("OS cancelada, mas o motivo não foi registrado.");
-                }
-              }}
-            >
-              Cancelar a OS
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <CancelarOsDialog
+        numero={cancelando?.numero ?? null}
+        aberto={!!cancelando}
+        onFechar={() => setCancelando(null)}
+        onConfirmar={async (motivo) => {
+          if (!cancelando) return;
+          const { id: alvoId } = cancelando;
+          setCancelando(null);
+          if (await mover(alvoId, "cancelado")) await registrarMotivoDoCancelamento(alvoId, motivo);
+        }}
+      />
+
+      {concluindo && (
+        <FinalizarOsDialog
+          osId={concluindo.id}
+          numero={concluindo.numero}
+          status={concluindo.status}
+          valorTotal={canSeePrices ? Number(concluindo.valor_total ?? 0) : null}
+          concluir
+          aberto
+          onFechar={() => setConcluindo(null)}
+        />
+      )}
     </div>
   );
 }

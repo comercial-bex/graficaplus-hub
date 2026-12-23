@@ -67,6 +67,8 @@ const CHAVES_DO_QUADRO = [
   ["painel-producao"],
   ["os-autorizacoes"],
   ["os-pedidos-ao-gestor"],
+  // A tela da OS (23/12/2026): as mesmas ações agora também são feitas de lá.
+  ["os"],
 ];
 
 function useInvalidarQuadro() {

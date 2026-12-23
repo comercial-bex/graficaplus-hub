@@ -1,9 +1,9 @@
 import { idsEstornados, situacaoDoEstorno, totalRecebido } from "@/domain/financeiro/pagamentos-validos";
 import { hojeBr } from "@/lib/hoje-br";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { STATUS, rotuloBloqueio, rotuloDe } from "@/domain/os/etapas";
+import { STATUS, itensDaRecusa, rotuloDe } from "@/domain/os/etapas";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { fromFinancialView } from "@/lib/supabase-financial-views";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,7 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ArrowLeft, Upload, Plus, CheckCircle2, FileDown, PackageMinus, Receipt, MoreHorizontal, CalendarClock, HandCoins, FastForward, RotateCcw } from "lucide-react";
+import { ArrowLeft, Upload, Plus, CheckCircle2, FileDown, PackageMinus, Receipt, MoreHorizontal, CalendarClock, HandCoins, FastForward, RotateCcw, Pencil, Ban } from "lucide-react";
 import { Dica } from "@/components/bex/Dica";
 import {
   DropdownMenu,
@@ -65,6 +65,10 @@ import { mensagemErro } from "@/lib/erros";
 import { NovaOsInterna } from "@/components/os/nova-os-interna";
 import { NotasFiscaisDaOs } from "@/components/os/notas-fiscais-da-os";
 import { FinalizarOsDialog } from "@/components/os/finalizar-os-dialog";
+import { EditarOsDialog } from "@/components/os/editar-os-dialog";
+import { CancelarOsDialog, registrarMotivoDoCancelamento } from "@/components/os/cancelar-os-dialog";
+import { OQueFaltaNaOs } from "@/components/os/trava-com-acao";
+import { parteDaOs, type ParteDaOs } from "@/domain/os/acao-da-trava";
 import { SaldoEmAberto } from "@/components/os/saldo-em-aberto";
 import { invalidarPainelDoCaixa } from "@/lib/invalidar-caixa";
 import { nomesDaEquipe } from "@/lib/api/equipe";
@@ -90,6 +94,11 @@ import { nomeSeguro } from "@/domain/portal/envio-de-arquivo";
 
 export const Route = createFileRoute("/_authenticated/os/$id")({
   head: () => ({ meta: [{ title: "OS — BEX PRINT OS" }] }),
+  // `ir`: a parte da OS onde a trava se resolve (ver domain/os/acao-da-trava).
+  validateSearch: (busca: Record<string, unknown>): { ir?: ParteDaOs } => {
+    const ir = parteDaOs(busca.ir);
+    return ir ? { ir } : {};
+  },
   component: OSDetailPage,
   errorComponent: ({ error }) => <div className="p-6 text-destructive">Erro: {(error as Error).message}</div>,
   notFoundComponent: () => <div className="p-6">OS não encontrada</div>,
@@ -199,7 +208,9 @@ function OSDetailPage() {
     }
   }
   const [baixaOpen, setBaixaOpen] = useState(false);
-  const [finalizarOpen, setFinalizarOpen] = useState(false);
+  const [finalizar, setFinalizar] = useState<null | "pedido" | "concluir">(null);
+  const [editarOpen, setEditarOpen] = useState(false);
+  const [cancelarOpen, setCancelarOpen] = useState(false);
   const [forcarOpen, setForcarOpen] = useState(false);
   const [refazerOpen, setRefazerOpen] = useState(false);
   // Venda, mostruário, uso interno ou reposição: só a venda tem nota fiscal e pode ser refeita.
@@ -231,52 +242,72 @@ function OSDetailPage() {
   // confere a mesma regra).
   const envioDoPdf = useEnviarPdfAoCliente({ tipo: "os", referenciaId: id, numero: os?.numero ?? "" });
 
-  async function updateStatus(novoStatus: string) {
-    const statusAnterior = os?.status;
+  async function updateStatus(novoStatus: string, motivoDoCancelamento?: string) {
+    // Concluir não tem volta e avisa o cliente; cancelar tira a OS do quadro. Nenhum dos dois sai num toque só.
     if (novoStatus === "concluido") {
-      const { data, error } = await (supabase.rpc as any)("fechar_os", { os_id: id });
-      if (error) return toast.error(mensagemErro(error));
-      const res = data as any;
-      if (res && res.fechada === false) {
-        // O mapa era uma cópia local, e as outras duas portas para o mesmo
-        // fato — o Kanban e o painel — mostravam o código cru. Agora é um só,
-        // em `domain/os/etapas`.
-        const bloqueios: string[] = Array.isArray(res.bloqueios) ? res.bloqueios : [];
-        toast.error("Não é possível fechar a OS", {
-          description: bloqueios.map((b) => `• ${rotuloBloqueio(b)}`).join("\n"),
-        });
-        qc.invalidateQueries({ queryKey: ["resultado-os", id] });
-        return;
-      }
-      toast.success("OS concluída — snapshot de resultado gerado e pesquisa de pós-venda agendada");
-    } else {
-      // A assinatura real é avancar_os_status(os_id, novo_status) — SEM prefixo
-      // p_ e sem justificativa. Esta tela mandava p_os_id/p_novo_status/
-      // p_justificativa, e o PostgREST não achava a função: trocar status pela
-      // tela da OS falhava sempre. O Kanban chamava certo; este ponto ficou
-      // para trás. tests/rpc-assinaturas guarda os dois lados agora.
-      const { error } = await (supabase.rpc as any)("avancar_os_status", {
-        os_id: id,
-        novo_status: novoStatus,
-      });
-      if (error) return toast.error(mensagemErro(error));
-      toast.success("Status atualizado");
+      setFinalizar("concluir");
+      return;
     }
-    await supabase.from("logs_auditoria").insert({
-      entidade: "ordens_servico", entidade_id: id, acao: novoStatus === "concluido" ? "fechamento_os" : "status_change",
-      detalhes: { anterior: statusAnterior, novo: novoStatus }, usuario_id: user?.id,
+    if (novoStatus === "cancelado" && !motivoDoCancelamento) {
+      setCancelarOpen(true);
+      return;
+    }
+    // A assinatura real é avancar_os_status(os_id, novo_status) — SEM prefixo
+    // p_ e sem justificativa. Esta tela mandava p_os_id/p_novo_status/
+    // p_justificativa, e o PostgREST não achava a função: trocar status pela
+    // tela da OS falhava sempre. O Kanban chamava certo; este ponto ficou
+    // para trás. tests/rpc-assinaturas guarda os dois lados agora.
+    const { error } = await (supabase.rpc as any)("avancar_os_status", {
+      os_id: id,
+      novo_status: novoStatus,
     });
+    if (error) {
+      const bruto = mensagemErro(error);
+      const faltas = itensDaRecusa(bruto);
+      if (!faltas) return toast.error(bruto);
+      return toast.error(`A OS ainda não vai para ${rotuloDe(novoStatus)}`, {
+        description: `Falta: ${faltas.join(" · ")}`,
+      });
+    }
+    // Quem gravou a trilha foi a própria função do banco.
+    if (motivoDoCancelamento) await registrarMotivoDoCancelamento(id, motivoDoCancelamento);
+    toast.success(novoStatus === "cancelado" ? "OS cancelada" : "Status atualizado");
     qc.invalidateQueries({ queryKey: ["os", id] });
     qc.invalidateQueries({ queryKey: ["os-materiais", id] });
     qc.invalidateQueries({ queryKey: ["historico-estoque", id] });
     qc.invalidateQueries({ queryKey: ["resultado-os", id] });
     qc.invalidateQueries({ queryKey: ["snapshot-os", id] });
+    qc.invalidateQueries({ queryKey: ["historico-os", id] });
   }
 
+  // Quem chega de uma trava ("Registrar o pagamento", "Definir o responsável") cai no lugar certo, não no topo.
+  const { ir } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [aba, setAba] = useState("resumo");
+  const carregada = !!os;
+  useEffect(() => {
+    if (!ir || !carregada) return;
+    if (ir === "editar") {
+      setEditarOpen(true);
+    } else {
+      const ehAba = ir === "itens" || ir === "arquivos" || ir === "financeiro";
+      if (ehAba) setAba(ir);
+      // Depois do desenho: a aba precisa existir e o diálogo que trouxe a pessoa precisa ter fechado.
+      setTimeout(() => {
+        document.getElementById(ehAba ? "os-abas" : `os-${ir}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 250);
+    }
+    void navigate({ search: {}, replace: true });
+  }, [ir, carregada, navigate]);
 
   if (isLoading) return <Carregando tela />;
   if (!os) return <div className="p-6">OS não encontrada</div>;
 
+  // A mesma regra de `editar_os` no banco: o prazo é combinado com o cliente, então quem só produz não muda.
+  const podeEditar =
+    hasPermission("os.update") &&
+    hasPermission("kanban.move") &&
+    !["concluido", "faturado", "cancelado"].includes(os.status);
   // Passar por cima das travas é só do admin (`os.status.override`), e OS concluída não volta de etapa.
   const podeForcarEtapa = hasPermission("os.status.override") && !["concluido", "faturado"].includes(os.status);
 
@@ -286,8 +317,20 @@ function OSDetailPage() {
         osId={id}
         numero={os.numero}
         valorTotal={canSeePrices ? Number(os.valor_total ?? 0) : null}
-        aberto={finalizarOpen}
-        onFechar={() => setFinalizarOpen(false)}
+        status={os.status}
+        concluir={finalizar === "concluir"}
+        aberto={finalizar !== null}
+        onFechar={() => setFinalizar(null)}
+      />
+      {podeEditar && <EditarOsDialog os={os} aberto={editarOpen} onFechar={() => setEditarOpen(false)} />}
+      <CancelarOsDialog
+        numero={os.numero}
+        aberto={cancelarOpen}
+        onFechar={() => setCancelarOpen(false)}
+        onConfirmar={(motivo) => {
+          setCancelarOpen(false);
+          void updateStatus("cancelado", motivo);
+        }}
       />
       {podeForcarEtapa && (
         <ForcarEtapaDialog
@@ -339,8 +382,13 @@ function OSDetailPage() {
             </Select>
             {/* Finalizar guiado: o que falta, o dinheiro e o aviso ao cliente (24/10/2026). */}
             {!["concluido", "faturado", "cancelado"].includes(os.status) && (
-              <Button onClick={() => setFinalizarOpen(true)} className="h-11 md:h-9">
+              <Button onClick={() => setFinalizar("pedido")} className="h-11 md:h-9">
                 <CheckCircle2 className="h-4 w-4 mr-1" /> Finalizar pedido
+              </Button>
+            )}
+            {podeEditar && (
+              <Button variant="outline" onClick={() => setEditarOpen(true)} className="h-11 md:h-9">
+                <Pencil className="h-4 w-4 mr-1" /> Editar
               </Button>
             )}
             {/* PDF Cliente é preço de venda: o vendedor precisa gerar. */}
@@ -437,6 +485,11 @@ function OSDetailPage() {
                     <FastForward className="h-4 w-4 mr-2" /> Forçar etapa
                   </DropdownMenuItem>
                 )}
+                {podeEditar && (
+                  <DropdownMenuItem className="py-3 text-destructive" onClick={() => setCancelarOpen(true)}>
+                    <Ban className="h-4 w-4 mr-2" /> Cancelar a OS
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -455,6 +508,9 @@ function OSDetailPage() {
         os={os}
         aoBaixarMaterial={podeBaixarEstoque && !os.estoque_baixado ? () => setBaixaOpen(true) : undefined}
       />
+
+      {/* O que falta para ela andar, com o botão de cada coisa (23/12/2026). */}
+      <OQueFaltaNaOs os={os} />
 
       {/* O motivo fica escrito na tela: a dica do chip não abre bem no celular e é pequena para ler. */}
       {os.fechamento_estimado && (
@@ -519,7 +575,7 @@ function OSDetailPage() {
 
       <SaldoEmAberto osId={id} />
 
-      <Tabs defaultValue="resumo">
+      <Tabs value={aba} onValueChange={setAba} id="os-abas" className="scroll-mt-20">
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="resumo">Resumo</TabsTrigger>
           <TabsTrigger value="itens">Itens</TabsTrigger>
@@ -540,13 +596,13 @@ function OSDetailPage() {
       <PDFHistoryCard tipo="os" referencia_id={id} />
 
       {/* Antes dos materiais: é a lista que decide se a OS pode fechar. */}
-      <TarefasDaOS osId={id} />
+      <div id="os-tarefas" className="scroll-mt-20"><TarefasDaOS osId={id} /></div>
 
       {/* Depois das tarefas: é o tempo de máquina que vira custo real. */}
-      <ApontamentoDaOS osId={id} />
+      <div id="os-producao" className="scroll-mt-20"><ApontamentoDaOS osId={id} /></div>
 
       {/* Depois da produção: é a conferência que libera o fechamento. */}
-      <QualidadeDaOS osId={id} />
+      <div id="os-qualidade" className="scroll-mt-20"><QualidadeDaOS osId={id} /></div>
 
       <MateriaisPrevistosCard osId={id} encerrada={["concluido", "faturado", "cancelado"].includes(os.status)} />
 
@@ -881,6 +937,7 @@ function ArquivosTab({ osId, userId }: { osId: string; userId?: string }) {
       toast.success(substituir ? "Nova versão enviada e versão anterior substituída" : "Arquivo enviado");
       setSubstituir(null);
       qc.invalidateQueries({ queryKey: ["arquivos-os", osId] });
+      void qc.invalidateQueries({ queryKey: ["kanban-bloqueios"] });
     } catch (err: any) {
       toast.error(mensagemErro(err));
     } finally {
@@ -893,6 +950,7 @@ function ArquivosTab({ osId, userId }: { osId: string; userId?: string }) {
     const { error } = await (supabase as any).from("arquivos").update({ status: "inativo", ativo: false }).eq("id", id);
     if (error) return toast.error(mensagemErro(error));
     qc.invalidateQueries({ queryKey: ["arquivos-os", osId] });
+    void qc.invalidateQueries({ queryKey: ["kanban-bloqueios"] });
     toast.success("Arquivo marcado como inativo");
   }
 
@@ -931,6 +989,7 @@ function ArquivosTab({ osId, userId }: { osId: string; userId?: string }) {
     setAprovar(null);
     setAprovacao({ canal: "sistema", cliente_contato_id: "sem-contato", observacao: "" });
     qc.invalidateQueries({ queryKey: ["arquivos-os", osId] });
+    void qc.invalidateQueries({ queryKey: ["kanban-bloqueios"] });
     qc.invalidateQueries({ queryKey: ["os", osId] });
     toast.success(
       decisao === "aprovado"
@@ -954,6 +1013,7 @@ function ArquivosTab({ osId, userId }: { osId: string; userId?: string }) {
       return toast.error("Seu perfil não pode marcar o arquivo como final. Peça a quem pode.");
     }
     qc.invalidateQueries({ queryKey: ["arquivos-os", osId] });
+    void qc.invalidateQueries({ queryKey: ["kanban-bloqueios"] });
     toast.success("Arquivo marcado como final de produção: é o que vai para a máquina.");
   }
 
@@ -1281,6 +1341,7 @@ function FinanceiroTab({ osId, userId, os, ehVenda }: { osId: string; userId?: s
     if (error) return toast.error(mensagemErro(error));
     setPag({ valor: "", data_vencimento: "", forma_pagamento: "" });
     qc.invalidateQueries({ queryKey: ["pag-os", osId] });
+    void qc.invalidateQueries({ queryKey: ["kanban-bloqueios"] });
   }
 
   // Lançar custo: o banco aceita de quem vê o financeiro (a mesma porta desta
@@ -1312,6 +1373,7 @@ function FinanceiroTab({ osId, userId, os, ehVenda }: { osId: string; userId?: s
     });
     if (error) return toast.error(mensagemErro(error));
     qc.invalidateQueries({ queryKey: ["pag-os", osId] });
+    void qc.invalidateQueries({ queryKey: ["kanban-bloqueios"] });
     invalidarPainelDoCaixa(qc);
   }
 

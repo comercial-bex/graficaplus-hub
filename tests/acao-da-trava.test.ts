@@ -8,7 +8,7 @@ describe("acaoDaTrava (diálogo Finalizar o pedido)", () => {
   it("quem não é gestor (inclusive o admin sem o papel) só pode pedir ao gestor", () => {
     expect(acaoDaTrava("atendimento_nao_validado", false)).toBe("pedir_validacao_ao_gestor");
   });
-  it("as outras travas não ganham botão (arte, arquivo final, pagamento, material)", () => {
+  it("as outras travas não passam por aqui: a saída delas é `saidaDaTrava`", () => {
     for (const codigo of ["arte_nao_aprovada", "sem_arquivo_final", "sem_pagamento", "material_insuficiente", "sem_responsavel"]) {
       expect(acaoDaTrava(codigo, true)).toBeNull();
       expect(acaoDaTrava(codigo, false)).toBeNull();

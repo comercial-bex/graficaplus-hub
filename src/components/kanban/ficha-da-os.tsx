@@ -60,6 +60,7 @@ import { MaquinaDaOs } from "@/components/kanban/maquina-da-os";
 import { LinhaDoTempoDaOs } from "@/components/kanban/linha-do-tempo-da-os";
 import { comQuem, quemFazAgora } from "@/domain/os/quem-faz-agora";
 import { identidadeDaMaquina } from "@/domain/producao/identidade-da-maquina";
+import type { ParteDaOs } from "@/domain/os/acao-da-trava";
 import { ehGestor, primeiroNome } from "@/domain/os/equipe-da-producao";
 import { useAuth } from "@/lib/auth-context";
 import { FichaDoTrofeuDaOs } from "@/components/trofeus/ficha-do-trofeu";
@@ -161,7 +162,8 @@ export function FichaDaOs({
   const [aceiteAberto, setAceiteAberto] = useState(false);
   const [validarAberto, setValidarAberto] = useState(false);
   const [operadorAberto, setOperadorAberto] = useState(false);
-  const { roles, user } = useAuth();
+  const { roles, user, hasPermission } = useAuth();
+  const podeEditar = hasPermission("os.update") && hasPermission("kanban.move");
   const gestor = ehGestor(roles);
   // Quem faz o próximo passo (15/11/2026): os pedidos ao gestor e os nomes da equipe.
   const pedidosAoGestor = usePedidosAoGestor();
@@ -565,6 +567,7 @@ export function FichaDaOs({
                 )}
                 {semDefinir.length > 0 && <p className="text-muted-foreground">Ainda sem {emFrase(semDefinir)}.</p>}
                 {podeTrocarOperador && <TrocarOperador os={os} />}
+                {podeEditar && <IrPara osId={os.id} parte="editar" rotulo="Editar título, prazo e prioridade" onFechar={onFechar} />}
               </div>
               <div className="mt-2">
                 <AutorizacoesDaOs osId={os.id} />
@@ -648,6 +651,8 @@ function AcaoDaPendencia({
   /** Só o gestor: valida o atendimento e libera saldo devedor e margem (o admin só acompanha). */
   gestor: boolean;
 }) {
+  const { canSeeFinancials: verFinanceiro, hasPermission } = useAuth();
+  const podeTrocarResponsavel = hasPermission("os.assign") && hasPermission("os.update");
   switch (codigo) {
     case "atendimento_nao_validado":
       return gestor ? (
@@ -671,7 +676,11 @@ function AcaoDaPendencia({
       // Cliente que vai ficar devendo: só o gestor libera (14/11/2026).
       return (
         <div className="flex flex-wrap items-start gap-2">
-          <IrPara osId={osId} rotulo="Registrar na OS" onFechar={onFechar} />
+          {verFinanceiro ? (
+            <IrPara osId={osId} parte="financeiro" rotulo="Registrar o pagamento" onFechar={onFechar} />
+          ) : (
+            <Pedir texto="Peça ao financeiro para registrar o pagamento." />
+          )}
           {gestor ? (
             <AutorizarSaldoDevedor osId={osId} />
           ) : (
@@ -683,7 +692,7 @@ function AcaoDaPendencia({
       // Margem abaixo do mínimo: revisar o preço na OS, ou o gestor libera (14/11/2026).
       return (
         <div className="flex flex-wrap items-start gap-2">
-          <IrPara osId={osId} rotulo="Revisar o preço" onFechar={onFechar} />
+          <IrPara osId={osId} parte="itens" rotulo="Revisar o preço" onFechar={onFechar} />
           {gestor ? (
             <AutorizarMargemBaixa osId={osId} />
           ) : (
@@ -692,7 +701,11 @@ function AcaoDaPendencia({
         </div>
       );
     case "sem_responsavel":
-      return <IrPara osId={osId} rotulo="Definir na OS" onFechar={onFechar} />;
+      return podeTrocarResponsavel ? (
+        <IrPara osId={osId} parte="editar" rotulo="Definir o responsável" onFechar={onFechar} />
+      ) : (
+        <Pedir texto="Peça ao gestor para definir o responsável." />
+      );
     case "material_insuficiente":
       return (
         <Button asChild variant="outline" size="sm">
@@ -710,10 +723,20 @@ function Pedir({ texto }: { texto: string }) {
   return <p className="text-xs italic text-muted-foreground">{texto}</p>;
 }
 
-function IrPara({ osId, rotulo, onFechar }: { osId: string; rotulo: string; onFechar: () => void }) {
+function IrPara({
+  osId,
+  parte,
+  rotulo,
+  onFechar,
+}: {
+  osId: string;
+  parte: ParteDaOs;
+  rotulo: string;
+  onFechar: () => void;
+}) {
   return (
     <Button asChild variant="outline" size="sm">
-      <Link to="/os/$id" params={{ id: osId }} onClick={onFechar}>
+      <Link to="/os/$id" params={{ id: osId }} search={{ ir: parte }} onClick={onFechar}>
         {rotulo}
       </Link>
     </Button>
