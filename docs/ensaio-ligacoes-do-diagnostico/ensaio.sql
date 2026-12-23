@@ -42,6 +42,11 @@ SELECT t_ok((SELECT count(*) = 2 FROM eventos_negocio WHERE tipo = 'lead_ligado_
 SELECT marcar_lead_perdido(t_id(22), 'achou caro');
 SELECT t_ok((SELECT status = 'perdido' AND cliente_id = t_id(12) FROM leads WHERE id = t_id(22)), 'contato ligado pelo telefone pode ser perdido');
 SELECT t_recusa($$SELECT marcar_lead_perdido(t_id(21), 'x')$$, 'já virou cliente');
+SELECT t_ok((converter_lead_em_cliente(t_id(22), '{}', true) ->> 'idempotent')::boolean, 'perdido não é convertido');
+INSERT INTO leads (id, nome, status, etapa, telefone_normalizado, cliente_id) VALUES (t_id(28), 'dora', 'em_atendimento', 'em_atendimento', '96911111111', t_id(12));
+SELECT t_ok((SELECT r ->> 'orcamento_id' IS NOT NULL AND (r ->> 'cliente_id')::uuid = t_id(12) FROM (SELECT converter_lead_em_cliente(t_id(28), '{}', true) r) x), 'contato ligado e aberto abre o orçamento do cliente ligado');
+SELECT t_ok((SELECT l.status = 'ganho' AND (SELECT count(*) FROM orcamentos o WHERE o.lead_id = l.id AND o.cliente_id = t_id(12)) = 1 FROM leads l WHERE id = t_id(28)) AND (SELECT count(*) = 6 FROM clientes), 'vira ganho sem cadastro novo');
+SELECT t_ok((converter_lead_em_cliente(t_id(28), '{}', true) ->> 'idempotent')::boolean, 'converter de novo não abre outro');
 SELECT t_sou('a3'); SELECT t_recusa($$SELECT * FROM leads_que_ja_sao_clientes()$$, 'Permissão'); SELECT t_recusa($$SELECT ligar_lead_ao_cliente(t_id(22), t_id(12))$$, 'Permissão');
 
 -- data real de saída

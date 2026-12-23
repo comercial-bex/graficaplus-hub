@@ -513,7 +513,7 @@ function LeadsPage() {
                                   </SelectContent>
                                 </Select>
                               )}
-                              {podeConverter && !l.cliente_id && (
+                              {podeConverter && (
                                 <Button
                                   size="sm"
                                   onClick={() => {
