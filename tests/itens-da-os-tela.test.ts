@@ -151,9 +151,9 @@ describe("elo 3: a aba desenhada", () => {
   );
 
   it("o financeiro, que não mexe em item, continua vendo o valor de cada um", () => {
-    const html = desenhar(false, "financeiro");
-    expect(html).toContain("R$ 180.00");
-    expect(html).toContain("R$ 220.00");
+    const html = desenhar(false, "financeiro").replace(/\u00a0/g, " ");
+    expect(html).toContain("R$ 180,00");
+    expect(html).toContain("R$ 220,00");
   });
 
   it("o operador não vê valor nenhum", () => {

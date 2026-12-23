@@ -490,7 +490,7 @@ function ContasBancariasPage() {
                     {t.origem}
                   </TableCell>
                   <TableCell
-                    className={`text-right font-bold tabular-nums ${
+                    className={`whitespace-nowrap text-right font-bold tabular-nums ${
                       t.tipo === "credito"
                         ? "text-[color:var(--bex-amber)]"
                         : "text-[color:var(--bex-magenta)]"

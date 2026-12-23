@@ -53,6 +53,8 @@ export const Route = createFileRoute("/_authenticated/financeiro")({
   component: FinanceiroPage,
 });
 
+const dinheiro = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const dataBR = (d: string) => d.slice(0, 10).split("-").reverse().join("/");
 const statusVariant: Record<string, any> = {
   pago: "default",
   pendente: "outline",
@@ -313,7 +315,7 @@ function FinanceiroPage() {
             <CardTitle className="text-sm text-muted-foreground">Recebido</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">R$ {recebido.toFixed(2)}</div>
+            <div className="text-2xl font-bold text-green-600">{dinheiro(recebido)}</div>
           </CardContent>
         </Card>
         <Card>
@@ -321,7 +323,7 @@ function FinanceiroPage() {
             <CardTitle className="text-sm text-muted-foreground">A receber</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">R$ {totalPendente.toFixed(2)}</div>
+            <div className="text-2xl font-bold">{dinheiro(totalPendente)}</div>
           </CardContent>
         </Card>
         <Card>
@@ -329,7 +331,7 @@ function FinanceiroPage() {
             <CardTitle className="text-sm text-muted-foreground">Atrasado</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-destructive">R$ {totalAtrasado.toFixed(2)}</div>
+            <div className="text-2xl font-bold text-destructive">{dinheiro(totalAtrasado)}</div>
           </CardContent>
         </Card>
       </div>
@@ -383,11 +385,11 @@ function FinanceiroPage() {
                         {p.ordens_servico?.clientes?.nome}
                       </LinkDoRegistro>
                     </TableCell>
-                    <TableCell>R$ {Number(p.valor).toFixed(2)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{dinheiro(Number(p.valor))}</TableCell>
                     <TableCell>
                       {p.parcela}/{p.total_parcelas}
                     </TableCell>
-                    <TableCell>{p.data_vencimento ?? "—"}</TableCell>
+                    <TableCell>{p.data_vencimento ? dataBR(p.data_vencimento) : "—"}</TableCell>
                     <TableCell>
                       <Badge variant={statusVariant[status] ?? "outline"}>{status}</Badge>
                     </TableCell>

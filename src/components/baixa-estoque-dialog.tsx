@@ -28,6 +28,8 @@ import {
 } from "@/lib/estoque-baixa";
 import { AVISO_GRANDE } from "@/domain/os/materiais-da-os";
 
+const quantidade = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+
 export function BaixaEstoqueDialog({
   open,
   onOpenChange,
@@ -161,7 +163,7 @@ export function BaixaEstoqueDialog({
                         {l.medido && <div className="mt-1 text-xs text-foreground">{l.medido}</div>}
                       </TableCell>
                       <TableCell className="text-right font-mono text-sm">
-                        {l.estoque_atual} {l.unidade}
+                        {quantidade(l.estoque_atual)} {l.unidade}
                       </TableCell>
                       <TableCell className="text-right">
                         <Input
@@ -182,7 +184,7 @@ export function BaixaEstoqueDialog({
                             : "text-muted-foreground"
                         }`}
                       >
-                        {l.restante.toFixed(2)} {l.unidade}
+                        {quantidade(l.restante)} {l.unidade}
                       </TableCell>
                       <TableCell>
                         {status === "bloqueio" && (
