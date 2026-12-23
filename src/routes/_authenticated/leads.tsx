@@ -44,6 +44,11 @@ import { DicaIcone } from "@/components/bex/Dica";
 import { dicaTela } from "@/lib/dicas";
 import { Carregando } from "@/components/bex/Carregando";
 import { ORIGENS } from "@/domain/crm/origens";
+import { contarFilas, diaDaAcao, filaDoLead, filtrarPorFila, type Fila } from "@/domain/crm/proxima-acao";
+import { JaSaoClientes } from "@/components/leads/ja-sao-clientes";
+import { ProximaAcaoDialog } from "@/components/leads/proxima-acao-dialog";
+import { GrupoDeChips } from "@/components/financeiro/lista-financeira";
+import { hojeBr } from "@/lib/hoje-br";
 import { paisDoTelefone } from "@/domain/clientes/paises";
 import { CampoDeTelefoneInternacional } from "@/components/bex/CampoDeTelefoneInternacional";
 import { SeloParceiro } from "@/components/crm/selo-parceiro";
@@ -112,6 +117,8 @@ function LeadsPage() {
   const [comOrcamento, setComOrcamento] = useState(true);
   const [perder, setPerder] = useState<any | null>(null);
   const [motivo, setMotivo] = useState("");
+  const [fila, setFila] = useState<Fila>("todos");
+  const [marcando, setMarcando] = useState<any | null>(null);
 
   const { data: leads = [], isLoading } = useQuery({
     queryKey: ["leads"],
@@ -229,6 +236,10 @@ function LeadsPage() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
+
+  const hoje = hojeBr();
+  const filas = contarFilas(leads, hoje);
+  const daFila = filtrarPorFila(leads as any[], fila, hoje);
 
   const campo = (k: keyof typeof vazio, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -353,9 +364,22 @@ function LeadsPage() {
         </Card>
       )}
 
+      {podeConverter && <JaSaoClientes leads={leads as any[]} />}
+
       <Card>
-        <CardHeader>
+        <CardHeader className="space-y-3">
           <CardTitle>Leads recentes</CardTitle>
+          <GrupoDeChips
+            rotulo="Próxima ação"
+            opcoes={[
+              { id: "todos" as Fila, rotulo: "Todos", quantidade: filas.todos },
+              { id: "atrasada" as Fila, rotulo: "Atrasada", quantidade: filas.atrasada },
+              { id: "hoje" as Fila, rotulo: "Para hoje", quantidade: filas.hoje },
+              { id: "sem_acao" as Fila, rotulo: "Sem próxima ação", quantidade: filas.sem_acao },
+            ]}
+            valor={fila}
+            onChange={setFila}
+          />
         </CardHeader>
         <CardContent className="p-0 sm:p-6 sm:pt-0">
           {isLoading ? (
@@ -364,6 +388,8 @@ function LeadsPage() {
             <div className="p-6 text-sm text-muted-foreground">
               Nenhum lead cadastrado ainda.
             </div>
+          ) : daFila.length === 0 ? (
+            <div className="p-6 text-sm text-muted-foreground">Nenhum lead nesta fila.</div>
           ) : (
             <div className="overflow-x-auto">
               <Table>
@@ -375,12 +401,15 @@ function LeadsPage() {
                     <TableHead>Interesse</TableHead>
                     <TableHead className="text-right">Potencial</TableHead>
                     <TableHead>Estágio</TableHead>
+                    <TableHead>Próxima ação</TableHead>
                     <TableHead>Ações</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {leads.map((l: any) => {
-                    const fechado = !!l.cliente_id || l.status === "perdido";
+                  {daFila.map((l: any) => {
+                    // Ligado a um cliente que já existia, o contato continua aberto até virar ganho ou perdido.
+                    const fechado = l.status === "ganho" || l.status === "perdido";
+                    const situacao = filaDoLead(l, hoje);
                     return (
                       <TableRow key={l.id}>
                         <TableCell className={ehLeadParceiro(l.tipo) ? "border-l-4 border-l-lead-parceiro" : undefined}>
@@ -443,10 +472,27 @@ function LeadsPage() {
                             </div>
                           )}
                         </TableCell>
+                        <TableCell className="text-sm">
+                          {situacao === null ? (
+                            <span className="text-muted-foreground">—</span>
+                          ) : podeEditar ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-auto min-h-9 max-w-[14rem] justify-start whitespace-normal px-2 text-left"
+                              aria-label={`Próxima ação de ${l.nome}`}
+                              onClick={() => setMarcando(l)}
+                            >
+                              <AcaoDoLead lead={l} atrasada={situacao === "atrasada"} />
+                            </Button>
+                          ) : (
+                            <AcaoDoLead lead={l} atrasada={situacao === "atrasada"} />
+                          )}
+                        </TableCell>
                         <TableCell>
                           {fechado ? (
                             <span className="text-xs text-muted-foreground">
-                              {l.cliente_id ? "virou cliente" : "encerrado"}
+                              {l.status === "ganho" ? "virou cliente" : "encerrado"}
                             </span>
                           ) : (
                             <div className="flex flex-wrap items-center gap-2">
@@ -467,7 +513,7 @@ function LeadsPage() {
                                   </SelectContent>
                                 </Select>
                               )}
-                              {podeConverter && (
+                              {podeConverter && !l.cliente_id && (
                                 <Button
                                   size="sm"
                                   onClick={() => {
@@ -505,6 +551,8 @@ function LeadsPage() {
           )}
         </CardContent>
       </Card>
+
+      {marcando && <ProximaAcaoDialog key={marcando.id} lead={marcando} onFechar={() => setMarcando(null)} />}
 
       <Dialog open={!!converter} onOpenChange={(o) => !o && setConverter(null)}>
         <DialogContent>
@@ -576,5 +624,19 @@ function LeadsPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function AcaoDoLead({ lead, atrasada }: { lead: { proxima_acao?: string | null; proxima_acao_em?: string | null }; atrasada: boolean }) {
+  const dia = diaDaAcao(lead.proxima_acao_em);
+  if (!lead.proxima_acao || !dia) return <span className="text-muted-foreground">Marcar</span>;
+  return (
+    <span>
+      {lead.proxima_acao}
+      <span className={`block text-xs ${atrasada ? "font-semibold text-destructive" : "text-muted-foreground"}`}>
+        {atrasada ? "atrasada, era " : ""}
+        {new Date(`${dia}T12:00:00`).toLocaleDateString("pt-BR")}
+      </span>
+    </span>
   );
 }

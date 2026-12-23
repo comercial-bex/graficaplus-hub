@@ -29,7 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ArrowLeft, Upload, Plus, CheckCircle2, FileDown, PackageMinus, Receipt, MoreHorizontal, CalendarClock, HandCoins, FastForward } from "lucide-react";
+import { ArrowLeft, Upload, Plus, CheckCircle2, FileDown, PackageMinus, Receipt, MoreHorizontal, CalendarClock, HandCoins, FastForward, RotateCcw } from "lucide-react";
 import { Dica } from "@/components/bex/Dica";
 import {
   DropdownMenu,
@@ -62,6 +62,8 @@ import { StatusChip } from "@/components/bex/StatusChip";
 import { KpiCard } from "@/components/bex/KpiCard";
 import { Clock, Package, Factory as FactoryIcon, DollarSign, AlertTriangle } from "lucide-react";
 import { mensagemErro } from "@/lib/erros";
+import { NovaOsInterna } from "@/components/os/nova-os-interna";
+import { NotasFiscaisDaOs } from "@/components/os/notas-fiscais-da-os";
 import { FinalizarOsDialog } from "@/components/os/finalizar-os-dialog";
 import { SaldoEmAberto } from "@/components/os/saldo-em-aberto";
 import { invalidarPainelDoCaixa } from "@/lib/invalidar-caixa";
@@ -188,6 +190,16 @@ function OSDetailPage() {
   const [baixaOpen, setBaixaOpen] = useState(false);
   const [finalizarOpen, setFinalizarOpen] = useState(false);
   const [forcarOpen, setForcarOpen] = useState(false);
+  const [refazerOpen, setRefazerOpen] = useState(false);
+  // Venda, mostruário, uso interno ou reposição: só a venda tem nota fiscal e pode ser refeita.
+  const { data: finalidade = null } = useQuery({
+    queryKey: ["os-finalidade", id],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("os_finalidade_v").select("finalidade").eq("id", id).maybeSingle();
+      if (error) throw error;
+      return (data?.finalidade ?? null) as string | null;
+    },
+  });
 
   const { data: os, isLoading } = useQuery({
     queryKey: ["os", id, nivelDeVisao],
@@ -397,6 +409,11 @@ function OSDetailPage() {
                     {os.estoque_baixado ? "Estoque baixado" : "Baixar estoque"}
                   </DropdownMenuItem>
                 )}
+                {finalidade === "venda" && (
+                  <DropdownMenuItem className="py-3" onClick={() => setRefazerOpen(true)}>
+                    <RotateCcw className="h-4 w-4 mr-2" /> Refazer (reposição)
+                  </DropdownMenuItem>
+                )}
                 {podePedirReembolso && (
                   <DropdownMenuItem className="py-3" asChild>
                     <Link to="/meus-reembolsos" search={{ os: id }}>
@@ -414,6 +431,13 @@ function OSDetailPage() {
           </div>
         }
       />
+
+      {refazerOpen && (
+        <NovaOsInterna
+          refazer={{ id, numero: Number(os.numero), titulo: os.titulo ?? "" }}
+          onFechar={() => setRefazerOpen(false)}
+        />
+      )}
 
       {/* O toque de quem está na oficina fica no alto, antes de qualquer leitura. */}
       <ApontamentoDeUmToque os={os} />
@@ -496,7 +520,7 @@ function OSDetailPage() {
         <TabsContent value="arquivos"><ArquivosTab osId={id} userId={user?.id} /></TabsContent>
         <TabsContent value="tarefas"><TarefasTab osId={id} userId={user?.id} /></TabsContent>
         <TabsContent value="historico"><HistoricoTab osId={id} /></TabsContent>
-        {canSeeFinancials && <TabsContent value="financeiro"><FinanceiroTab osId={id} userId={user?.id} os={os} /></TabsContent>}
+        {canSeeFinancials && <TabsContent value="financeiro"><FinanceiroTab osId={id} userId={user?.id} os={os} ehVenda={finalidade === "venda"} /></TabsContent>}
       </Tabs>
 
       <PDFHistoryCard tipo="os" referencia_id={id} />
@@ -1192,7 +1216,7 @@ function HistoricoTab({ osId }: { osId: string }) {
   );
 }
 
-function FinanceiroTab({ osId, userId, os }: { osId: string; userId?: string; os: any }) {
+function FinanceiroTab({ osId, userId, os, ehVenda }: { osId: string; userId?: string; os: any; ehVenda: boolean }) {
   const qc = useQueryClient();
   const { hasPermission } = useAuth();
   // A aba abre para quem vê o financeiro; lançar pagamento pede
@@ -1286,6 +1310,7 @@ function FinanceiroTab({ osId, userId, os }: { osId: string; userId?: string; os
 
   return (
     <div className="space-y-4">
+      {ehVenda && <NotasFiscaisDaOs osId={osId} valorDaOs={Number(os?.valor_total ?? 0)} />}
       <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center justify-between">

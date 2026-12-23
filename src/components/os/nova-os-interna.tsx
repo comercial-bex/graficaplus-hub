@@ -50,12 +50,20 @@ const VAZIO = {
  * material previsto e reservado e a máquina agendada; não gera cobrança, aviso
  * nem pós-venda.
  */
-export function NovaOsInterna() {
+export function NovaOsInterna({ refazer, onFechar }: { refazer?: { id: string; numero: number; titulo: string }; onFechar?: () => void } = {}) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { nivelDeVisao } = useAuth();
-  const [aberto, setAberto] = useState(false);
-  const [form, setForm] = useState({ ...VAZIO });
+  const [aberto, setAbertoInterno] = useState(!!refazer);
+  const setAberto = (v: boolean) => {
+    setAbertoInterno(v);
+    if (!v) onFechar?.();
+  };
+  // Aberta pelo "Refazer" de uma OS: já nasce reposição ligada a ela.
+  const [form, setForm] = useState({
+    ...VAZIO,
+    ...(refazer && { finalidade: "reposicao" as const, titulo: `Refazer OS #${refazer.numero} · ${refazer.titulo}`, os_origem: refazer.id }),
+  });
   const [gravando, setGravando] = useState(false);
   const gravandoRef = useRef(false);
 
@@ -132,14 +140,16 @@ export function NovaOsInterna() {
 
   return (
     <Dialog open={aberto} onOpenChange={(v) => !gravando && setAberto(v)}>
-      <DialogTrigger asChild>
-        <Button variant="outline" className="h-11 px-5 md:h-9 md:px-4">
-          <Store className="mr-2 h-4 w-4" /> OS interna
-        </Button>
-      </DialogTrigger>
+      {!refazer && (
+        <DialogTrigger asChild>
+          <Button variant="outline" className="h-11 px-5 md:h-9 md:px-4">
+            <Store className="mr-2 h-4 w-4" /> OS interna
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Nova OS interna</DialogTitle>
+          <DialogTitle>{refazer ? `Refazer a OS #${refazer.numero}` : "Nova OS interna"}</DialogTitle>
           <DialogDescription>{EXPLICA[form.finalidade]} Não gera cobrança, aviso ao cliente nem pesquisa de pós-venda.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -210,6 +220,11 @@ export function NovaOsInterna() {
                   <SelectValue placeholder={origens.isPending ? "Carregando…" : "Escolha a OS"} />
                 </SelectTrigger>
                 <SelectContent>
+                  {refazer && !(origens.data ?? []).some((o) => o.id === refazer.id) && (
+                    <SelectItem value={refazer.id}>
+                      #{refazer.numero} · {refazer.titulo}
+                    </SelectItem>
+                  )}
                   {(origens.data ?? []).map((o) => (
                     <SelectItem key={o.id} value={o.id}>
                       #{o.numero} · {o.titulo}
