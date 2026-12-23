@@ -5,7 +5,7 @@
  * e metade da taxa do cartão, tudo lido de custos_tabela. A tela NUNCA digita percentual: ela só recebe o custo real
  * pronto e faz as contas que dependem do preço de balcão, que pode ser o do cadastro ou o que a pessoa está digitando.
  *
- *   margem líquida = (balcão menos custo real) dividido pelo balcão
+ *   margem líquida = 1 menos a taxa sobre a venda menos (custo de produção dividido pelo balcão)
  *   vezes o custo  = balcão dividido pelo custo real, com uma casa decimal
  *   regra de três  = 3 vezes o custo real, arredondada em centavos
  *
@@ -15,6 +15,7 @@ import { fraseDaVelocidade } from "../maquinas/velocidade-de-calculo";
 import {
   leituraDoMinimo,
   ROTULO_DA_TRAVA,
+  taxaSobreAVenda,
   type TaxasDeVenda,
   type TravaDoMinimo,
 } from "./preco-minimo";
@@ -152,12 +153,28 @@ export function mensagemDoPrecoMinimoAusente(mensagem: string): string | null {
     : null;
 }
 
+/**
+ * O custo real é o PREÇO DE EMPATE: custo de produção dividido por (1 menos a taxa sobre a venda). Imposto e cartão são
+ * porcentagem do preço cobrado, então crescem com ele. Até 23/12/2026 a margem usava (preço − custo real) ÷ preço, que
+ * cobra a taxa só sobre o empate e mostrava de 2 a 6 pontos a mais do que sobra.
+ */
+export function taxaSobreAVendaDoCusto(real: CustoRealDoProduto | null | undefined): number {
+  if (real?.custo_producao == null || real.custo_real == null) return 0;
+  if (!(real.custo_producao > 0) || !(real.custo_real > 0)) return 0;
+  return Math.min(Math.max(1 - real.custo_producao / real.custo_real, 0), 0.99);
+}
+
 const centavos = (n: number) => Math.round(n * 100) / 100;
 const umaCasa = (n: number) => Math.round(n * 10) / 10;
 
-export function margemLiquida(preco: number | null, custoReal: number | null): number | null {
+/** (1 − taxa) × (preço − custo real) ÷ preço, que é o mesmo que 1 − taxa − custo de produção ÷ preço. */
+export function margemLiquida(
+  preco: number | null,
+  custoReal: number | null,
+  taxa = 0,
+): number | null {
   if (preco == null || custoReal == null || !(preco > 0) || !(custoReal > 0)) return null;
-  return Math.round(((preco - custoReal) / preco) * 1000) / 10;
+  return Math.round((1 - taxa) * ((preco - custoReal) / preco) * 1000) / 10;
 }
 
 export function vezesOCusto(preco: number | null, custoReal: number | null): number | null {
@@ -230,11 +247,16 @@ export type LeituraReal = {
 };
 
 export function leituraReal(
-  l: { real?: CustoRealDoProduto | null; margem_minima: number | null },
+  l: {
+    real?: CustoRealDoProduto | null;
+    margem_minima: number | null;
+    taxas?: TaxasDeVenda | null;
+  },
   preco: number | null,
 ): LeituraReal {
   const custoReal = l.real?.custo_real != null && l.real.custo_real > 0 ? l.real.custo_real : null;
-  const margem = margemLiquida(preco, custoReal);
+  const taxa = taxaSobreAVenda(l.taxas ?? null) ?? taxaSobreAVendaDoCusto(l.real);
+  const margem = margemLiquida(preco, custoReal, taxa);
   const regra = regraDeTres(custoReal);
   return {
     semCustoReal: custoReal == null,
@@ -382,7 +404,7 @@ export function avisosDoProduto(l: EntradaDeAvisos, preco: number | null): Aviso
     a.push({
       codigo: "margem_liquida_abaixo_do_minimo",
       gravidade: "media",
-      frase: `A margem líquida está abaixo do mínimo de ${pt(l.margem_minima)} por cento do produto. Nessa margem o imposto e o cartão já estão dentro do custo real.`,
+      frase: `A margem líquida está abaixo do mínimo de ${pt(l.margem_minima)} por cento do produto. Nessa margem o imposto e o cartão já foram descontados do preço.`,
     });
   }
   if (

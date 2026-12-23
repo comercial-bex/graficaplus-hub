@@ -85,6 +85,8 @@ import { custoDasFormulas, formulasParaGravar, materiaisPorFormula, medidasDoIte
 import { AVISO_FORMULAS_FALTANDO, copiaDaCobranca, copiaDoItem, formulasParaCopiar } from "@/domain/orcamentos/copia-de-item";
 import { custoDosTerceirizados } from "@/domain/orcamentos/terceirizados";
 import { camposDoCustoNaEdicao, camposDoCustoNoItemNovo, contaDoCustoDoItem, itemGravadoDe, type CustoDigitado, type ItemGravado } from "@/domain/orcamentos/custo-do-item";
+import { custoDaPecaParaMargem, margemDoItem, margemDoOrcamento } from "@/domain/orcamentos/margem-de-producao";
+import { useCustoDeProducao } from "@/components/orcamento/use-custo-de-producao";
 import { CampoDoCustoDoItem } from "@/components/orcamento/campo-do-custo-do-item";
 import { fraseDoPrecoEspecial, precoDoProdutoNoItem } from "@/domain/precos/preco-especial-do-cliente";
 import {
@@ -149,6 +151,7 @@ import { StatusChip } from "@/components/bex/StatusChip";
 import { bloqueioDeAreaSemPreco } from "@/domain/orcamentos/trava-de-area-sem-preco";
 import {
   areaCobrada,
+  areaDaPeca,
   areaUnitaria,
   custoM2Implicito,
   descreverMetragem,
@@ -345,6 +348,8 @@ function OrcamentoDetailPage() {
   // Desconto é preço: quem não vê preço nem pergunta (o banco recusaria).
   const desconto = useDescontoDoOrcamento(id, canSeePrices);
   const descontoPendente = desconto.data?.pendente === true;
+  // Custo de produção do produto em edição, para a margem do item (só quem vê o financeiro).
+  const { data: custoDeProducao } = useCustoDeProducao(form.produto_id, canSeeFinancials);
 
   const { data: orc, isLoading } = useQuery({
     queryKey: ["orcamento", id, nivelDeVisao],
@@ -705,10 +710,13 @@ function OrcamentoDetailPage() {
   });
   const custoUnitarioForm = custo.unitario;
   // A margem na hora conta o material por fórmula junto: é o que o banco vai somar ao custo do item.
-  const margemItem =
-    valorUnitarioEfetivo > 0
-      ? ((valorUnitarioEfetivo - custoUnitarioForm - (custoFormulasForm?.total ?? 0) - terceirizadosForm.total) / valorUnitarioEfetivo) * 100
-      : null;
+  // O custo aqui é o de produção, o mesmo do preço mínimo; sem ele (banco sem a função) sobra o só material.
+  const custoDaMargem = custoDaPecaParaMargem({
+    custoUnitario: custoUnitarioForm, origem: custo.origem, producao: custoDeProducao ?? null,
+    areaPorPeca: vendidoPorArea && ehUnidadeDeArea(produtoDoForm?.unidade) ? areaDaPeca(dimensoesForm, form.area_minima) : null,
+  });
+  const custoDaMargemComTudo = custoDaMargem + (custoFormulasForm?.total ?? 0) + terceirizadosForm.total;
+  const margemItem = margemDoItem(valorUnitarioEfetivo, custoDaMargemComTudo, custoDeProducao?.taxa ?? 0);
   const margemMinimaItem = form.margem_minima ?? null;
   const margemAbaixoDoMinimo =
     margemItem !== null && margemMinimaItem !== null && margemItem < margemMinimaItem;
@@ -1525,10 +1533,9 @@ function OrcamentoDetailPage() {
   if (isLoading) return <Carregando tela />;
   if (!orc) return <div className="p-6">Orçamento não encontrado</div>;
 
-  const margem =
-    canSeeFinancials && Number(orc.valor_total) > 0
-      ? ((Number(orc.valor_total) - Number(orc.custo_estimado)) / Number(orc.valor_total)) * 100
-      : null;
+  const contaDaMargem = canSeeFinancials
+    ? margemDoOrcamento(Number(orc.valor_total), Number(orc.custo_estimado), desconto.data)
+    : null;
   const fechado = orc.status === "convertido" || !!orc.os_id;
   const podeMexer = podeEditar && !fechado;
   // Orçamento ainda sem itens: a janela "Novo item" abre sozinha uma vez.
@@ -2200,7 +2207,7 @@ function OrcamentoDetailPage() {
                         {/* Com medida, a conta da margem à vista: preço e custo da MESMA peça. */}
                         {custoPorArea && (
                           <span className="text-muted-foreground" data-custo-da-peca="">
-                            · peça: {brl(valorUnitarioEfetivo)} de preço, {brl(custoUnitarioForm)} de custo
+                            · peça: {brl(valorUnitarioEfetivo)} de preço, {brl(custoDaMargem)} de custo de produção
                           </span>
                         )}
                         {margemAbaixoDoMinimo && (
@@ -2684,7 +2691,7 @@ function OrcamentoDetailPage() {
         </div>
 
         {/* O resumo fica ao lado em todos os passos, como no orçamento do parceiro. */}
-        <ResumoLateral canSeeFinancials={canSeeFinancials} canSeePrices={canSeePrices} descontoGravado={descontoGravado} fechado={fechado} irParaPasso={irParaPasso} itensDeProduto={itensDeProduto} linhaDaTaxa={linhaDaTaxa} linhasDeMetragem={linhasDeMetragem} margem={margem} orc={orc} pendencias={pendencias} subtotalGravado={subtotalGravado} taxaDoPrazoDoOrcamento={taxaDoPrazoDoOrcamento} totaisDeMetragem={totaisDeMetragem} />
+        <ResumoLateral canSeeFinancials={canSeeFinancials} canSeePrices={canSeePrices} descontoGravado={descontoGravado} fechado={fechado} irParaPasso={irParaPasso} itensDeProduto={itensDeProduto} linhaDaTaxa={linhaDaTaxa} linhasDeMetragem={linhasDeMetragem} contaDaMargem={contaDaMargem} orc={orc} pendencias={pendencias} subtotalGravado={subtotalGravado} taxaDoPrazoDoOrcamento={taxaDoPrazoDoOrcamento} totaisDeMetragem={totaisDeMetragem} />
       </div>
 
       <div
