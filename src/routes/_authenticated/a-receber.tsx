@@ -447,7 +447,7 @@ function AReceberPage() {
           hint={resumo ? (resumo.total_vencido > 0 ? "cobrar hoje" : "nada vencido") : undefined}
         />
         <KpiCard
-          label="Recebido"
+          label={incluirQuitadas ? "Recebido" : "Já pago das abertas"}
           value={brl(resumo?.total_recebido)}
           icon={CircleDollarSign}
           tone="lime"

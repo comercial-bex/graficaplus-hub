@@ -149,3 +149,9 @@ export function origensDasContas(contas: readonly ContaAReceber[]): string[] {
   }
   return [...ORIGENS, ...[...extras].sort((a, b) => a.localeCompare(b, "pt-BR"))];
 }
+
+/** Quanto a OS ainda deve nas contas a receber. Sem OS escolhida é zero. */
+export function emAbertoDaOs(contas: ReadonlyArray<{ os_id: string | null; a_receber: number | string }>, osId: string): number {
+  if (!osId) return 0;
+  return contas.reduce((soma, c) => (c.os_id === osId ? soma + Number(c.a_receber) : soma), 0);
+}
