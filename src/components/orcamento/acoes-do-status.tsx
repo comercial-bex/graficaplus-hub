@@ -17,6 +17,8 @@ import {
   rotuloDoStatus,
 } from "@/domain/orcamentos/acoes-do-orcamento";
 import { FUNCAO_DE_RENOVACAO, argumentosDaRenovacao } from "@/domain/orcamentos/renovacao";
+import { SEM_RESPOSTA, fraseDaAprovacao } from "@/domain/orcamentos/como-aprovou";
+import { CamposComoAprovou } from "@/components/orcamento/como-aprovou";
 import { ROTULO_DO_STATUS } from "@/components/orcamento/tela/comum";
 
 /**
@@ -27,8 +29,6 @@ import { ROTULO_DO_STATUS } from "@/components/orcamento/tela/comum";
  * Apagar só existe em rascunho, para admin e gestor, e o gatilho do banco barra o que tem rastro.
  * Função que ainda não existe no banco vira mensagem simples, nunca um UPDATE direto no lugar.
  */
-
-const OBS_APROVACAO = "Aprovado pela equipe: o cliente confirmou por WhatsApp ou no balcão.";
 
 export function AcoesDoStatus({
   orc,
@@ -42,6 +42,7 @@ export function AcoesDoStatus({
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [ocupado, setOcupado] = useState(false);
+  const [comoAprovou, setComoAprovou] = useState(SEM_RESPOSTA);
 
   const acoes = acoesDoOrcamento(
     orc,
@@ -73,7 +74,7 @@ export function AcoesDoStatus({
     executar(async () => {
       const { data, error } = await (supabase.rpc as any)("aprovar_orcamento", {
         p_orcamento_id: orc.id,
-        p_observacao: OBS_APROVACAO,
+        p_observacao: fraseDaAprovacao(comoAprovou),
       });
       if (error) return void toast.error(mensagemDaFuncao(error, "Não foi possível aprovar o orçamento."));
       toast.success(data?.ja_aprovado ? "Este orçamento já estava aprovado." : "Aprovação registrada.");
@@ -131,6 +132,8 @@ export function AcoesDoStatus({
           titulo="Registrar a aprovação do cliente?"
           descricao="Isto registra a aprovação do cliente, como se ele tivesse aprovado. O cliente não recebe aviso no WhatsApp por isso, só quando ele mesmo aprova pelo link. Use só se ele já confirmou por WhatsApp ou no balcão."
           rotuloConfirmar="Registrar aprovação"
+          corpo={<CamposComoAprovou valor={comoAprovou} aoMudar={setComoAprovou} />}
+          travado={!comoAprovou.canal}
           aoConfirmar={aprovar}
         >
           <Button variant="outline" className={botao} disabled={ocupado} data-testid="acao-aprovar">

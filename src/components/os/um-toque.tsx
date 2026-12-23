@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, PackageCheck, Play } from "lucide-react";
+import { Check, PackageCheck, PackageMinus, Play } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -170,7 +170,14 @@ type OsDoToque = {
 };
 
 /** O bloco do alto da OS: o próximo toque de quem está na oficina ou no balcão. */
-export function ApontamentoDeUmToque({ os }: { os: OsDoToque }) {
+export function ApontamentoDeUmToque({
+  os,
+  aoBaixarMaterial,
+}: {
+  os: OsDoToque;
+  /** Abre a janela da baixa. Só vem quando a pessoa pode baixar e a OS ainda não teve baixa. */
+  aoBaixarMaterial?: () => void;
+}) {
   const { hasPermission } = useAuth();
   const reler = useReler();
   const { ocupado, tocar } = useToque();
@@ -225,7 +232,24 @@ export function ApontamentoDeUmToque({ os }: { os: OsDoToque }) {
   const entregue = horaDaOficina(os.data_entrega_real);
   const podeTerminar = hasPermission("producao.finish") && abertos.length > 0;
 
-  if (!maquina && !retirada && !podeTerminar && !entregue) return null;
+  // Depois do "Terminar": é a hora em que quem usou o material sabe quanto usou.
+  const trabalhada = useQuery({
+    queryKey: ["painel-producao", "apontamento-terminado", os.id],
+    enabled: !!aoBaixarMaterial,
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await (supabase as any)
+        .from("apontamentos_producao")
+        .select("id")
+        .eq("os_id", os.id)
+        .not("finalizado_em", "is", null)
+        .limit(1);
+      if (error) throw error;
+      return (data ?? []).length > 0;
+    },
+  });
+  const faltaBaixar = !!aoBaixarMaterial && trabalhada.data === true && abertos.length === 0;
+
+  if (!maquina && !retirada && !podeTerminar && !entregue && !faltaBaixar) return null;
 
   return (
     <section
@@ -259,6 +283,12 @@ export function ApontamentoDeUmToque({ os }: { os: OsDoToque }) {
           >
             <Play className="mr-2 h-5 w-5" aria-hidden />
             {abertos.length > 0 ? "Outra máquina" : "Começar"}
+          </Button>
+        )}
+        {faltaBaixar && (
+          <Button type="button" variant="outline" className={BOTAO_GRANDE} onClick={aoBaixarMaterial}>
+            <PackageMinus className="mr-2 h-5 w-5" aria-hidden />
+            Confirmar material usado
           </Button>
         )}
         {retirada && !entregue && !retiradaFeita.data && (

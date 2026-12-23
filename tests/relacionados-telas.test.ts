@@ -121,13 +121,17 @@ describe("Baixar estoque some para quem o banco recusaria", () => {
     const migracao = ler("supabase/migrations/20260825140000_baixa_de_estoque_honesta.sql");
     expect(migracao).toMatch(/baixar_estoque_os/);
     expect(migracao).toMatch(/estoque\.exit/);
-    expect(OS).toMatch(/const podeBaixarEstoque = hasPermission\("estoque\.exit"\);/);
+    expect(OS).toMatch(/const temEstoque = hasPermission\("estoque\.exit"\);/);
+    // 23/12/2026: ou quem trabalhou nesta OS, e quem responde é a função do banco que a baixa usa.
+    expect(OS).toContain('"pode_baixar_material_da_os"');
+    expect(OS).toContain("const podeBaixarEstoque = temEstoque || trabalhouNela === true;");
   });
   it("vale para o botão do computador e para o item do menu do celular", () => {
     const usos = OS.match(/\{podeBaixarEstoque && \(/g) ?? [];
     expect(usos).toHaveLength(2);
-    // nenhuma outra porta abre o diálogo de baixa
+    // a terceira porta é o botão grande do apontamento, com a mesma permissão
+    expect(OS).toContain("aoBaixarMaterial={podeBaixarEstoque && !os.estoque_baixado");
     const aberturas = OS.match(/setBaixaOpen\(true\)/g) ?? [];
-    expect(aberturas).toHaveLength(2);
+    expect(aberturas).toHaveLength(3);
   });
 });

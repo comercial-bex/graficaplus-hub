@@ -28,8 +28,10 @@ export type PlanoBaixa = {
 /**
  * O consumo de materiais previsto para uma OS, sem aplicar nenhuma alteração.
  * Usado para preview e edição antes do "Baixar estoque".
+ *
+ * `semVerCusto`: quem trabalhou na OS baixa o material dela sem ler a tabela da previsão, que tem custo (23/12/2026).
  */
-export async function calcularConsumoPrevisto(osId: string): Promise<PlanoBaixa> {
+export async function calcularConsumoPrevisto(osId: string, semVerCusto = false): Promise<PlanoBaixa> {
   const { data: os } = await fromFinancialView("ordens_servico", false)
     .select("id, numero, estoque_baixado")
     .eq("id", osId)
@@ -50,10 +52,12 @@ export async function calcularConsumoPrevisto(osId: string): Promise<PlanoBaixa>
   // janela sugeriu 1,0, a baixa levou 1,0 — e 0,955 m² ficaram reservados para
   // sempre, porque a OS não aceita uma segunda baixa. A previsão já conta a área
   // e a linha da ficha "por peça" (gerar_materiais_previstos_os).
-  const { data: previstos, error: erroPrevistos } = await (supabase as any)
-    .from("os_materiais_previstos")
-    .select("material_id, os_item_id, quantidade")
-    .eq("os_id", osId);
+  const { data: previstos, error: erroPrevistos } = semVerCusto
+    ? await (supabase.rpc as any)("material_previsto_para_baixa", { p_os_id: osId })
+    : await (supabase as any)
+        .from("os_materiais_previstos")
+        .select("material_id, os_item_id, quantidade")
+        .eq("os_id", osId);
   if (erroPrevistos)
     return {
       ok: false,

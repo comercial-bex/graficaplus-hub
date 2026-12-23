@@ -9,6 +9,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useState } from "react";
+import { CamposComoAprovou } from "@/components/orcamento/como-aprovou";
+import { SEM_RESPOSTA, fraseDaAprovacao } from "@/domain/orcamentos/como-aprovou";
 import type { ItemDaConferencia } from "@/domain/orcamentos/acordo";
 
 /** O último olhar antes de criar a OS: o que está certo e o que a OS vai herdar de errado. */
@@ -26,8 +29,10 @@ export function ConferenciaAntesDeConverter({
   convertendo: boolean;
   /** o orçamento ainda não está aprovado: confirmar também registra a aprovação da equipe */
   aprovaJunto: boolean;
-  onConfirmar: () => void;
+  /** `aprovacao`: como o cliente aprovou, só quando `aprovaJunto`. */
+  onConfirmar: (aprovacao?: string) => void;
 }) {
+  const [comoAprovou, setComoAprovou] = useState(SEM_RESPOSTA);
   const faltaObrigatorio = itens.some((i) => !i.ok && i.nivel === "obrigatorio");
   return (
     <Dialog open={aberto} onOpenChange={(v) => !v && !convertendo && onFechar()}>
@@ -63,11 +68,15 @@ export function ConferenciaAntesDeConverter({
             Falta algo importante. Dá para criar a OS mesmo assim, mas ela vai herdar o problema.
           </p>
         )}
+        {aprovaJunto && <CamposComoAprovou valor={comoAprovou} aoMudar={setComoAprovou} />}
         <DialogFooter>
           <Button variant="outline" onClick={onFechar} disabled={convertendo}>
             Voltar e corrigir
           </Button>
-          <Button onClick={onConfirmar} disabled={convertendo}>
+          <Button
+            onClick={() => onConfirmar(aprovaJunto ? fraseDaAprovacao(comoAprovou) : undefined)}
+            disabled={convertendo || (aprovaJunto && !comoAprovou.canal)}
+          >
             {convertendo ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
             {convertendo ? "Criando a OS..." : "Criar a OS"} <ArrowRight className="ml-1 h-4 w-4" />
           </Button>

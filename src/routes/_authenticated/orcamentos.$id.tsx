@@ -1502,7 +1502,7 @@ function OrcamentoDetailPage() {
     },
   });
 
-  async function converterEmOS(aprovarAntes = false) {
+  async function converterEmOS(aprovarAntes = false, comoAprovou?: string) {
     if (convertendo) return;
     setConvertendo(true);
     try {
@@ -1511,7 +1511,7 @@ function OrcamentoDetailPage() {
       if (aprovarAntes) {
         const { error: erroAprovar } = await (supabase.rpc as any)("aprovar_orcamento", {
           p_orcamento_id: id,
-          p_observacao: "Aprovado pela equipe: o cliente confirmou por WhatsApp ou no balcão.",
+          p_observacao: comoAprovou ?? null,
         });
         if (erroAprovar) return toast.error(mensagemErro(erroAprovar));
       }
@@ -1709,8 +1709,8 @@ function OrcamentoDetailPage() {
             descontoPendente: !!descontoPendente,
             itensSemCusto,
           })}
-          onConfirmar={async () => {
-            await converterEmOS(conferindo === "enviado");
+          onConfirmar={async (comoAprovou) => {
+            await converterEmOS(conferindo === "enviado", comoAprovou);
             setConferindo(null);
           }}
         />
