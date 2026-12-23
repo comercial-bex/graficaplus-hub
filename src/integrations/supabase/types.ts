@@ -24377,6 +24377,7 @@ export type Database = {
           contato_nome: string | null
           conversa_id: string | null
           minutos_media_resposta: number | null
+          minutos_mediana_geral: number | null
           minutos_mediana_resposta: number | null
           respostas: number | null
         }

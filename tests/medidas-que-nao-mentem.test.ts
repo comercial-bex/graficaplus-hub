@@ -92,4 +92,12 @@ describe("a migração", () => {
   it("não manda mensagem nem muda status", () => {
     expect(sql).not.toMatch(/INSERT INTO|whatsapp_fila_envio|notificacoes_fila|ordens_servico/i);
   });
+  it("o cartão usa a mediana de todas as respostas, não a das conversas", () => {
+    expect(ler("supabase/migrations/20261223220000_mediana_geral_da_resposta.sql")).toContain(
+      "AS minutos_mediana_geral",
+    );
+    expect(ler("src/routes/_authenticated/relatorios.tsx")).toContain(
+      "tempoMedioResposta[0]?.minutos_mediana_geral",
+    );
+  });
 });
