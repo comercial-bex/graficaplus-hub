@@ -12,6 +12,9 @@ import { Carregando } from "@/components/bex/Carregando";
 const ROTULO: Record<string, string> = {
   os_em_criacao: "Entrou em criação",
   parceiro_boas_vindas: "Boas-vindas ao parceiro",
+  parceiro_acesso: "Acesso do parceiro",
+  parceiro_aviso: "Aviso aos parceiros",
+  parceiro_credito_vencendo: "Crédito do parceiro vencendo",
   usuario_boas_vindas: "Boas-vindas à equipe",
   alerta_equipe: "Aviso à equipe",
   aviso_grupo_equipe: "Aviso no grupo da equipe",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { origemServeParaWebhook, situacaoDaConexao } from "../src/domain/whatsapp/situacao-conexao";
-import { alertasDaConexao } from "../src/domain/whatsapp/diagnostico-webhooks";
+import { alertasDaConexao, envioRecusadoPorAssinatura } from "../src/domain/whatsapp/diagnostico-webhooks";
 
 const conectada = { conectado: true, status: "conectada", ultimo_evento_at: "2026-09-11T10:00:00Z", ativa: true };
 
@@ -89,5 +89,24 @@ describe("a faixa de aviso no topo do sistema", () => {
   it("sem instância ou desativada: nenhuma faixa (é o cartão de conexão que diz o que fazer)", () => {
     expect(alertasDaConexao(null, 0, agora)).toEqual([]);
     expect(alertasDaConexao({ ...base, ativa: false }, 0, agora)).toEqual([]);
+  });
+});
+
+describe("assinatura do Z-API vencida", () => {
+  const base = { conectado: true, status: "conectada", ultimo_evento_at: "2026-12-12T13:30:00Z", ativa: true };
+  const agora = new Date("2026-12-12T14:00:00Z");
+
+  it("avisa mesmo com a instância conectada e recebendo", () => {
+    const a = alertasDaConexao(base, 0, agora, true);
+    expect(a).toHaveLength(1);
+    expect(a[0].nivel).toBe("critico");
+    expect(a[0].detalhe).toContain("assinatura");
+  });
+
+  it("some quando um aviso volta a sair depois da última recusa", () => {
+    expect(envioRecusadoPorAssinatura(null, null)).toBe(false);
+    expect(envioRecusadoPorAssinatura("2026-12-12T13:36:00Z", null)).toBe(true);
+    expect(envioRecusadoPorAssinatura("2026-12-12T13:36:00Z", "2026-12-12T13:00:00Z")).toBe(true);
+    expect(envioRecusadoPorAssinatura("2026-12-12T13:36:00Z", "2026-12-14T11:00:00+00:00")).toBe(false);
   });
 });
