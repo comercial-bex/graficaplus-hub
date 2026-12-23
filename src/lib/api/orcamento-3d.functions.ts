@@ -289,6 +289,28 @@ function exigirSoOQueOVendedorManda(
   if (!verCusto && (d.moHoras !== 0 || d.embalagemIncluida)) throw new Error(SO_COM_CUSTO);
 }
 
+/** Imposto sobre a venda mais metade do cartão, em fração. Só muda lucro e margem: falha aqui não trava a cotação. */
+async function lerTaxaDaVenda(db: BancoDeLeitura, rotulo: string): Promise<number> {
+  const ler = async (codigo: string) => {
+    const { data, error } = await db
+      .from("custos_tabela")
+      .select("valor")
+      .eq("codigo", codigo)
+      .eq("ativo", true)
+      .maybeSingle();
+    if (error) throw new Error(error.message ?? codigo);
+    const n = Number((data as { valor?: unknown } | null)?.valor ?? 0);
+    return Number.isFinite(n) ? n : 0;
+  };
+  try {
+    const [imposto, cartao] = await Promise.all([ler("impostos_venda"), ler("taxa_cartao")]);
+    return Math.min(Math.max((imposto + cartao / 2) / 100, 0), 0.8);
+  } catch (e) {
+    console.error(`[${rotulo}] falha ao ler as taxas de venda:`, e instanceof Error ? e.message : "");
+    return 0;
+  }
+}
+
 /** Lê as taxas com a chave de serviço e faz a conta. Só chamar DEPOIS de conferir a permissão. */
 async function cotarComAsTaxasDoBanco(
   d: z.output<typeof entradaDaCotacao>,
@@ -361,6 +383,7 @@ async function cotarComAsTaxasDoBanco(
     // Só entra no preço de atacado de quem vê custo; nulo cai no 1,5 da calculadora de hoje, que a
     // decomposição devolve à vista (`markupAtacado`).
     markupAtacado: Number(cfg.markup_atacado_padrao ?? 1.5),
+    taxaDaVenda: await lerTaxaDaVenda(db, rotulo),
   };
 
   let resultado: ResultadoDaPeca3D;

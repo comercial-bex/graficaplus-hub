@@ -196,11 +196,11 @@ describe("alavanca do parceiro", () => {
     expect(monta({}, 7000).painel.semDado.some((x) => x.codigo === "preco_do_parceiro")).toBe(false);
   });
 
-  it("sobe até o piso líquido, o custo real dividido por 1 menos a margem mínima", () => {
+  it("sobe até o piso líquido, o custo de produção dividido por 1 menos a margem mínima e as taxas", () => {
     const { p, painel } = monta(abaixo, 7000);
     const a = achar(painel, "preco_do_parceiro") as AlavancaPronta;
     expect(a).toBeDefined();
-    const piso = Math.ceil(Math.round((30.86 / 0.7) * 1e6) / 1e4);
+    const piso = Math.ceil(Math.round((28.47 / (0.7 - 0.0775)) * 1e6) / 1e4);
     expect(a.precoAlvoCentavos).toBe(piso);
     const antes = simularNoPreco(p, 4000);
     const depois = simularNoPreco(p, piso);

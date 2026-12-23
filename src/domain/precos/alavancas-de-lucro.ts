@@ -22,7 +22,8 @@
  * Sem parênteses, travessão ou seta nos textos.
  */
 import { type LinhaDePreco } from "./painel-de-precos";
-import { leituraDoMinimo, margemMinimaUsada } from "./preco-minimo";
+import { taxaSobreAVendaDoCusto } from "./custo-real";
+import { leituraDoMinimo, margemMinimaUsada, taxaSobreAVenda } from "./preco-minimo";
 import {
   motivosDoCustoIncompleto,
   reaisPorExtenso,
@@ -308,7 +309,13 @@ function alavancaDoParceiro(
   const m = margemMinimaUsada(linha.margem_minima);
   if (m >= 100) return semDado("A margem mínima do produto não permite calcular o piso líquido.");
 
-  const pisoLiquido = Math.ceil(Math.round((custoReal / (1 - m / 100)) * 1e6) / 1e4);
+  // Margem e taxas saem do MESMO preço: custo de produção ÷ (1 − margem − taxa), como o banco decide.
+  const taxa = taxaSobreAVenda(linha.taxas ?? null) ?? taxaSobreAVendaDoCusto(linha.real);
+  const custoProducao = linha.real?.custo_producao;
+  const sobra = 1 - m / 100 - taxa;
+  if (!positivo(custoProducao) || sobra <= 0.0001)
+    return semDado("A margem mínima do produto não permite calcular o piso líquido.");
+  const pisoLiquido = Math.ceil(Math.round((custoProducao / sobra) * 1e6) / 1e4);
   const atualParceiro = centavosDe(precoParceiro);
   if (pisoLiquido <= atualParceiro) return null;
   const balcao = atual.precoCentavos;

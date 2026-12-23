@@ -84,13 +84,17 @@ describe("orçamento com IA (01/11/2026)", () => {
     );
     expect(l?.itens[0].acabamentos).toEqual(["Bainha + ilhós", "Bastão e corda"]);
     const servicos = [
-      { acabamento: "Bainha + ilhós", id: "s1", nome: "Acabamento de lona", unidade: "m", preco: 9 },
+      { acabamento: "Só bainha", id: "b1", nome: "Bainha na lona", unidade: "m", preco: 5.5 },
+      { acabamento: "Só ilhós", id: "i1", nome: "Ilhós na lona", unidade: "m", preco: 3.5 },
+      // O serviço combinado, desativado e com preço antigo, não entra na conta.
+      { acabamento: "Bainha + ilhós", id: "velho", nome: "Acabamento de lona", unidade: "m", preco: 12 },
       { acabamento: "Bastão e corda", id: "s2", nome: "Bastão e corda", unidade: "un", preco: 12 },
     ];
     const r = linhasDoAcabamento(l!.itens[0], servicos);
     expect(r.pendentes).toEqual([]);
     expect(r.linhas).toEqual([
-      expect.objectContaining({ produto_id: "s1", quantidade: 14.8, valor_unitario: 9 }),
+      expect.objectContaining({ produto_id: "b1", quantidade: 14.8, valor_unitario: 5.5 }),
+      expect.objectContaining({ produto_id: "i1", quantidade: 14.8, valor_unitario: 3.5 }),
       expect.objectContaining({ produto_id: "s2", quantidade: 2, valor_unitario: 12 }),
     ]);
   });
@@ -98,7 +102,8 @@ describe("orçamento com IA (01/11/2026)", () => {
   it("acabamento sem medida vira pendência, e por peça não precisa de medida", () => {
     const item = { produto_id: "p1", nome: "Lona", unidade: "m2", quantidade: 2, largura_m: null, altura_m: null, observacao: null, acabamentos: ["Bainha + ilhós", "Bastão e corda"] };
     const servicos = [
-      { acabamento: "Bainha + ilhós", id: "s1", nome: "A", unidade: "m", preco: 9 },
+      { acabamento: "Só bainha", id: "s1", nome: "A", unidade: "m", preco: 5.5 },
+      { acabamento: "Só ilhós", id: "s3", nome: "C", unidade: "m", preco: 3.5 },
       { acabamento: "Bastão e corda", id: "s2", nome: "B", unidade: "un", preco: 12 },
     ];
     const r = linhasDoAcabamento(item, servicos);
