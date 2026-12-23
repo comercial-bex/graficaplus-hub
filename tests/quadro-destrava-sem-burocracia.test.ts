@@ -214,8 +214,8 @@ describe("a ficha enxuta: o que falta, com o botão que resolve", () => {
   it("cada pendência traz a sua ação: aceite, marcar como final, ir para a OS", () => {
     expect(FICHA).toContain("<AceiteDaArteRapido");
     expect(FICHA).toContain("<MarcarComoFinal");
-    expect(FICHA).toContain('rotulo="Registrar na OS"');
-    expect(FICHA).toContain('rotulo="Definir na OS"');
+    expect(FICHA).toContain('rotulo="Registrar o pagamento"');
+    expect(FICHA).toContain('rotulo="Definir o responsável"');
     expect(FICHA).toContain("Ver estoque");
   });
 

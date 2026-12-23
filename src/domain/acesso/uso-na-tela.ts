@@ -55,6 +55,8 @@ export const CHAVES_CONFERIDAS_NA_TELA: readonly string[] = [
   "orcamentos.read",
   "orcamentos.send",
   "orcamentos.update",
+  "os.assign",
+  "os.close",
   "os.create",
   "os.status.override",
   "os.update",

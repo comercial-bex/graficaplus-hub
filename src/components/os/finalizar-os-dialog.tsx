@@ -1,5 +1,5 @@
 import { totalRecebido } from "@/domain/financeiro/pagamentos-validos";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2, PackageCheck, Store, Truck, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -8,10 +8,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { mensagemErro } from "@/lib/erros";
-import { rotuloBloqueio } from "@/domain/os/etapas";
+import { etapaDe, rotuloBloqueio } from "@/domain/os/etapas";
 import { bloqueiosSemDinheiro } from "@/domain/os/bloqueio-sem-dinheiro";
-import { acaoDaTrava } from "@/domain/os/acao-da-trava";
-import { PedirAoGestor, ValidarAtendimento } from "@/components/kanban/aval-do-gestor";
+import { TravaComAcao } from "@/components/os/trava-com-acao";
 import { SaldoEmAberto } from "@/components/os/saldo-em-aberto";
 import { avisoDoStatus, ROTULO_DO_AVISO } from "@/domain/os/movimentos";
 import { AVISO_GRANDE, avisoDeMaterialSemBaixa } from "@/domain/os/materiais-da-os";
@@ -37,6 +36,9 @@ import { cn } from "@/lib/utils";
  * recusa essa saída do Atendimento para qualquer etapa adiante (`os_bloqueios_para` e o
  * gatilho `tg_os_atendimento_sem_atalho`). E a trava agora traz a saída: o gestor valida
  * ali mesmo; quem não é gestor pede ao gestor.
+ *
+ * 23/12/2026: toda trava tem a sua saída (`TravaComAcao`), inclusive as que só o `fechar_os` conhece, que ficam na
+ * tela em vez de sumir num aviso. OS que já está na saída abre em "Já foi entregue".
  */
 
 type Caminho = "retirada" | "entrega" | "concluir";
@@ -53,23 +55,43 @@ export function FinalizarOsDialog({
   osId,
   numero,
   valorTotal,
+  status,
+  concluir = false,
   aberto,
   onFechar,
 }: {
   osId: string;
   numero: number | string;
   valorTotal: number | null;
+  /** A etapa atual: a OS que já está na saída não é oferecida para a etapa em que está. */
+  status: string;
+  /** A pessoa escolheu "Concluído": abre direto nesse caminho. */
+  concluir?: boolean;
   aberto: boolean;
   onFechar: () => void;
 }) {
   const qc = useQueryClient();
-  const { canSeeFinancials, canSeePrices, hasRole } = useAuth();
-  const [caminho, setCaminho] = useState<Caminho>("retirada");
+  const { canSeeFinancials, canSeePrices, hasPermission } = useAuth();
+  const podeConcluir = hasPermission("os.close");
+  const caminhos = CAMINHOS.filter((c) => c.status !== status && (c.chave !== "concluir" || podeConcluir));
+  const inicial: Caminho =
+    podeConcluir && (concluir || etapaDe(status) === "saida") ? "concluir" : (caminhos[0]?.chave ?? "retirada");
+  const [caminho, setCaminho] = useState<Caminho>(inicial);
+  const [recusas, setRecusas] = useState<string[]>([]);
   const [trabalhando, setTrabalhando] = useState(false);
   const statusDoCaminho = CAMINHOS.find((c) => c.chave === caminho)!.status;
 
+  useEffect(() => {
+    if (!aberto) return;
+    setCaminho(inicial);
+    setRecusas([]);
+    // Só ao abrir: depois disso quem escolhe o caminho é a pessoa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aberto]);
+
   const travas = useQuery({
-    queryKey: ["finalizar-travas", osId, statusDoCaminho],
+    // Começa por "kanban-bloqueios": todo botão que resolve uma trava já refaz as consultas com esse começo.
+    queryKey: ["kanban-bloqueios", "finalizar", osId, statusDoCaminho],
     enabled: aberto,
     staleTime: 0,
     queryFn: async () => {
@@ -97,6 +119,7 @@ export function FinalizarOsDialog({
 
   async function confirmar() {
     setTrabalhando(true);
+    setRecusas([]);
     let estimativas: string[] = [];
     try {
       if (caminho === "concluir") {
@@ -104,8 +127,8 @@ export function FinalizarOsDialog({
         if (error) throw error;
         const res = data as { fechada?: boolean; bloqueios?: string[]; estimativas?: string[] } | null;
         if (res && res.fechada === false) {
-          const motivos = (res.bloqueios ?? []).map((b) => `• ${rotuloBloqueio(b)}`).join("\n");
-          toast.error("A OS ainda não pode ser fechada", { description: motivos });
+          setRecusas(res.bloqueios ?? []);
+          toast.error("A OS ainda não pode ser fechada", { description: "Veja no topo o que falta." });
           void travas.refetch();
           return;
         }
@@ -123,7 +146,7 @@ export function FinalizarOsDialog({
       });
       const semBaixa = avisoDeMaterialSemBaixa(estimativas);
       if (semBaixa) toast.warning("Material sem baixa", { description: semBaixa, ...AVISO_GRANDE });
-      for (const chave of [["os", osId], ["finalizar-travas", osId],["os-materiais", osId], ["historico-estoque", osId], ["resultado-os", osId], ["snapshot-os", osId], ["pag-os", osId], ["kanban-bloqueios"]]) {
+      for (const chave of [["os", osId], ["kanban-os"], ["os-materiais", osId], ["historico-estoque", osId], ["resultado-os", osId], ["snapshot-os", osId], ["pag-os", osId], ["kanban-bloqueios"]]) {
         void qc.invalidateQueries({ queryKey: chave });
       }
       onFechar();
@@ -154,29 +177,34 @@ export function FinalizarOsDialog({
             <p className="flex items-center gap-2 text-sm text-[color:var(--bex-lime)]"><CheckCircle2 className="h-4 w-4" /> Nada pendente: pode confirmar.</p>
           ) : (
             <ul className="space-y-1.5">
-              {(travas.data ?? []).map((b) => {
-                const acao = acaoDaTrava(b.codigo, hasRole("gestor"));
-                return (
-                  <li key={b.codigo} className="flex gap-2 rounded-md border border-[color:var(--bex-amber)]/40 bg-[color:var(--bex-amber)]/10 p-2 text-sm">
-                    <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--bex-amber)]" aria-hidden />
-                    <span className="min-w-0 flex-1 space-y-1.5">
-                      <span className="block">
-                        <strong>{b.titulo}</strong>
-                        {b.resolver && <span className="block text-xs text-muted-foreground">{b.resolver}</span>}
-                      </span>
-                      {acao === "validar_atendimento" && (
-                        <ValidarAtendimento os={{ id: osId, numero: Number(numero) }} aoValidar={() => void travas.refetch()} />
-                      )}
-                      {acao === "pedir_validacao_ao_gestor" && (
-                        <PedirAoGestor osId={osId} assunto="atendimento" rotulo="Pedir a validação ao gestor" />
-                      )}
-                    </span>
-                  </li>
-                );
-              })}
+              {(travas.data ?? []).map((b) => (
+                <TravaComAcao
+                  key={b.codigo}
+                  trava={b}
+                  os={{ id: osId, numero: Number(numero) }}
+                  aoResolver={() => void travas.refetch()}
+                  aoSair={onFechar}
+                />
+              ))}
             </ul>
           )}
         </section>
+
+        {recusas.length > 0 && (
+          <section role="alert" aria-label="O que impediu de concluir" className="space-y-1.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">O que impediu de concluir</h3>
+            <ul className="space-y-1.5">
+              {recusas.map((codigo) => (
+                <TravaComAcao
+                  key={codigo}
+                  trava={{ codigo, titulo: rotuloBloqueio(codigo), resolver: "" }}
+                  os={{ id: osId, numero: Number(numero) }}
+                  aoSair={onFechar}
+                />
+              ))}
+            </ul>
+          </section>
+        )}
 
         {canSeePrices && valorTotal != null && (
           <section aria-label="Dinheiro do pedido" className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
@@ -197,13 +225,16 @@ export function FinalizarOsDialog({
         <section aria-labelledby="fin-caminho" className="space-y-2">
           <h3 id="fin-caminho" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Como o cliente recebe?</h3>
           <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-labelledby="fin-caminho">
-            {CAMINHOS.map(({ chave, titulo, texto, Icone }) => (
+            {caminhos.map(({ chave, titulo, texto, Icone }) => (
               <button
                 key={chave}
                 type="button"
                 role="radio"
                 aria-checked={caminho === chave}
-                onClick={() => setCaminho(chave)}
+                onClick={() => {
+                  setCaminho(chave);
+                  setRecusas([]);
+                }}
                 className={cn(
                   "flex flex-col items-start gap-1 rounded-lg border p-3 text-left text-sm transition-colors",
                   caminho === chave ? "border-[color:var(--bex-cyan)] bg-[color:var(--bex-cyan)]/10" : "border-border hover:bg-muted",

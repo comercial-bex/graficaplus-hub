@@ -61,17 +61,19 @@ describe("conversa e cliente", () => {
 });
 
 describe("cancelar a OS pede confirmação e motivo", () => {
+  const dialogo = readFileSync("src/components/os/cancelar-os-dialog.tsx", "utf8");
   const quadro = readFileSync("src/routes/_authenticated/kanban.tsx", "utf8");
 
   it("o seletor da ficha não cancela num toque", () => {
     expect(quadro).toContain('if (novo === "cancelado") {');
     expect(quadro).toContain("setCancelando(");
-    expect(quadro).toContain("<AlertDialogTitle>Cancelar a OS #");
+    expect(quadro).toContain("<CancelarOsDialog");
+    expect(dialogo).toContain("<AlertDialogTitle>Cancelar a OS #");
   });
 
   it("o motivo é obrigatório e fica no rastro só se o cancelamento passou", () => {
-    expect(quadro).toContain("disabled={motivoDoCancelamento.trim().length < 5}");
-    expect(quadro).toMatch(/const cancelou = await mover\(alvoId, "cancelado"\);\s+if \(cancelou\)/);
-    expect(quadro).toContain('acao: "cancelamento"');
+    expect(dialogo).toContain("disabled={motivo.trim().length < 5}");
+    expect(quadro).toMatch(/if \(await mover\(alvoId, "cancelado"\)\) await registrarMotivoDoCancelamento/);
+    expect(dialogo).toContain('acao: "cancelamento"');
   });
 });

@@ -70,7 +70,6 @@ export function AlertaWhatsapp({ compacto = false }: { compacto?: boolean }) {
         .select("updated_at")
         .in("status", ["pendente", "falhou"])
         .ilike("ultimo_erro", `%${TRECHO_ASSINATURA_VENCIDA}%`)
-        .gte("updated_at", desde)
         .order("updated_at", { ascending: false })
         .limit(1);
       if (erroRecusa) throw erroRecusa;
