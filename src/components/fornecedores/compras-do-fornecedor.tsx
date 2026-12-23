@@ -67,8 +67,8 @@ export function ComprasDoFornecedor({
   podeExcluir?: boolean;
   /** Marcar que o material da reserva paga foi retirado: quem registra compra. */
   podeConferir?: boolean;
-  /** Ids das contas a pagar em aberto; null para quem não vê o financeiro. */
-  contasEmAberto?: Set<string> | null;
+  /** Quantas contas em aberto há em cada compra (`contasAbertasPorCompra`); null para quem não vê o financeiro. */
+  contasEmAberto?: Map<string, number> | null;
   /** Algo mudou no banco (excluído ou conferido): a lista lê de novo. */
   onMudou?: () => void;
 }) {
@@ -264,7 +264,7 @@ function Documento({
 }: {
   doc: CompraNoFornecedor;
   situacao: Situacao;
-  contasEmAberto: Set<string> | null;
+  contasEmAberto: Map<string, number> | null;
   onExcluir?: () => void;
   onConferir?: () => void;
 }) {
@@ -340,7 +340,9 @@ function Documento({
                 : contasEmAberto == null
                   ? "Lançada no contas a pagar."
                   : contasEmAberto.has(doc.conta_pagar_id)
-                    ? "No contas a pagar, em aberto."
+                    ? contasEmAberto.get(doc.conta_pagar_id) === 1
+                      ? "No contas a pagar, em aberto."
+                      : `No contas a pagar, ${contasEmAberto.get(doc.conta_pagar_id)} parcelas em aberto.`
                     : "No contas a pagar, já encerrada."}
             </p>
           )}
@@ -415,7 +417,7 @@ function ExcluirCompraDialog({
           <DialogTitle>Excluir {doc?.documento}?</DialogTitle>
           <DialogDescription>
             Use só para registro feito errado — a compra continua tendo acontecido no fornecedor.
-            {doc?.conta_pagar_id ? " A conta a pagar que nasceu dele, se ainda não foi paga, sai junto." : ""} O motivo e os itens
+            {doc?.conta_pagar_id ? " A conta a pagar que nasceu dele, com todas as parcelas, sai junto se nada foi pago." : ""} O motivo e os itens
             ficam guardados no histórico de alterações.
           </DialogDescription>
         </DialogHeader>

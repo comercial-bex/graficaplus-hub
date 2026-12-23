@@ -187,7 +187,7 @@ export function montarPedido(
     devolve_compra_id: f.tipo === "devolucao" ? f.devolve_compra_id : null,
     observacoes: f.observacoes.trim() || null,
     // Devolução não escolhe: o banco abate da conta da venda, se ela ainda não foi paga.
-    conta: conta && f.tipo !== "devolucao" ? contaParaOBanco(conta, resposta) : null,
+    conta: conta && f.tipo !== "devolucao" ? contaParaOBanco(conta, resposta, null, totaisDaCompra(f).total) : null,
     itens: f.linhas.map((l) => ({
       codigo: l.codigo.trim() || null,
       descricao: l.descricao.trim(),

@@ -174,7 +174,7 @@ export function RegistrarCompraDialog({
 
   const vendas = documentos.filter((d) => d.tipo === "venda");
   const totais = totaisDaCompra(form);
-  const problemas = [...problemasDaCompra(form), ...(form.tipo === "devolucao" ? [] : problemasDaConta(conta))];
+  const problemas = [...problemasDaCompra(form), ...(form.tipo === "devolucao" ? [] : problemasDaConta(conta, totais.total))];
 
   const muda = <K extends keyof FormularioDaCompra>(campo: K, valor: FormularioDaCompra[K]) =>
     setForm((f) => ({ ...f, [campo]: valor }));
@@ -562,11 +562,11 @@ export function RegistrarCompraDialog({
 
           {form.tipo === "devolucao" ? (
             <p className="text-xs text-muted-foreground">
-              Se a conta a pagar da venda ainda estiver em aberto, este valor é abatido dela. Se já foi paga, lance no
-              Caixa a entrada do dinheiro que voltar.
+              Se a conta a pagar da venda ainda estiver em aberto, este valor é abatido dela (parcelada, da
+              última parcela para a primeira). Se já foi paga, lance no Caixa a entrada do dinheiro que voltar.
             </p>
           ) : (
-            <ContaDaCompra escolha={conta} onEscolha={setConta} />
+            <ContaDaCompra escolha={conta} onEscolha={setConta} total={totais.total} />
           )}
 
           {parecida && <AvisoDeContaParecida conta={parecida} ocupado={salvando} onResponder={salvar} />}

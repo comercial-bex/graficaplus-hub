@@ -54,7 +54,7 @@ CREATE TABLE compras_fornecedor_itens (id uuid PRIMARY KEY DEFAULT gen_random_uu
   finalidade text, material_id uuid, rende_do_material numeric);
 CREATE TABLE contas_pagar (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), descricao text NOT NULL, fornecedor text, categoria text NOT NULL DEFAULT 'geral',
   valor numeric NOT NULL DEFAULT 0, vencimento date NOT NULL DEFAULT hoje_br(), data_pagamento date, status status_conta_pagar NOT NULL DEFAULT 'aberta', forma_pagamento text,
-  observacoes text, created_by uuid DEFAULT auth.uid(), created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), compromisso_id uuid);
+  observacoes text, created_by uuid DEFAULT auth.uid(), created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), compromisso_id uuid, parcela_numero int);
 CREATE TABLE contas_pagar_anexos (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), conta_pagar_id uuid REFERENCES contas_pagar(id) ON DELETE CASCADE);
 -- RLS como no banco vivo: quem cuida do estoque não vê nem lança conta a pagar pela tabela.
 ALTER TABLE contas_pagar ENABLE ROW LEVEL SECURITY;

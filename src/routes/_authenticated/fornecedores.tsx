@@ -21,6 +21,7 @@ import {
   CHAVE_DOS_FORNECEDORES,
   type Fornecedor,
 } from "@/components/fornecedores/dados";
+import { contasAbertasPorCompra } from "@/domain/fornecedores/conta-da-compra";
 import { emAbertoComOFornecedor } from "@/domain/fornecedores/nome-do-fornecedor";
 import { brl, CATEGORIAS, resumoDasCompras } from "@/domain/fornecedores/compras";
 
@@ -274,7 +275,7 @@ function FornecedoresPage() {
                 veCustoDoCadastro={canSeeFinancials}
                 podeExcluir={podeExcluir}
                 podeConferir={podeRegistrar}
-                contasEmAberto={contas.data ? new Set(contas.data.map((c) => c.id)) : null}
+                contasEmAberto={contas.data ? contasAbertasPorCompra(contas.data) : null}
                 onMudou={depoisDaCompra}
               />
             </section>

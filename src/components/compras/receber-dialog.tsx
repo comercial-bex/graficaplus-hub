@@ -92,12 +92,14 @@ export function ReceberPedidoDialog({
   }
 
   const somaDosItens = valorDoRecebimento(conferirRecebimento(linhas, itens).itens, itens);
+  // Quem não vê custo não vê o total: as parcelas ficam sem valor e o banco divide.
+  const totalDaCompra = podeVerCusto ? (numeroDoCampo(totalDaNota) ?? somaDosItens) : null;
 
   async function receber(resposta?: RespostaDaParecida) {
     if (!pedido) return;
     const conferido = conferirRecebimento(linhas, itens);
     const total = numeroDoCampo(totalDaNota);
-    const achados = [...conferido.problemas, ...problemasDaConta(conta)];
+    const achados = [...conferido.problemas, ...problemasDaConta(conta, totalDaCompra)];
     if (conta.lancar && (total === null ? totalDaNota.trim() !== "" : total <= 0)) {
       achados.push("O total da nota precisa ser maior que zero.");
     }
@@ -111,7 +113,7 @@ export function ReceberPedidoDialog({
       p_pedido_id: pedido.id,
       p_itens: recebidos,
       p_nota: nota.trim() || null,
-      p_conta: contaParaOBanco(conta, resposta, total),
+      p_conta: contaParaOBanco(conta, resposta, total, totalDaCompra),
     });
     setRecebendo(false);
 
@@ -129,11 +131,18 @@ export function ReceberPedidoDialog({
     const r = (data ?? {}) as {
       itens_recebidos?: number;
       pedido_status?: StatusDoPedido;
-      conta?: { acao: string } | null;
+      conta?: { acao: string; parcelas?: number } | null;
     };
     const situacao = r.pedido_status ? ROTULO_STATUS[r.pedido_status] : "atualizado";
+    const parcelas = r.conta?.parcelas ?? 1;
+    const lancada =
+      r.conta?.acao !== "lancar"
+        ? ""
+        : parcelas > 1
+          ? ` As ${parcelas} parcelas foram lançadas no contas a pagar.`
+          : " A conta a pagar foi lançada.";
     toast.success(
-      `${r.itens_recebidos ?? recebidos.length} item(ns) recebido(s). O pedido #${pedido.numero} agora está ${situacao}.${r.conta?.acao === "lancar" ? " A conta a pagar foi lançada." : ""}`,
+      `${r.itens_recebidos ?? recebidos.length} item(ns) recebido(s). O pedido #${pedido.numero} agora está ${situacao}.${lancada}`,
     );
     onOpenChange(false);
     onRecebido();
@@ -238,7 +247,7 @@ export function ReceberPedidoDialog({
         </div>
 
         {pendentes.length > 0 && (
-          <ContaDaCompra escolha={conta} onEscolha={setConta}>
+          <ContaDaCompra escolha={conta} onEscolha={setConta} total={totalDaCompra}>
             {podeVerCusto && (
               <div className="space-y-1.5">
                 <Label htmlFor="receber-total">Total da nota</Label>

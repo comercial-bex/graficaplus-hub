@@ -60,7 +60,7 @@ export type CompraNoFornecedor = {
   /** Reserva paga: quando conferiram que o material foi retirado (a nota pode não ter vindo). */
   retirada_conferida_em?: string | null;
   retirada_obs?: string | null;
-  /** A conta a pagar desta compra; nulo nas de antes de 22/12/2026 e nas que não geram conta. */
+  /** A conta a pagar desta compra (parcelada: a primeira parcela); nulo nas de antes de 22/12/2026 e nas que não geram conta. */
   conta_pagar_id?: string | null;
   itens: ItemDaCompra[];
 };
