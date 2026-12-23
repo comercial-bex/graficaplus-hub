@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { EnsaioDoAutoatendimento } from "@/components/whatsapp/ensaio-do-autoatendimento";
 import { SectionHeader } from "@/components/bex/SectionHeader";
 import { supabase } from "@/integrations/supabase/client";
 import { dicaTela } from "@/lib/dicas";
@@ -54,10 +55,14 @@ function EnsaioDoAtendente() {
       <Tabs defaultValue="ensaio">
         <TabsList>
           <TabsTrigger value="ensaio">Ensaio</TabsTrigger>
+          <TabsTrigger value="autoatendimento">Autoatendimento</TabsTrigger>
           <TabsTrigger value="replica">Réplica das conversas</TabsTrigger>
         </TabsList>
         <TabsContent value="ensaio" className="pt-2">
           <Ensaio />
+        </TabsContent>
+        <TabsContent value="autoatendimento" className="pt-2">
+          <EnsaioDoAutoatendimento />
         </TabsContent>
         <TabsContent value="replica" className="pt-2">
           <Replica />
