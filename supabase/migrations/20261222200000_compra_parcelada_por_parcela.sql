@@ -1,7 +1,7 @@
 -- =====================================================================================================
 -- COMPRA PARCELADA: UMA CONTA A PAGAR POR PARCELA (22/12/2026)
 --
--- AINDA NÃO APLICADA no banco vivo. Aplicar ANTES de publicar a tela: a tela nova lê contas_pagar.parcela_grupo; a
+-- APLICADA no banco vivo em 22/12/2026, com o sim do dono, ANTES de publicar a tela: a tela nova lê contas_pagar.parcela_grupo; a
 -- tela antiga continua funcionando com o banco novo. Ensaio local (Postgres 16):
 --   bash docs/ensaio-compras-ligadas/rodar.sh
 --
