@@ -21,6 +21,7 @@ const banco = vi.hoisted(() => ({
 const ordem = vi.hoisted(() => ({
   chamadas: [] as string[],
   triagem: null as null | ((...a: unknown[]) => unknown),
+  autoatendimento: null as null | { atende: boolean; motivo: string },
   agente: null as null | ((...a: unknown[]) => unknown),
 }));
 
@@ -81,6 +82,9 @@ vi.mock("@/integrations/supabase/client.server", () => {
     },
   };
 });
+vi.mock("@/lib/api/autoatendimento.server", () => ({
+  autoatendimentoSemDerrubar: async () => ordem.autoatendimento ?? { atende: false, motivo: "desligada" },
+}));
 vi.mock("@/lib/api/whatsapp-triagem.server", () => ({
   triagemSemDerrubar: async (...a: unknown[]) => {
     ordem.chamadas.push(`triagem:${JSON.stringify(a)}`);
@@ -116,6 +120,7 @@ beforeEach(async () => {
   ordem.chamadas.length = 0;
   ordem.triagem = null;
   ordem.agente = null;
+  ordem.autoatendimento = null;
   banco.gravada = { duplicada: false, mensagem_id: "msg-1", conversa_id: "conv-1" };
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -153,6 +158,14 @@ describe("a triagem entra no webhook antes da assistente, e o agente entre as du
       agente: { acao: "nada", motivo: "desligada" },
       assistente: { acao: "nada" },
     });
+  });
+
+  it("conversa que o autoatendimento atende não passa por mais ninguém", async () => {
+    ordem.autoatendimento = { atende: true, motivo: "medida" };
+    const r = await receber(pessoa());
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ autoatendimento: { atende: true } });
+    expect(ordem.chamadas).toEqual([]);
   });
 
   it("agente que lança: o 200 continua, o erro vai na resposta e a assistente ainda roda", async () => {

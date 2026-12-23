@@ -153,6 +153,20 @@ export async function processarWebhookZapi(request: Request): Promise<Response> 
   // teto de tempo, e nunca derruba o 200: a mensagem já está gravada.
   const alvo = alvoDoAssistente(evento, resultado);
 
+  // O autoatendimento (23/12/2026): roteiro fixo de produto, medida e quantidade. Com a chave desligada (o estado de
+  // nascença) lê a configuração e sai. A conversa que ele atende não passa pela triagem, pelo agente nem pela assistente,
+  // para o cliente não receber duas respostas. Nunca derruba o 200.
+  if (alvo) {
+    try {
+      const { autoatendimentoSemDerrubar } = await import("@/lib/api/autoatendimento.server");
+      const r = await autoatendimentoSemDerrubar(alvo.conversaId, alvo.mensagemId);
+      resultado.autoatendimento = r;
+      if (r.atende) return json(200, { ok: true, value: true, tipo: evento.tipo, ...resultado });
+    } catch (e) {
+      resultado.autoatendimento = { atende: false, motivo: e instanceof Error ? e.name : "erro" };
+    }
+  }
+
   // A triagem de boas-vindas (Onda B): DEPOIS de gravar a mensagem e ANTES da assistente. Com a triagem desligada (o
   // estado de nascença) ela lê a configuração e sai. Nunca derruba o 200: `triagemSemDerrubar` não lança e tem teto de
   // tempo. A assistente consulta a mesma fonte de "quem responde" (triagem_dono_da_conversa) dentro de `rodarAssistente`,

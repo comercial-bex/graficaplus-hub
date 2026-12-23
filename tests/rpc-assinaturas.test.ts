@@ -27,6 +27,11 @@ import { join } from "node:path";
  */
 const ASSINATURAS: Record<string, string[]> = {
   abrir_aprovacao: ["p_token"],
+  // Autoatendimento e aprovação interna (20261223202000).
+  aprovar_orcamento_internamente: ["p_orcamento_id"],
+  autoatendimento_config_salvar: ["p_estado", "p_numeros"],
+  autoatendimento_cobre: ["p_conversa_id"],
+  autoatendimento_gravar: ["p_conversa_id", "p_mensagem_id", "p_versao", "p_estado", "p_falas", "p_fim"],
   // Pesquisa do pós-venda (20261222183000).
   pesquisa_enviar: ["p_usuario", "p_pesquisa_id", "p_origem"],
   pesquisa_publica_ler: ["p_token"],

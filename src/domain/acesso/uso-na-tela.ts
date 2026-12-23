@@ -29,6 +29,7 @@ export const CHAVES_CONFERIDAS_NA_TELA: readonly string[] = [
   "custos.fixos.update",
   "custos.read",
   "custos.update",
+  "desconto.approve",
   "entregas.manage",
   "estoque.adjust",
   "estoque.cost.read",
