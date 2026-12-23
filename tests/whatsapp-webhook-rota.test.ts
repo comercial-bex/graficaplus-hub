@@ -88,7 +88,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-import { processarWebhookZapi } from "../src/lib/api/whatsapp-webhook.server";
+import { guardarMidiasPendentes, processarWebhookZapi } from "../src/lib/api/whatsapp-webhook.server";
 
 const EVENTOS = JSON.parse(
   readFileSync("tests/fixtures/zapi-eventos-06-10.json", "utf8"),
@@ -302,5 +302,83 @@ describe("mídia que não copiou deixa rastro", () => {
       arquivo_id: "arq-1",
       erro: null,
     });
+  });
+});
+
+describe("arquivo que ficou pela metade (23/12/2026)", () => {
+  const pdfNoLink = () =>
+    (async () =>
+      new Response(new Uint8Array(10), {
+        status: 200,
+        headers: { "content-type": "application/pdf" },
+      })) as unknown as typeof fetch;
+
+  it("o reenvio do Z-API termina a cópia que a primeira execução não terminou", async () => {
+    // A função do banco devolve só isto quando a mensagem já existe.
+    banco.rpcResposta = { data: { duplicada: true }, error: null };
+    banco.responder("whatsapp_mensagens.select", {
+      data: { id: "msg-1", conversa_id: "conv-1", cliente_id: null, os_id: null },
+      error: null,
+    });
+    banco.responder("arquivos.insert", { data: { id: "arq-1" }, error: null });
+    globalThis.fetch = pdfNoLink();
+
+    const r = await receber(EVENTOS.documento_pdf);
+    expect(await r.json()).toMatchObject({ midia: "guardada" });
+    expect(inserts("arquivos")).toHaveLength(1);
+    const ligacao = updates("whatsapp_mensagens").map((c) => c.args[0] as Record<string, unknown>);
+    expect(ligacao[0]).toMatchObject({ arquivo_id: "arq-1", storage_bucket: "whatsapp-midias" });
+  });
+
+  it("reenvio de mensagem que já tem cópia não baixa nada", async () => {
+    banco.rpcResposta = { data: { duplicada: true }, error: null };
+    banco.responder("whatsapp_mensagens.select", { data: null, error: null });
+    const baixar = vi.fn();
+    globalThis.fetch = baixar as unknown as typeof fetch;
+
+    const r = await receber(EVENTOS.documento_pdf);
+    expect(r.status).toBe(200);
+    expect(baixar).not.toHaveBeenCalled();
+    expect(banco.chamadas).toContainEqual({
+      tabela: "whatsapp_mensagens",
+      metodo: "is",
+      args: ["storage_path", null],
+    });
+  });
+
+  it("a varredura só pega o que tem link vivo, sem cópia e sem erro, e não manda mensagem", async () => {
+    banco.responder("whatsapp_mensagens.select", { data: [], error: null });
+    const agora = new Date("2026-12-23T12:00:00Z");
+    expect(await guardarMidiasPendentes(5, agora)).toEqual({ guardadas: 0, falhas: 0, pendentes: 0 });
+    const filtros = banco.chamadas.filter((c) => c.tabela === "whatsapp_mensagens");
+    expect(filtros).toContainEqual({ tabela: "whatsapp_mensagens", metodo: "is", args: ["storage_path", null] });
+    expect(filtros).toContainEqual({ tabela: "whatsapp_mensagens", metodo: "is", args: ["erro", null] });
+    expect(filtros).toContainEqual({
+      tabela: "whatsapp_mensagens",
+      metodo: "gt",
+      args: ["created_at", "2026-11-23T12:00:00.000Z"],
+    });
+    expect(inserts("whatsapp_fila_envio")).toHaveLength(0);
+    expect(inserts("notificacoes_fila")).toHaveLength(0);
+  });
+
+  it("a varredura copia pelo evento, no limite pedido, e só anexa comprovante de mensagem recente", async () => {
+    const linha = (id: string, created_at: string) => ({
+      id, conversa_id: "conv-1", cliente_id: null, os_id: null,
+      zapi_message_id: id, direcao: "entrada", created_at,
+    });
+    // O dublê devolve a mesma resposta para toda leitura da tabela: a lista serve à fila.
+    const lista = [linha("a", "2026-12-01T12:00:00Z"), linha("b", "2026-12-02T12:00:00Z"), linha("c", "2026-12-03T12:00:00Z")];
+    banco.responder("whatsapp_mensagens.select", { data: lista, error: null });
+    banco.responder("whatsapp_webhook_eventos.select", {
+      data: { id: "evt-1", payload: EVENTOS.documento_pdf },
+      error: null,
+    });
+    banco.responder("arquivos.insert", { data: { id: "arq-1" }, error: null });
+    globalThis.fetch = pdfNoLink();
+
+    const r = await guardarMidiasPendentes(2, new Date("2026-12-23T12:00:00Z"));
+    expect(r).toEqual({ guardadas: 2, falhas: 0, pendentes: 3 });
+    expect(banco.rpcs.filter((c) => c.nome === "anexar_comprovante_recebido")).toHaveLength(0);
   });
 });

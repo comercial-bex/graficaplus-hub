@@ -50,6 +50,7 @@ import {
   TrendingDown,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ROTULO_DO_ESTOQUE, situacaoDoEstoque } from "@/domain/estoque/repor";
 import { useAuth } from "@/lib/auth-context";
 import { CampoDeFornecedor } from "@/components/fornecedores/campo-de-fornecedor";
 import { mensagemErro } from "@/lib/erros";
@@ -429,9 +430,7 @@ function MateriaisPage() {
       (a, m) => a + Number(m.estoque ?? 0) * Number(m.custo_medio ?? m.custo_unitario ?? 0),
       0,
     );
-    const baixo = materiais.filter(
-      (m) => Number(m.estoque ?? 0) <= Number(m.estoque_minimo ?? 0),
-    ).length;
+    const baixo = materiais.filter((m) => situacaoDoEstoque(m.estoque, m.estoque_minimo) === "repor").length;
     let perdaCusto = 0;
     resumoPorMaterial.forEach((r) => (perdaCusto += r.perdaCusto));
     return { valor, baixo, perdaCusto, itens: materiais.length };
@@ -581,7 +580,7 @@ function MateriaisPage() {
                 const estoque = Number(m.estoque ?? 0);
                 const minimo = Number(m.estoque_minimo ?? 0);
                 const custo = Number(m.custo_medio ?? m.custo_unitario ?? 0);
-                const baixo = estoque <= minimo;
+                const situacao = situacaoDoEstoque(m.estoque, m.estoque_minimo);
                 return (
                   <TableRow key={m.id}>
                     <TableCell>
@@ -634,11 +633,11 @@ function MateriaisPage() {
                     </TableCell>
                     <TableCell>
                       <StatusChip
-                        label={baixo ? "Repor" : "OK"}
-                        tone={baixo ? "magenta" : "lime"}
+                        label={ROTULO_DO_ESTOQUE[situacao]}
+                        tone={situacao === "repor" ? "magenta" : situacao === "ok" ? "lime" : "muted"}
                       />
                       {/* Sem mínimo definido não há quanto sugerir: o pedido se abre em Compras. */}
-                      {baixo && minimo > 0 && m.status === "ativo" && hasPermission("compras.create") && (
+                      {situacao === "repor" && m.status === "ativo" && hasPermission("compras.create") && (
                         <Link
                           to="/compras"
                           search={{ repor: m.id }}

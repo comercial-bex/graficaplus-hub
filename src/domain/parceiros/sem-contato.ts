@@ -227,3 +227,9 @@ export function montarLembreteCredito(v: {
   };
   return MODELO_CREDITO_VENCENDO.replace(/\{\{(\w+)\}\}/g, (_, k: string) => vars[k] ?? "");
 }
+
+/** "30h" até dois dias; depois em dias: "900h sem contato" ninguém lê. */
+export function tempoSemContato(horas: number | null | undefined): string {
+  const h = Math.max(0, Math.floor(horas ?? 0));
+  return h < 48 ? `${h}h` : `${Math.floor(h / 24)} dias`;
+}

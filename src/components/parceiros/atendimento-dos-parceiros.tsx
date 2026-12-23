@@ -14,6 +14,7 @@ import {
   fraseDoChamadoReaberto,
   podeReabrirChamado,
   reais,
+  tempoSemContato,
 } from "@/domain/parceiros/sem-contato";
 
 /**
@@ -80,7 +81,7 @@ export function AtendimentoDosParceiros() {
                       )}
                       <span className="text-muted-foreground">
                         {" "}
-                        · {l.horas_sem_contato ?? 0}h sem contato
+                        · {tempoSemContato(l.horas_sem_contato)} sem contato
                         {l.fechado_sem_contato
                           ? " · chamado fechado sem ninguém falar com ele"
                           : l.ultima_entrada &&

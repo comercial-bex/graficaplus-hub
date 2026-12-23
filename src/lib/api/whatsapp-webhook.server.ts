@@ -458,40 +458,70 @@ async function gravarMensagem(
       console.warn("[webhook] reação ao botão do Pix falhou:", e instanceof Error ? e.message : e);
     }
   }
-  if (gravada.duplicada || !evento.midia || !gravada.mensagem_id || !gravada.conversa_id) {
-    return { mensagem: gravada };
-  }
+  if (!evento.midia) return { mensagem: gravada };
+
+  // O reenvio do Z-API (23/12/2026). Ele desiste de esperar em uns 5 s e manda o evento de novo; a
+  // primeira execução morre no meio da cópia, e a função do banco devolve só `duplicada` ao reenvio.
+  // Sair aqui deixava o arquivo só com o link de 30 dias, sem erro nenhum: metade dos arquivos
+  // mandados pelo celular da empresa em um mês. O reenvio termina a cópia que ficou pela metade.
+  const daMidia = gravada.duplicada ? await mensagemSemCopia(instanciaId, evento.messageId) : gravada;
+  if (!daMidia?.mensagem_id || !daMidia.conversa_id) return { mensagem: gravada };
 
   // A mensagem já está gravada com o link do Z-API. Guardar a cópia é
   // bônus: se falhar, a mensagem fica e o motivo vai para a mensagem, para
   // o evento, para o log e para a resposta.
   const ctx = {
     instanciaId,
-    mensagemId: gravada.mensagem_id,
-    conversaId: gravada.conversa_id,
-    clienteId: gravada.cliente_id ?? null,
-    osId: gravada.os_id ?? null,
+    mensagemId: daMidia.mensagem_id,
+    conversaId: daMidia.conversa_id,
+    clienteId: daMidia.cliente_id ?? null,
+    osId: daMidia.os_id ?? null,
   };
   try {
     const copia = await guardarMidia(evento.midia, ctx);
-    // Comprovante do sinal (27/10/2026): imagem ou PDF que o CLIENTE manda numa conversa cujo
-    // orçamento pediu o Pix vira anexo do orçamento. Acessório: nunca derruba o evento.
-    if (!evento.deMim) {
-      const { error: erroComprovante } = await supabaseAdmin.rpc("anexar_comprovante_recebido" as never, {
-        p_conversa_id: ctx.conversaId,
-        p_caminho: copia.caminho,
-        p_nome: evento.midia.nomeArquivo ?? null,
-        p_mime: evento.midia.mimeType ?? null,
-        p_tamanho: null,
-      } as never);
-      if (erroComprovante) console.warn("[webhook] comprovante não anexado:", erroComprovante.message);
-    }
+    if (!evento.deMim) await anexarComprovante(ctx.conversaId, copia.caminho, evento.midia);
     return { mensagem: gravada, midia: copia.reaproveitada ? "reaproveitada" : "guardada" };
   } catch (e) {
     const motivo = e instanceof Error ? e.message : String(e);
     await registrarFalhaDeMidia(motivo, { ...ctx, eventoId, midia: evento.midia });
     return { mensagem: gravada, midia_erro: motivo };
   }
+}
+
+/** A mensagem já gravada que ainda não tem cópia nossa do arquivo; `null` quando não há o que terminar. */
+async function mensagemSemCopia(
+  instanciaId: string,
+  messageId: string,
+): Promise<{ mensagem_id: string; conversa_id: string; cliente_id: string | null; os_id: string | null } | null> {
+  const { data, error } = await supabaseAdmin
+    .from("whatsapp_mensagens")
+    .select("id, conversa_id, cliente_id, os_id")
+    .eq("instancia_id", instanciaId)
+    .eq("zapi_message_id", messageId)
+    .is("storage_path", null)
+    .maybeSingle();
+  if (error) {
+    // Não derruba o reenvio: a varredura de arquivos sem cópia passa depois.
+    console.warn("[webhook] não deu para achar a mensagem do reenvio:", error.message);
+    return null;
+  }
+  if (!data) return null;
+  return { mensagem_id: data.id, conversa_id: data.conversa_id, cliente_id: data.cliente_id, os_id: data.os_id };
+}
+
+/**
+ * Comprovante do sinal (27/10/2026): imagem ou PDF que o CLIENTE manda numa conversa cujo orçamento
+ * pediu o Pix vira anexo do orçamento. Acessório: nunca derruba o evento.
+ */
+async function anexarComprovante(conversaId: string, caminho: string, midia: Midia): Promise<void> {
+  const { error } = await supabaseAdmin.rpc("anexar_comprovante_recebido" as never, {
+    p_conversa_id: conversaId,
+    p_caminho: caminho,
+    p_nome: midia.nomeArquivo ?? null,
+    p_mime: midia.mimeType ?? null,
+    p_tamanho: null,
+  } as never);
+  if (error) console.warn("[webhook] comprovante não anexado:", error.message);
 }
 
 /**
@@ -821,6 +851,7 @@ async function registrarFalhaDeMidia(
  */
 export async function reprocessarMidia(
   eventoId: string,
+  opcoes: { anexarComprovante?: boolean } = {},
 ): Promise<
   | { ok: true; caminho: string; reaproveitada: boolean; mensagem_id: string }
   | { ok: false; erro: string }
@@ -873,6 +904,7 @@ export async function reprocessarMidia(
   };
   try {
     const copia = await guardarMidia(classificado.midia, ctx);
+    if (opcoes.anexarComprovante) await anexarComprovante(ctx.conversaId, copia.caminho, classificado.midia);
     const { error: erroLimpeza } = await supabaseAdmin
       .from("whatsapp_webhook_eventos")
       .update({ erro: null, processado_em: new Date().toISOString() })
@@ -889,4 +921,64 @@ export async function reprocessarMidia(
     await registrarFalhaDeMidia(motivo, { ...ctx, eventoId, midia: classificado.midia });
     return { ok: false, erro: motivo };
   }
+}
+
+/** Um arquivo só entra na varredura depois disto: antes, o webhook ainda pode estar copiando. */
+const ESPERA_DA_VARREDURA_MS = 5 * 60_000;
+/** O link do Z-API vale 30 dias; depois não há de onde copiar. */
+const VALIDADE_DO_LINK_MS = 30 * 86_400_000;
+/** Comprovante só de mensagem recente: foto antiga não pode virar comprovante de um Pix pedido depois dela. */
+const COMPROVANTE_RECENTE_MS = 2 * 3_600_000;
+/** O pg_cron espera 60 s; a varredura para de começar cópias bem antes. */
+const TEMPO_DA_VARREDURA_MS = 30_000;
+
+/**
+ * Termina as cópias que ninguém terminou (23/12/2026): mensagens com link do Z-API, sem cópia nossa e sem
+ * erro anotado. Quem chama é POST /api/whatsapp/fotos, a cada meia hora. Não manda mensagem nenhuma: só baixa
+ * e guarda. Uma falha fica anotada na mensagem e ela sai desta lista (o "Reprocessar mídia" é de quem decide).
+ *
+ * O ponto de partida gira a cada rodada: um arquivo que derrubasse a execução antes de anotar o erro
+ * travaria, sempre primeiro da fila, todos os que vêm depois dele.
+ */
+export async function guardarMidiasPendentes(
+  limite = 5,
+  agora: Date = new Date(),
+): Promise<{ guardadas: number; falhas: number; pendentes: number }> {
+  const { data, error } = await supabaseAdmin
+    .from("whatsapp_mensagens")
+    .select("id, zapi_message_id, direcao, created_at")
+    .not("media_url", "is", null)
+    .is("storage_path", null)
+    .is("erro", null)
+    .gt("created_at", new Date(agora.getTime() - VALIDADE_DO_LINK_MS).toISOString())
+    .lt("created_at", new Date(agora.getTime() - ESPERA_DA_VARREDURA_MS).toISOString())
+    .order("created_at", { ascending: true })
+    .limit(200);
+  if (error) throw new Error(`falha ao listar os arquivos sem cópia: ${error.message}`);
+  const fila = data ?? [];
+  const resultado = { guardadas: 0, falhas: 0, pendentes: fila.length };
+  if (fila.length === 0) return resultado;
+
+  const inicio = Math.floor(agora.getTime() / (30 * 60_000)) % fila.length;
+  const daVez = [...fila.slice(inicio), ...fila.slice(0, inicio)].slice(0, limite);
+  const comecou = Date.now();
+  for (const m of daVez) {
+    if (Date.now() - comecou > TEMPO_DA_VARREDURA_MS) break;
+    // Pelo evento, o arquivo fica com o nome original; sem evento, com o id da mensagem.
+    const { data: evento } = m.zapi_message_id
+      ? await supabaseAdmin
+          .from("whatsapp_webhook_eventos")
+          .select("id")
+          .eq("provedor", "zapi")
+          .eq("external_id", `msg:${m.zapi_message_id}`)
+          .maybeSingle()
+      : { data: null };
+    const recente = agora.getTime() - new Date(m.created_at).getTime() < COMPROVANTE_RECENTE_MS;
+    const r = evento
+      ? await reprocessarMidia(evento.id, { anexarComprovante: m.direcao === "entrada" && recente })
+      : await arquivarMidiaDaMensagem(m.id);
+    if (r.ok) resultado.guardadas += 1;
+    else resultado.falhas += 1;
+  }
+  return resultado;
 }

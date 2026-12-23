@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
+import { osPrecisaDeMaquina } from "@/domain/os/etapas";
 import { formatDateTime } from "@/lib/module-data";
 import { mensagemErro } from "@/lib/erros";
 import { dicaTela } from "@/lib/dicas";
@@ -55,6 +56,7 @@ type Reserva = {
     id: string;
     numero: number;
     titulo: string;
+    status: string;
     prazo_entrega: string | null;
     clientes: { nome: string } | null;
   } | null;
@@ -91,7 +93,12 @@ function janela(r: Reserva) {
   };
 }
 
-const estaViva = (r: Reserva) => VIVAS.includes(r.status);
+/**
+ * A reserva ainda diz algo? Só enquanto a OS precisa de máquina (23/12/2026): a de OS concluída, cancelada ou
+ * que já saiu da produção é sobra de agenda, e virava "não vai dar" de peça que o cliente já levou. É o mesmo
+ * corte da fila das máquinas no banco (`etapa_da_os` fora de 'saida' e 'fora_do_fluxo').
+ */
+const estaViva = (r: Reserva) => VIVAS.includes(r.status) && osPrecisaDeMaquina(r.ordens_servico?.status);
 
 /**
  * `prazo_entrega` é DATE puro ("2026-09-25"). `new Date("2026-09-25")` é lido
@@ -149,7 +156,7 @@ function ConflitosAgendaPage() {
       const { data, error } = await (supabase as any)
         .from("maquinas_agenda")
         .select(
-          "id, maquina_id, os_id, titulo, inicio, fim, inicio_previsto, fim_previsto, minutos_previstos, minutos_reais, inicio_real, fim_real, status, origem, prioridade, operador_id, maquinas(nome), ordens_servico(id, numero, titulo, prazo_entrega, clientes(nome))",
+          "id, maquina_id, os_id, titulo, inicio, fim, inicio_previsto, fim_previsto, minutos_previstos, minutos_reais, inicio_real, fim_real, status, origem, prioridade, operador_id, maquinas(nome), ordens_servico(id, numero, titulo, status, prazo_entrega, clientes(nome))",
         )
         .gte("fim", desde.toISOString())
         .order("inicio")

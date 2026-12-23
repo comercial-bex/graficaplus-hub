@@ -11,7 +11,7 @@ import {
   precisaGuardar,
   urlDeFotoConfiavel,
 } from "@/domain/whatsapp/foto-do-contato";
-import { telefoneParaZapi } from "@/domain/whatsapp/zapi-envio";
+import { semTokenDoZapi, telefoneParaZapi } from "@/domain/whatsapp/zapi-envio";
 
 /**
  * A foto do contato, do lado do servidor (pedido do dono em 14/10/2026).
@@ -170,7 +170,7 @@ export async function fotosPendentes(limite = 5, buscar: Buscar = fetch): Promis
       }
       resultado.sem_foto += 1;
     } catch (e) {
-      resultado.falhas.push({ conversa_id: p.conversa_id, erro: e instanceof Error ? e.message : String(e) });
+      resultado.falhas.push({ conversa_id: p.conversa_id, erro: semTokenDoZapi(e instanceof Error ? e.message : String(e)) });
     }
     // Sem foto ou com falha: anota a tentativa (volta em 7 dias).
     await supabaseAdmin

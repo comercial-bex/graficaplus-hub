@@ -148,7 +148,20 @@ function ParceirosPage() {
         .is("os_id", null)
         .order("created_at");
       if (erro) throw erro;
-      return (data ?? []) as PedidoParaOs[];
+      const pedidos = (data ?? []) as PedidoParaOs[];
+      if (pedidos.length === 0) return pedidos;
+      // Os que alguém já decidiu que não viram OS. `sem_os_motivo` só existe na tabela, não nas views.
+      const { data: encerrados, error: erroEncerrados } = await supabase
+        .from("orcamentos")
+        .select("id")
+        .in(
+          "id",
+          pedidos.map((p) => p.id),
+        )
+        .not("sem_os_motivo", "is", null);
+      if (erroEncerrados) throw erroEncerrados;
+      const fora = new Set((encerrados ?? []).map((o) => o.id));
+      return pedidos.filter((p) => !fora.has(p.id));
     },
   });
 

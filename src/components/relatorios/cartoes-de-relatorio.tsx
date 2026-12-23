@@ -57,7 +57,7 @@ export const RELATORIOS: readonly Relatorio[] = [
   { chave: "producao-por-maquina", titulo: "Produção por máquina", descricao: "Quanto cada máquina produziu no período", categoria: "producao", icone: Factory, ancora: "relatorio-producao-por-maquina" },
   { chave: "tempo-por-etapa", titulo: "Tempo médio por etapa", descricao: "Quanto a OS fica parada em cada etapa", categoria: "producao", icone: Timer, ancora: "relatorio-tempo-por-etapa" },
   { chave: "conversas-abertas", titulo: "Conversas WhatsApp abertas", descricao: "Atendimentos sem resposta ou sem fechar", categoria: "whatsapp", icone: MessageSquare, ancora: "relatorio-conversas-abertas" },
-  { chave: "tempo-de-resposta", titulo: "Tempo médio de resposta", descricao: "Quanto o cliente espera a primeira resposta", categoria: "whatsapp", icone: Hourglass, ancora: "relatorio-tempo-de-resposta" },
+  { chave: "tempo-de-resposta", titulo: "Tempo de resposta por conversa", descricao: "Quanto o cliente espera a primeira resposta", categoria: "whatsapp", icone: Hourglass, ancora: "relatorio-tempo-de-resposta" },
 ];
 
 export type FiltroDeRelatorio = "todos" | "favoritos" | CategoriaDoRelatorio;

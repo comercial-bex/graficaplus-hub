@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { semTokenDoZapi } from "@/domain/whatsapp/zapi-envio";
 
 /**
  * Ações da caixa de entrada que ESCREVEM no banco.
@@ -371,6 +372,6 @@ export const qrCodeZapi = createServerFn({ method: "POST" })
       const imagem = valor.startsWith("data:") ? valor : `data:image/png;base64,${valor}`;
       return { conectado: false as const, imagem, erro: null };
     } catch (e) {
-      return { conectado: false as const, imagem: null, erro: `Falha ao falar com o Z-API: ${e instanceof Error ? e.message : String(e)}` };
+      return { conectado: false as const, imagem: null, erro: `Falha ao falar com o Z-API: ${semTokenDoZapi(e instanceof Error ? e.message : String(e))}` };
     }
   });
