@@ -51,6 +51,7 @@ import { NeonButton } from "@/components/bex/NeonButton";
 import { KpiCard } from "@/components/bex/KpiCard";
 import { mensagemErro } from "@/lib/erros";
 import { useAuth } from "@/lib/auth-context";
+import { idsEstornados, totalRecebido } from "@/domain/financeiro/pagamentos-validos";
 
 import { DicaIcone } from "@/components/bex/Dica";
 import { dicaCampo, dicaTela } from "@/lib/dicas";
@@ -90,6 +91,8 @@ import {
   recursoAusente,
   type AnexoDaConta,
 } from "@/domain/financeiro/contas-a-pagar-anexos";
+import { OrigemDaLinha } from "@/components/financeiro/origem-da-linha";
+import { extratoAtrasado, recebeMotivo, semOrigem } from "@/domain/financeiro/origem-do-extrato";
 import { CampoDeFornecedor } from "@/components/fornecedores/campo-de-fornecedor";
 import { CampoDeAnexos } from "@/components/financeiro/contas-a-pagar/campo-de-anexos";
 import { PagarContaDialog, type ContaBancariaDaLista } from "@/components/financeiro/contas-a-pagar/pagar-conta-dialog";
@@ -342,7 +345,7 @@ function FluxoCaixaPage() {
         .from("caixa_movimentos")
         .select("*")
         .order("data", { ascending: false })
-        .limit(100);
+        .limit(500);
       if (error) throw error;
       return data;
     },
@@ -473,6 +476,26 @@ function FluxoCaixaPage() {
     (soma: number, c: any) => soma + Number(c.saldo_atual ?? 0),
     0,
   );
+  // Extrato parado (23/12/2026): o "Saldo em conta" para no último dia importado, e a tela não dizia isso.
+  const atrasoDoExtrato = extratoAtrasado(contasBancarias as { ultimo_lancamento?: string | null }[], hojeDaLista);
+  const { data: semConferencia } = useQuery({
+    queryKey: ["pagamentos-depois-do-extrato", atrasoDoExtrato?.ate],
+    enabled: !!atrasoDoExtrato,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("pagamentos")
+        .select("id, valor, status, pagamento_estornado_id")
+        .gt("data_pagamento", atrasoDoExtrato!.ate);
+      if (error) throw error;
+      const linhas = data ?? [];
+      const estornados = idsEstornados(linhas);
+      return {
+        quantidade: linhas.filter((p) => p.status === "pago" && !p.pagamento_estornado_id && !estornados.has(p.id)).length,
+        total: totalRecebido(linhas),
+      };
+    },
+  });
+  const linhasSemOrigem = movimentos.filter(semOrigem).length;
   const temExtrato = contasBancarias.some((c: any) => Number(c.lancamentos ?? 0) > 0);
 
   const serie = useMemo(() => {
@@ -533,6 +556,19 @@ function FluxoCaixaPage() {
         <p className="mb-4 text-sm text-muted-foreground">Lançar e dar baixa é com o financeiro.</p>
       )}
 
+      {atrasoDoExtrato && (
+        <div role="status" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[color:var(--bex-amber)]/40 bg-[color:var(--bex-amber)]/10 p-3 text-sm">
+          <p className="min-w-0 flex-1">
+            <strong>O extrato do banco parou em {dataBr(atrasoDoExtrato.ate)}</strong>, há {atrasoDoExtrato.dias} dias.
+            {semConferencia && semConferencia.quantidade > 0 &&
+              ` Depois disso, ${semConferencia.quantidade} ${semConferencia.quantidade === 1 ? "pagamento" : "pagamentos"} (${brl(semConferencia.total)}) ainda não ${semConferencia.quantidade === 1 ? "foi conferido" : "foram conferidos"} com o banco.`}
+          </p>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/contas-bancarias">Importar extrato</Link>
+          </Button>
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
         <KpiCard
           label="Entradas realizadas"
@@ -564,7 +600,9 @@ function FluxoCaixaPage() {
             contasBancarias.length === 0
               ? "cadastre em Contas bancárias"
               : temExtrato
-                ? `${contasBancarias.length} conta(s), com extrato`
+                ? atrasoDoExtrato
+                  ? `parado em ${dataBr(atrasoDoExtrato.ate)}, no último extrato`
+                  : `${contasBancarias.length} conta(s), com extrato`
                 : "só saldo inicial — importe o extrato"
           }
         />
@@ -633,7 +671,9 @@ function FluxoCaixaPage() {
       <Tabs defaultValue="pagar">
         <TabsList>
           <TabsTrigger value="pagar">Contas a pagar</TabsTrigger>
-          <TabsTrigger value="movimentos">Movimentos</TabsTrigger>
+          <TabsTrigger value="movimentos">
+            Movimentos{linhasSemOrigem > 0 ? ` (${linhasSemOrigem} sem origem)` : ""}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="pagar" className="mt-4">
@@ -809,14 +849,23 @@ function FluxoCaixaPage() {
               ) : (
                 <div className="divide-y divide-border">
                   {movimentos.map((m) => (
-                    <div key={m.id} className="flex items-center justify-between gap-3 p-4">
-                      <div className="min-w-0">
+                    <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                      <div className="min-w-0 flex-1">
                         <div className="font-medium truncate">{m.descricao}</div>
                         <div className="text-xs text-muted-foreground">
                           {new Date(`${m.data}T12:00:00`).toLocaleDateString("pt-BR")} ·{" "}
                           {m.categoria || "geral"} · {m.origem}
                         </div>
                       </div>
+                      {recebeMotivo(m) && (
+                        <OrigemDaLinha
+                          id={m.id}
+                          tipo={m.tipo}
+                          descricao={m.descricao}
+                          motivo={(m as { motivo_extrato?: string | null }).motivo_extrato ?? null}
+                          podeEditar={hasPermission("pagamentos.confirm")}
+                        />
+                      )}
                       <span
                         className={
                           m.tipo === "entrada"
