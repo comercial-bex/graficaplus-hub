@@ -172,13 +172,36 @@ export type Alerta = { nivel: "critico" | "atencao"; titulo: string; detalhe: st
 /** Sem nenhum evento por este tempo, o webhook provavelmente parou. */
 export const SILENCIO_HORAS = 24;
 
+/**
+ * O Z-API recusa o envio de TODAS as mensagens com esta frase quando a
+ * assinatura da instância vence. A instância continua "conectada" e recebendo,
+ * então nada mais na tela denuncia: em 12/12/2026 foram 43 avisos internos
+ * perdidos em sete horas, sem alerta nenhum.
+ */
+export const TRECHO_ASSINATURA_VENCIDA = "subscribe to this instance";
+
+/** Continua recusando? Um envio que saiu depois da última recusa encerra o alerta. */
+export function envioRecusadoPorAssinatura(ultimaRecusaEm: string | null, ultimoEnvioEm: string | null): boolean {
+  if (!ultimaRecusaEm) return false;
+  return !ultimoEnvioEm || new Date(ultimaRecusaEm).getTime() > new Date(ultimoEnvioEm).getTime();
+}
+
 export function alertasDaConexao(
   instancia: { conectado: boolean | null; status: string | null; ultimo_evento_at: string | null; ativa: boolean | null } | null,
   errosRecentes: number,
   agora: Date = new Date(),
+  assinaturaVencida = false,
 ): Alerta[] {
   if (!instancia || instancia.ativa === false) return [];
   const alertas: Alerta[] = [];
+  if (assinaturaVencida) {
+    alertas.push({
+      nivel: "critico",
+      titulo: "O WhatsApp não está enviando mensagens",
+      detalhe:
+        "O Z-API recusou os envios porque a assinatura da instância venceu. As mensagens continuam chegando, mas nenhum aviso sai. Renove a assinatura no painel do Z-API.",
+    });
+  }
   if (instancia.conectado === false || instancia.status === "desconectada") {
     // Dois casos com a mesma cara no banco e remédios de frase diferente.
     // Instância que nunca recebeu evento nunca foi pareada: o lembrete é
