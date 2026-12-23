@@ -250,9 +250,12 @@ describe("a conversa do autoatendimento", () => {
 
 describe("desligado para clientes", () => {
   const ler = (p: string) => readFileSync(p, "utf8");
-  it("nenhum caminho do WhatsApp de verdade usa o autoatendimento", () => {
-    for (const p of ["whatsapp-webhook.server.ts", "whatsapp-triagem.server.ts", "whatsapp-enviar.server.ts", "whatsapp-assistente.server.ts", "whatsapp-fila.server.ts"])
+  it("no WhatsApp só o webhook chama o autoatendimento, antes da triagem, e quem ele atende não segue adiante", () => {
+    for (const p of ["whatsapp-triagem.server.ts", "whatsapp-enviar.server.ts", "whatsapp-assistente.server.ts", "whatsapp-fila.server.ts"])
       expect(ler(`src/lib/api/${p}`)).not.toContain("autoatendimento");
+    const w = ler("src/lib/api/whatsapp-webhook.server.ts");
+    expect(w.indexOf("autoatendimentoSemDerrubar(")).toBeLessThan(w.indexOf("triagemSemDerrubar(alvo"));
+    expect(w).toContain("if (r.atende) return json(200");
   });
   it("o catálogo só lê, e só para quem cria orçamento", () => {
     const s = ler("src/lib/api/autoatendimento.functions.ts");

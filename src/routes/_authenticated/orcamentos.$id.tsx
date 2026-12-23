@@ -210,6 +210,7 @@ import {
 } from "@/domain/orcamentos/instalacao";
 import { CabecalhoIdentificacao } from "@/components/orcamento/tela/CabecalhoIdentificacao";
 import { ONDE_RESOLVER, ROTULO_DO_STATUS, statusTone } from "@/components/orcamento/tela/comum";
+import { AprovacaoInterna } from "@/components/orcamento/aprovacao-interna";
 import { AcoesDoStatus } from "@/components/orcamento/acoes-do-status";
 import { HistoricoDeVersoes } from "@/components/orcamento/historico-de-versoes";
 import { RelacionadosDoOrcamento } from "@/components/relacionados/relacionados-das-fichas";
@@ -1630,6 +1631,7 @@ function OrcamentoDetailPage() {
 
         {/* Linha 3 — ações secundárias */}
         <AcoesDoStatus orc={orc} podeAlterar={podeEditar} />
+        <AprovacaoInterna orcamentoId={orc.id} status={orc.status} />
         <FaixaDeMudanca versao={versao} statusDoOrcamento={orc.status} erro={versaoErro} orcamento={orc} />
         {orc.status === "enviado" && visto.data && (
           <p className="md:pl-12 text-xs text-muted-foreground">

@@ -14,6 +14,7 @@ import {
   type EstadoDaConversa,
 } from "@/domain/autoatendimento/conversa";
 import type { CatalogoDoAutoatendimento } from "@/domain/autoatendimento/previa";
+import { ChaveDoAutoatendimento } from "@/components/whatsapp/chave-do-autoatendimento";
 import { catalogoDoAutoatendimento } from "@/lib/api/autoatendimento.functions";
 import { criarRascunhoDaIa } from "@/lib/api/orcamento-ia.functions";
 import { mensagemErro } from "@/lib/erros";
@@ -31,7 +32,12 @@ export function EnsaioDoAutoatendimento() {
     return <p className="text-sm text-muted-foreground">Carregando os produtos...</p>;
   if (catalogo.isError)
     return <p className="text-sm text-destructive">{mensagemErro(catalogo.error)}</p>;
-  return <Conversa catalogo={catalogo.data} />;
+  return (
+    <div className="space-y-4">
+      <ChaveDoAutoatendimento />
+      <Conversa catalogo={catalogo.data} />
+    </div>
+  );
 }
 
 type Fala = { de: "cliente" | "grafica"; texto: string };
@@ -148,8 +154,8 @@ function Conversa({ catalogo }: { catalogo: CatalogoDoAutoatendimento }) {
               <Badge>Esperando aprovação</Badge>
               <div className="whitespace-pre-wrap rounded border p-2">{pedido.mensagem}</div>
               <p className="text-xs text-muted-foreground">
-                O cliente ainda não viu este valor. Ele só recebe depois que alguém da equipe
-                conferir e enviar.
+                O cliente ainda não viu este valor. Ele só recebe depois que o gestor ou o
+                administrador aprovar.
               </p>
             </>
           )}
@@ -179,12 +185,13 @@ function CriarRascunho({
             .map((f) => `${f.de === "cliente" ? "Cliente" : "Bex Print"}: ${f.texto}`)
             .join("\n"),
           leitura: pedido.leitura,
+          exige_aprovacao: true,
         },
       }),
     onSuccess: (r) => {
       if (r.falharam.length > 0)
         toast.warning(`O rascunho foi criado, mas falta conferir: ${r.falharam.join(", ")}.`);
-      else toast.success("Rascunho criado. Confira antes de enviar ao cliente.");
+      else toast.success("Rascunho criado. Ele espera a aprovação do gestor ou do administrador.");
       void qc.invalidateQueries({ queryKey: ["orcamentos"] });
       void navigate({ to: "/orcamentos/$id", params: { id: r.orcamento_id } });
     },
