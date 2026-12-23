@@ -162,6 +162,7 @@ export function entradasDaContaNaTela(a: {
   custoPorGramaCalculado: unknown;
   embalagemIncluida: boolean;
   markupAtacadoPadrao: unknown;
+  taxaDaVenda?: number;
 }): EntradasDaPeca3D {
   const { f } = a;
   return {
@@ -183,6 +184,7 @@ export function entradasDaContaNaTela(a: {
     pctFalha: num(f.pct_falha),
     markup: num(f.markup, 2),
     markupAtacado: Number(a.markupAtacadoPadrao ?? 1.5),
+    ...(a.taxaDaVenda ? { taxaDaVenda: a.taxaDaVenda } : {}),
   };
 }
 
@@ -463,6 +465,22 @@ export function Calculadora3D({
       return data;
     },
   });
+  // Imposto e metade do cartão saem do lucro mostrado. Não mudam o preço.
+  const { data: taxaDaVenda = 0 } = useQuery({
+    queryKey: ["taxa-da-venda"],
+    enabled: podeVerCusto,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("custos_tabela")
+        .select("codigo, valor")
+        .eq("ativo", true)
+        .in("codigo", ["impostos_venda", "taxa_cartao"]);
+      if (error) throw error;
+      const linhas = (data ?? []) as { codigo: string; valor: unknown }[];
+      const v = (c: string) => Number(linhas.find((l) => l.codigo === c)?.valor ?? 0) || 0;
+      return Math.min(Math.max((v("impostos_venda") + v("taxa_cartao") / 2) / 100, 0), 0.8);
+    },
+  });
   // A linha que não chega (erro, ou filtrada pela policy, ou nunca cadastrada) não é "use os números de fábrica":
   // a tela avisa em voz alta e não deixa salvar.
   const baseDePreco: "carregando" | "ok" | "falhou" | "vazia" = !podeVerCusto
@@ -584,8 +602,9 @@ export function Calculadora3D({
         custoPorGramaCalculado: filamento?.custo_por_grama_calculado,
         embalagemIncluida,
         markupAtacadoPadrao: configPrec?.markup_atacado_padrao,
+        taxaDaVenda,
       }),
-    [f, tempoMinutos, filamento, configPrec, embalagemIncluida],
+    [f, tempoMinutos, filamento, configPrec, embalagemIncluida, taxaDaVenda],
   );
   const calc = useMemo(
     () => (podeVerCusto ? calcularPeca3D(entradasDaConta) : null),
@@ -1523,7 +1542,7 @@ export function Calculadora3D({
                   >
                     <div className="flex items-center gap-1 text-xs uppercase text-muted-foreground font-mono">
                       Piso · 10% de margem
-                      <DicaIcone texto="O menor preço que ainda deixa 10% de margem. Abaixo dele, a peça dá prejuízo." rotulo="Piso" />
+                      <DicaIcone texto="O menor preço que ainda deixa 10% de margem depois do imposto e do cartão." rotulo="Piso" />
                     </div>
                     <div className="font-mono font-semibold">{valor(calc.equilibrio)}</div>
                     <div className="text-xs text-muted-foreground">não vender abaixo</div>

@@ -91,7 +91,7 @@ describe("accent não é cor de texto", () => {
     expect(ler("src/routes/_authenticated/clientes.$id.tsx").match(/text-link hover:underline/g)).toHaveLength(2);
     expect(ler("src/components/orcamento-material-check.tsx")).toContain("text-success whitespace-nowrap");
     const orc = telaDoOrcamento();
-    expect(orc).toContain('<strong className={margem < 20 ? "text-destructive" : "text-success"}>');
+    expect(orc).toContain('<strong className={contaDaMargem.margem < 20 ? "text-destructive" : "text-success"}>');
     expect(orc).toContain('<span className="text-link">');
     expect(ler("src/routes/_authenticated/os.$id.tsx")).toContain("border-l-2 border-primary pl-3");
   });

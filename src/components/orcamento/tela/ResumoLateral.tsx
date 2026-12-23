@@ -2,6 +2,7 @@ import type { LinhaDeMetragem } from "@/domain/orcamentos/metragem-por-material"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { descreverLinhaDeMetragem } from "@/domain/orcamentos/metragem-por-material";
 import { brl, m2 } from "@/domain/orcamentos/acordo";
+import type { MargemDoOrcamento } from "@/domain/orcamentos/margem-de-producao";
 import { rotuloDaPorcentagem } from "@/domain/parceiros/prazo";
 import { percentual } from "@/lib/percentual";
 import type { PassoDoOrcamento } from "@/domain/parceiros/passos-do-orcamento";
@@ -15,7 +16,7 @@ export function ResumoLateral({
   itensDeProduto,
   linhaDaTaxa,
   linhasDeMetragem,
-  margem,
+  contaDaMargem,
   orc,
   pendencias,
   subtotalGravado,
@@ -30,7 +31,7 @@ export function ResumoLateral({
   itensDeProduto: any[];
   linhaDaTaxa: any;
   linhasDeMetragem: LinhaDeMetragem[];
-  margem: number | null;
+  contaDaMargem: MargemDoOrcamento | null;
   orc: any;
   pendencias: string[];
   subtotalGravado: number;
@@ -107,19 +108,25 @@ export function ResumoLateral({
               <strong className="tabular-nums">{brl(orc.valor_total)}</strong>
             </div>
           )}
-          {canSeeFinancials && (
+          {canSeeFinancials && contaDaMargem && (
             <>
               <div className="flex justify-between gap-3 text-xs">
                 <span className="text-muted-foreground">
-                  Custo <span className="tabular-nums text-foreground">{brl(orc.custo_estimado)}</span>
+                  {contaDaMargem.completa ? "Custo de produção" : "Só material"}{" "}
+                  <span className="tabular-nums text-foreground">{brl(contaDaMargem.custo)}</span>
                 </span>
-                {margem !== null && (
+                {contaDaMargem.margem !== null && (
                   <span className="text-muted-foreground">
                     Margem{" "}
-                    <strong className={margem < 20 ? "text-destructive" : "text-success"}>{percentual(margem)}</strong>
+                    <strong className={contaDaMargem.margem < 20 ? "text-destructive" : "text-success"}>
+                      {percentual(contaDaMargem.margem)}
+                    </strong>
                   </span>
                 )}
               </div>
+              {!contaDaMargem.completa && Number(orc.valor_total) > 0 && (
+                <p className="text-xs text-warning">Há item sem custo: a margem real é menor.</p>
+              )}
             </>
           )}
           {!fechado && (

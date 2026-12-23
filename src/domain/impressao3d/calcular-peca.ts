@@ -67,6 +67,8 @@ export type EntradasDaPeca3D = {
   markup: number;
   /** Só vira preço de atacado no resultado de quem vê custo. */
   markupAtacado: number;
+  /** Imposto sobre a venda mais metade do cartão, em fração. Só muda lucro, margem e piso; nunca o preço. */
+  taxaDaVenda?: number;
 };
 
 export type ResultadoDaPeca3D = {
@@ -139,15 +141,17 @@ export function calcularPeca3D(e: EntradasDaPeca3D): ResultadoDaPeca3D {
     indiretosRateados: indireto.toString(),
   });
   const markup = e.markup || 2;
+  const taxaDaVenda = e.taxaDaVenda ?? 0;
   // TOTAL do lote = unitário arredondado x quantidade: o PDF fecha a conta.
   const { preco, unitario, lucro, margem, peloMinimo } = fecharPreco(
     operacional,
     markup,
     qtd,
     PRECO_MINIMO_POR_PECA,
+    taxaDaVenda,
   );
   const markupAtacado = e.markupAtacado || 1.5;
-  const equilibrio = operacional.mul(1 / 0.9); // margem de 10%
+  const equilibrio = operacional.mul(1 / (0.9 - taxaDaVenda)); // 10% de margem depois de imposto e cartão
   return {
     cpg: e.custoPorGrama,
     custoHora: e.custoHoraMaquina,
@@ -363,6 +367,7 @@ export function inputsDoItem3d(e: EntradasDaPeca3D, r: ResultadoDaPeca3D, x: Ext
     embalagem_incluida: e.embalagemIncluida,
     embalagem_valor: e.embalagemIncluida ? r.indireto.toNumber() : 0,
     markup: e.markup,
+    ...(e.taxaDaVenda ? { taxa_da_venda: e.taxaDaVenda } : {}),
     slicer_screenshot: x.slicerScreenshot,
     impressora: x.impressora,
     filamento: x.filamento,

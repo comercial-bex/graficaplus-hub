@@ -100,8 +100,8 @@ describe("os passos da tela da equipe", () => {
     expect(i).toBeGreaterThan(0);
     const resumo = TELA.slice(i, TELA.indexOf("</aside>", i));
     expect(resumo).toContain("canSeePrices");
-    expect(resumo).toMatch(/canSeeFinancials[\s\S]*custo_estimado/);
-    expect(resumo.indexOf("custo_estimado")).toBeGreaterThan(resumo.indexOf("canSeeFinancials"));
+    expect(resumo).toMatch(/canSeeFinancials[\s\S]*contaDaMargem\.custo/);
+    expect(resumo.indexOf("contaDaMargem.custo")).toBeGreaterThan(resumo.indexOf("canSeeFinancials"));
   });
 
   it("a barra fixa existe só abaixo do computador, mostra o total e leva a ação do momento", () => {

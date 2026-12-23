@@ -88,7 +88,7 @@ describe("as telas e o banco", () => {
     expect(item).toContain(".update({ valor_subtotal: subtotal, valor_total: subtotal })");
     expect(item).not.toContain("totais.custo_estimado");
     expect(item).not.toContain("custo_estimado = custo");
-    expect(item).toContain("valorUnitarioEfetivo - custoUnitarioForm - (custoFormulasForm?.total ?? 0)");
+    expect(item).toContain("custoDaMargem + (custoFormulasForm?.total ?? 0) + terceirizadosForm.total");
     expect(item).toMatch(/<MaterialPorFormula\s+linhas=\{calculoDasFormulas\.linhas\}\s+custo=\{custoFormulasForm\}/);
     // Quem não vê custo não consulta o custo do material.
     expect(bloco).toContain("enabled: habilitado && ids.length > 0");

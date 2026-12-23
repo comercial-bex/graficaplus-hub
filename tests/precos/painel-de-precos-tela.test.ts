@@ -192,7 +192,7 @@ describe("a lista, em tabela e em cartões", () => {
 
   it("diz a margem líquida e a faixa em palavras, com ícone, e não só na cor", () => {
     const h = lista();
-    expect(h).toContain("Margem líquida de 11,1 por cento, abaixo do mínimo de 40");
+    expect(h).toContain("Margem líquida de 7,9 por cento, abaixo do mínimo de 40");
     expect(h).toContain("Abaixo da regra de três");
     expect(h).toContain("abaixo da regra");
     expect(h).toContain("<svg");

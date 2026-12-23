@@ -42,6 +42,7 @@ export function horasDeMaoDeObraPorPeca(horasInformadas: number): number {
  * arredondado primeiro e o total é ele vezes a quantidade; lucro e margem saem
  * desse total, que é o que vai para o banco, para a OS e para a conta a receber.
  *
+ * `taxaDaVenda` (fração): imposto e metade da taxa do cartão saem do preço antes do lucro. Não muda o preço.
  * `minimoPorPeca`: se o unitário calculado ficar abaixo dele, vale o mínimo (`peloMinimo` avisa).
  */
 export function fecharPreco(
@@ -49,13 +50,14 @@ export function fecharPreco(
   markup: number,
   quantidade: number,
   minimoPorPeca = 0,
+  taxaDaVenda = 0,
 ) {
   const qtd = quantidade > 0 ? quantidade : 1;
   const calculado = operacional.mul(markup).div(qtd).round(2);
   const peloMinimo = minimoPorPeca > 0 && calculado.lt(minimoPorPeca);
   const unitario = peloMinimo ? D(minimoPorPeca).round(2) : calculado;
   const preco = unitario.mul(qtd);
-  const lucro = preco.sub(operacional);
+  const lucro = preco.sub(operacional).sub(preco.mul(taxaDaVenda));
   const margem = preco.gt(0) ? lucro.div(preco) : D(0);
   return { preco, unitario, lucro, margem, peloMinimo };
 }

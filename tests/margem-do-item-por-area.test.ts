@@ -102,6 +102,6 @@ describe("o formulário", () => {
   });
 
   it("a margem mostra a conta: preço e custo da mesma peça", () => {
-    expect(F).toContain("· peça: {brl(valorUnitarioEfetivo)} de preço, {brl(custoUnitarioForm)} de custo");
+    expect(F).toContain("· peça: {brl(valorUnitarioEfetivo)} de preço, {brl(custoDaMargem)} de custo de produção");
   });
 });
