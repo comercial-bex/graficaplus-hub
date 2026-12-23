@@ -1,5 +1,7 @@
 -- Avisos de orçamento no grupo da equipe: o que já foi avisado e continua parado volta num aviso só por dia.
 --
+-- APLICADA no banco vivo em 23/12/2026, direto pela consulta da Lovable (não está em drizzle/migrations).
+--
 -- Antes, cada pendência urgente repetia o próprio aviso a cada 24 horas. Em 30 dias foram 300 avisos no grupo sobre
 -- 15 orçamentos (7 de cada 10 mensagens do grupo). O aviso novo se perdia no meio da repetição.
 --
