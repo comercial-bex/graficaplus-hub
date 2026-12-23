@@ -20,10 +20,11 @@ describe("trilho do menu", () => {
   });
 
   it("o botão cresce para caber ícone e nome, sem passar da largura do trilho", () => {
-    expect(trilho).toContain("md:h-14 md:w-14");
+    expect(trilho).toContain("w-[4.5rem] flex-col");
+    expect(trilho).toContain("md:h-14");
     expect(trilho).not.toContain("md:h-11 md:w-11");
-    // o trilho tem w-16 (64 px) e o botão w-14 (56 px): sobra folga dos dois lados
-    expect(MENU).toContain("w-16 shrink-0");
+    // 22/12/2026: em 56 px "Produção" e "Financeiro" saíam cortados. Trilho de 76 px e botão de 72 px
+    expect(MENU).toContain("w-[4.75rem] shrink-0");
   });
 
   it("a dica ao passar o mouse continua, com o nome por extenso", () => {

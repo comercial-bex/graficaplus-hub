@@ -14,6 +14,7 @@ export function CabecalhoIdentificacao({
   fechado,
   hasPermission,
   linhaDaTaxa,
+  mudouDepoisDeAprovado = false,
   orc,
   podeConverter,
   setConferindo,
@@ -23,6 +24,8 @@ export function CabecalhoIdentificacao({
   fechado: boolean;
   hasPermission: (permission: Permission) => boolean;
   linhaDaTaxa: any;
+  /** O conteúdo de hoje não é o aprovado: o banco recusa a conversão. */
+  mudouDepoisDeAprovado?: boolean;
   orc: any;
   podeConverter: boolean;
   setConferindo: Dispatch<SetStateAction<"aprovado" | "enviado" | null>>;
@@ -86,13 +89,21 @@ export function CabecalhoIdentificacao({
           // Desconto que passou da alçada sem aprovação: o banco recusa a
           // conversão (converter_orcamento_em_os), então o botão já trava
           // aqui com o motivo.
-          <Dica texto={descontoPendente ? dicaCampo("/orcamentos", "desconto_pendente") : null}>
+          <Dica
+            texto={
+              descontoPendente
+                ? dicaCampo("/orcamentos", "desconto_pendente")
+                : mudouDepoisDeAprovado
+                  ? "O orçamento mudou depois de aprovado. Peça nova aprovação ao cliente antes de virar OS."
+                  : null
+            }
+          >
             <Button
               onClick={() => setConferindo("aprovado")}
-              disabled={descontoPendente || convertendo}
+              disabled={descontoPendente || mudouDepoisDeAprovado || convertendo}
               className="shrink-0 h-11 md:h-10"
             >
-              {descontoPendente ? <Lock className="h-4 w-4 mr-1" /> : null}
+              {descontoPendente || mudouDepoisDeAprovado ? <Lock className="h-4 w-4 mr-1" /> : null}
               {convertendo ? "Criando a OS..." : "Converter em OS"} <ArrowRight className="h-4 w-4 ml-1" />
             </Button>
           </Dica>

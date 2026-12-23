@@ -96,6 +96,7 @@ import { CampoDeCep } from "@/components/cliente/campo-de-cep";
 import { HistoricoDoCliente } from "@/components/cliente/historico-do-cliente";
 import { bandeira, ehBrasil, paisPorCodigo, trocarDePais } from "@/domain/clientes/paises";
 import { recebeWhatsApp } from "@/domain/documentos";
+import { formatarData } from "@/domain/os/prazo";
 import type { DadosCNPJ } from "@/lib/api/cnpj.server";
 export const Route = createFileRoute("/_authenticated/clientes/$id")({
   head: () => ({ meta: [{ title: "Cliente — BEX PRINT OS" }] }),
@@ -1000,7 +1001,7 @@ function OSTab({ clienteId, nivelDeVisao }: { clienteId: string; nivelDeVisao: N
                 <TableCell>
                   <Badge variant="outline">{o.status.replace(/_/g, " ")}</Badge>
                 </TableCell>
-                <TableCell>{o.prazo_entrega ?? "—"}</TableCell>
+                <TableCell>{formatarData(o.prazo_entrega)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -1226,8 +1227,8 @@ function PagamentosTab({ clienteId }: { clienteId: string }) {
             {data.map((p: any) => (
               <TableRow key={p.id}>
                 <TableCell>#{p.ordens_servico?.numero}</TableCell>
-                <TableCell>R$ {Number(p.valor).toFixed(2)}</TableCell>
-                <TableCell>{p.data_vencimento ?? "—"}</TableCell>
+                <TableCell className="whitespace-nowrap">{Number(p.valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</TableCell>
+                <TableCell>{formatarData(p.data_vencimento)}</TableCell>
                 <TableCell>
                   <Badge variant={p.status === "pago" ? "default" : "outline"}>{p.status}</Badge>
                 </TableCell>

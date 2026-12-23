@@ -55,7 +55,7 @@ export function KpiCard({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-lg border border-border border-l-4 bg-card p-4 shadow-sm transition-shadow hover:shadow-md",
+        "@container relative overflow-hidden rounded-lg border border-border border-l-4 bg-card p-4 shadow-sm transition-shadow hover:shadow-md",
         a.border,
         className,
       )}
@@ -63,12 +63,26 @@ export function KpiCard({
       <div className="relative z-10">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-1.5">
-            <p className="line-clamp-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</p>
+            <p className="line-clamp-2 min-w-0 break-words text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</p>
             <DicaIcone texto={hint} rotulo={label} />
           </div>
-          {Icon && <Icon className={cn("h-4 w-4", a.text)} />}
+          {/* Cartão estreito: o rótulo vale mais que o ícone. */}
+          {Icon && <Icon className={cn("hidden h-4 w-4 shrink-0 @[13rem]:block", a.text)} />}
         </div>
-        <h3 className="mt-1 text-3xl font-extrabold text-foreground">{value}</h3>
+        {/* A letra acompanha a largura do cartão: em 4 colunas, "R$ 25.224,54" saía cortado na borda. */}
+        <h3
+          className={cn(
+            "mt-1 font-extrabold tabular-nums text-foreground",
+            typeof value === "string" && value.includes("R$")
+              ? cn(
+                  "whitespace-nowrap text-lg tracking-tight @[12rem]:text-2xl @[15rem]:text-3xl",
+                  value.length <= 12 && "@[9.5rem]:text-xl",
+                )
+              : "break-words text-3xl",
+          )}
+        >
+          {value}
+        </h3>
         {delta && (
           <div className="mt-2 flex items-center gap-2">
             <span className={cn("text-xs font-bold uppercase tracking-wide", a.text)}>

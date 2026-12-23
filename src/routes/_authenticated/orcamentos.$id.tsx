@@ -211,7 +211,7 @@ import { AcoesDoStatus } from "@/components/orcamento/acoes-do-status";
 import { HistoricoDeVersoes } from "@/components/orcamento/historico-de-versoes";
 import { RelacionadosDoOrcamento } from "@/components/relacionados/relacionados-das-fichas";
 import { FaixaDeMudanca } from "@/components/orcamento/faixa-de-mudanca";
-import type { DiferencaDaVersao } from "@/domain/orcamentos/o-que-mudou";
+import { conversaoTravadaPelaMudanca, type DiferencaDaVersao } from "@/domain/orcamentos/o-que-mudou";
 
 type Peca3dDoOrcamento = {
   id: string;
@@ -1619,7 +1619,7 @@ function OrcamentoDetailPage() {
     <div className="space-y-6 pb-28 lg:pb-0">
       <header className="sticky top-0 z-20 -mx-2 px-2 pt-2 space-y-3 border-b border-border pb-4 mb-2 bg-background/95 backdrop-blur">
         {/* Linha 1 — identificação */}
-        <CabecalhoIdentificacao convertendo={convertendo} descontoPendente={descontoPendente} fechado={fechado} hasPermission={hasPermission} linhaDaTaxa={linhaDaTaxa} orc={orc} podeConverter={podeConverter} setConferindo={setConferindo} />
+        <CabecalhoIdentificacao convertendo={convertendo} descontoPendente={descontoPendente} fechado={fechado} hasPermission={hasPermission} linhaDaTaxa={linhaDaTaxa} mudouDepoisDeAprovado={conversaoTravadaPelaMudanca(versao)} orc={orc} podeConverter={podeConverter} setConferindo={setConferindo} />
 
         {/* Linha 3 — ações secundárias */}
         <AcoesDoStatus orc={orc} podeAlterar={podeEditar} />
@@ -2704,7 +2704,10 @@ function OrcamentoDetailPage() {
             </Link>
           </Button>
         ) : passo === 4 && aprovadoParaConverter ? (
-          <Button onClick={() => setConferindo("aprovado")} disabled={descontoPendente || convertendo}>
+          <Button
+            onClick={() => setConferindo("aprovado")}
+            disabled={descontoPendente || conversaoTravadaPelaMudanca(versao) || convertendo}
+          >
             {convertendo ? "Criando a OS..." : "Converter em OS"} <ArrowRight className="ml-1 h-4 w-4" />
           </Button>
         ) : !ehUltimo(passo) ? (

@@ -141,7 +141,7 @@ function PosVendaPage() {
     <div className="space-y-6">
       <SectionHeader
         ajuda={dicaTela("/pos-venda")}
-        breadcrumb="Análise · Pós-venda"
+        breadcrumb="Vendas"
         title="Pós-venda & NPS"
         description="A pesquisa nasce quando a OS é concluída. Envie pelo WhatsApp e o cliente responde pelo link."
         actions={
@@ -209,7 +209,7 @@ function PosVendaPage() {
                         <LinkDoRegistro tipo="cliente" id={p.clientes?.nome ? p.cliente_id : null}>
                           {p.clientes?.nome ?? "—"}
                         </LinkDoRegistro>{" "}
-                        · {p.tipo} · agendada{" "}
+                        · {p.tipo === "satisfacao" ? "satisfação" : p.tipo} · agendada{" "}
                         {p.agendada_para
                           ? new Date(p.agendada_para).toLocaleDateString("pt-BR")
                           : "—"}

@@ -11,7 +11,7 @@ import {
   traduzirBloqueios,
   type Etapa,
 } from "@/domain/os/etapas";
-import { atrasado, paradaHa } from "@/domain/os/prazo";
+import { osAtrasada, paradaHa } from "@/domain/os/prazo";
 import { totalDaEtapa } from "@/domain/os/total-da-etapa";
 import { brl } from "@/components/precos/tipos";
 import {
@@ -459,7 +459,7 @@ function KanbanPage() {
       )
         return false;
       if (fPrio !== "todos" && String(o.prioridade) !== fPrio) return false;
-      if (soAtrasadas && !atrasado(o.prazo_entrega)) return false;
+      if (soAtrasadas && !osAtrasada(o)) return false;
       if (soComigo && !agoraPorOs.get(o.id)?.comigo) return false;
       if (search) {
         const s = search.toLowerCase();
@@ -475,7 +475,7 @@ function KanbanPage() {
   }, [os, fCliente, fResp, fPrio, soAtrasadas, soComigo, agoraPorOs, search]);
 
   const atrasadasCount = useMemo(
-    () => (os as any[]).filter((o) => atrasado(o.prazo_entrega)).length,
+    () => (os as any[]).filter((o) => osAtrasada(o)).length,
     [os],
   );
 
@@ -656,14 +656,14 @@ function KanbanPage() {
     <div className="h-full space-y-4">
       <SectionHeader
         ajuda={dicaTela("/kanban")}
-        breadcrumb="Print OS · Operação · Quadro de produção"
+        breadcrumb="Print OS · Operação"
         // Um nome só: menu, manifest e painel já dizem "Quadro de produção".
         title="Quadro de produção"
         description="Arraste o cartão para mudar de etapa. Clique nele para ver o que falta e o que fazer."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StatusChip label={carregandoOs ? "carregando…" : `${filtered.length}/${os.length} OS`} tone="cyan" />
-            {atrasadasCount > 0 && <StatusChip label={`${atrasadasCount} atrasada(s)`} tone="magenta" />}
+            {atrasadasCount > 0 && <StatusChip label={`${atrasadasCount} ${atrasadasCount === 1 ? "atrasada" : "atrasadas"}`} tone="magenta" />}
           </div>
         }
       />

@@ -67,6 +67,7 @@ import { SaldoEmAberto } from "@/components/os/saldo-em-aberto";
 import { invalidarPainelDoCaixa } from "@/lib/invalidar-caixa";
 import { nomesDaEquipe } from "@/lib/api/equipe";
 import { ReembolsosDaOS } from "@/components/reembolsos/da-os";
+import { PRIORIDADE } from "@/domain/os/prioridade";
 import { atrasado, formatarData } from "@/domain/os/prazo";
 import { passoDoMovimento, rotuloDoMovimento, type MovimentoDaOs } from "@/domain/os/movimentos";
 import {
@@ -330,16 +331,6 @@ function OSDetailPage() {
                 <BotaoEnviarPdfAoCliente tipo="os" referenciaId={id} numero={os.numero} variant="outline" />
               </span>
             )}
-            <Button variant="outline" className="hidden md:inline-flex" onClick={() => setPreviewOpen("producao")}>
-              <FileDown className="h-4 w-4 mr-1" /> PDF Produção
-            </Button>
-            {/* Fatura só para quem vê valor: é o documento de cobrança. */}
-            {canSeeFinancials && (
-              <Button variant="outline" className="hidden md:inline-flex" disabled={gerandoFatura} onClick={gerarFatura}>
-                <Receipt className="h-4 w-4 mr-1" />
-                {gerandoFatura ? "Gerando…" : "Fatura"}
-              </Button>
-            )}
             {/* Agendar é ação de produção, não de dinheiro: gate por permissão de
                 mover produção, do mesmo jeito que a RPC faz no banco. */}
             {/* Só no desktop: a dica abre ao passar o mouse, e o span da Dica faz
@@ -366,31 +357,17 @@ function OSDetailPage() {
                 {os.estoque_baixado ? "Estoque baixado" : "Baixar estoque"}
               </Button>
             )}
-            {/* Comprou algo para esta OS com o próprio dinheiro: o pedido abre com a OS
-                escolhida (15/10/2026). Toda a equipe pede; quem decide é o financeiro
-                ou a gerência, pelo semáforo da margem. */}
-            {podePedirReembolso && (
-              <Button variant="outline" className="hidden md:inline-flex" asChild>
-                <Link to="/meus-reembolsos" search={{ os: id }}>
-                  <HandCoins className="h-4 w-4 mr-1" /> Pedir reembolso
-                </Link>
-              </Button>
-            )}
-            {podeForcarEtapa && (
-              <Button variant="outline" className="hidden md:inline-flex" onClick={() => setForcarOpen(true)}>
-                <FastForward className="h-4 w-4 mr-1" /> Forçar etapa
-              </Button>
-            )}
-            {/* Celular: os secundários vão para o menu "Mais", com os MESMOS gates dos botões acima. */}
+            {/* O menu "Mais" guarda o que se usa de vez em quando (22/12/2026: eram 10 botões em três linhas). No celular
+                entram nele também os botões de cima, com os MESMOS gates. */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="md:hidden h-11">
+                <Button variant="outline" className="h-11 md:h-9">
                   <MoreHorizontal className="h-4 w-4 mr-1" /> Mais
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
                 {canSeePrices && (
-                  <DropdownMenuItem className="py-3" onClick={() => setPreviewOpen("cliente")}>
+                  <DropdownMenuItem className="py-3 md:hidden" onClick={() => setPreviewOpen("cliente")}>
                     <FileDown className="h-4 w-4 mr-2" /> PDF Cliente
                   </DropdownMenuItem>
                 )}
@@ -406,7 +383,7 @@ function OSDetailPage() {
                 )}
                 {podeAgendar && (
                   <DropdownMenuItem
-                    className="py-3"
+                    className="py-3 md:hidden"
                     disabled={agendando || jaAgendada}
                     onClick={agendarNaMaquina}
                   >
@@ -415,7 +392,7 @@ function OSDetailPage() {
                   </DropdownMenuItem>
                 )}
                 {podeBaixarEstoque && (
-                  <DropdownMenuItem className="py-3" disabled={os.estoque_baixado} onClick={() => setBaixaOpen(true)}>
+                  <DropdownMenuItem className="py-3 md:hidden" disabled={os.estoque_baixado} onClick={() => setBaixaOpen(true)}>
                     <PackageMinus className="h-4 w-4 mr-2" />
                     {os.estoque_baixado ? "Estoque baixado" : "Baixar estoque"}
                   </DropdownMenuItem>
@@ -741,10 +718,10 @@ function ResumoTab({ os }: { os: any }) {
         </div>
         <div className="space-y-3 text-sm">
           <div>
-            <span className="text-muted-foreground">Prazo:</span> {os.prazo_entrega || "—"}
+            <span className="text-muted-foreground">Prazo:</span> {formatarData(os.prazo_entrega)}
           </div>
           <div>
-            <span className="text-muted-foreground">Prioridade:</span> {os.prioridade}
+            <span className="text-muted-foreground">Prioridade:</span> {PRIORIDADE[os.prioridade] ?? "—"}
           </div>
           <div>
             <span className="text-muted-foreground">Criada em:</span>{" "}

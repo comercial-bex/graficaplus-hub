@@ -52,6 +52,15 @@ export function atrasado(prazo: string | null | undefined, agora = new Date()): 
   return d.getTime() < inicioDoDia(agora).getTime();
 }
 
+/** OS atrasada de verdade: a que já foi entregue, faturada ou cancelada não atrasa mais. */
+export function osAtrasada(
+  os: { status?: string | null; prazo_entrega?: string | null },
+  agora = new Date(),
+): boolean {
+  if (["concluido", "faturado", "cancelado"].includes(os.status ?? "")) return false;
+  return atrasado(os.prazo_entrega, agora);
+}
+
 /** Dias inteiros até o prazo: 0 = vence hoje, negativo = atrasado. */
 export function diasAte(prazo: string | null | undefined, agora = new Date()): number | null {
   const d = dataLocal(prazo);

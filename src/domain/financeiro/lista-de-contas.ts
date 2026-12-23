@@ -136,6 +136,12 @@ export function filtrarPorSituacao<T extends ContaDaLista>(
   return contas.filter((c) => situacaoDaConta(c, hoje) === situacao);
 }
 
+/** O que falta pagar vem antes do que já foi pago ou cancelado; dentro de cada grupo a ordem não muda. */
+export function emAbertoPrimeiro<T extends { status?: string | null }>(contas: readonly T[]): T[] {
+  const fechada = (c: T) => c.status === "paga" || c.status === "cancelada";
+  return [...contas.filter((c) => !fechada(c)), ...contas.filter(fechada)];
+}
+
 /** Quantas contas cada chip mostraria. "Tudo" conta todas; cancelada só aparece nele. */
 export function contarPorSituacao(
   contas: readonly ContaDaLista[],

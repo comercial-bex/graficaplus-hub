@@ -143,14 +143,14 @@ export function HistoricoEstoqueCard({ osId, encerrada = false }: { osId: string
                       {mat?.nome ?? "(removido)"}
                     </TableCell>
                     <TableCell className="font-mono">
-                      {Number(m.quantidade)} {mat?.unidade ?? ""}
+                      {Number(m.quantidade).toLocaleString("pt-BR")} {mat?.unidade ?? ""}
                     </TableCell>
                     <TableCell>
                       <Badge
                         variant={m.tipo === "saida" ? "destructive" : "secondary"}
                         className="capitalize"
                       >
-                        {m.tipo}
+                        {m.tipo === "saida" ? "saída" : m.tipo}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
