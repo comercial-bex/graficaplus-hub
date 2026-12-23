@@ -420,7 +420,7 @@ function MedidasDeEntrada() {
             <Medida
               valor={medidas.data.recibos_sem_mensagem}
               titulo="Recibos sem mensagem"
-              detalhe="A empresa leu no celular (READ_BY_ME), mas a mensagem nunca chegou ao sistema. Cada uma aqui é um cliente que escreveu e ninguém viu na caixa de entrada."
+              detalhe="A empresa leu no celular (READ_BY_ME), mas a mensagem nunca chegou ao sistema. Quem estava com o celular viu; quem usa a caixa de entrada, não. Grupos não entram na conta."
               icone={<FileWarning className="h-4 w-4" />}
             />
             <Medida

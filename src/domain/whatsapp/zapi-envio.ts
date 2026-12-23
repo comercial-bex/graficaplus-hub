@@ -318,3 +318,11 @@ export function montarBotoes(
     },
   };
 }
+
+/**
+ * Tira o token do Z-API de um texto de erro. O token mora na URL, e a mensagem do fetch às vezes traz a URL
+ * inteira ("Too many redirects…"): nove dessas foram parar em `whatsapp_logs`, que a equipe lê (23/12/2026).
+ */
+export function semTokenDoZapi<T extends string | null>(texto: T): T {
+  return (texto === null ? texto : texto.replace(/\/token\/[^/\s"')]+/gi, "/token/***")) as T;
+}

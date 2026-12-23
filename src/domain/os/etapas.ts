@@ -443,3 +443,13 @@ export function itensDaRecusa(mensagem: string): string[] | null {
     .filter(Boolean);
   return itens.length > 0 ? itens : null;
 }
+
+/**
+ * A OS ainda passa por máquina? Não, quando a etapa é a saída (pronta, entregue, concluída) ou fora do fluxo
+ * (parada, cancelada): o mesmo corte da `fila_das_maquinas` no banco. Status desconhecido ou reserva sem OS
+ * conta como sim: melhor mostrar a mais do que esconder.
+ */
+export function osPrecisaDeMaquina(status: string | null | undefined): boolean {
+  const etapa = etapaDe(status);
+  return etapa !== "saida" && etapa !== "fora_do_fluxo";
+}

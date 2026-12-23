@@ -50,3 +50,25 @@ export function pedidoParaRepor(materiais: MaterialParaRepor[]): PedidoInicial {
       })),
   };
 }
+
+export type SituacaoDoEstoque = "repor" | "sem_estoque" | "ok";
+
+export const ROTULO_DO_ESTOQUE: Record<SituacaoDoEstoque, string> = {
+  repor: "Repor",
+  sem_estoque: "Sem estoque",
+  ok: "OK",
+};
+
+/**
+ * "Repor" só existe para quem tem mínimo definido. Material zerado e sem mínimo não está abaixo de nada: é
+ * cadastro sem contagem, e somá-lo aos que faltam escondia os que faltam de verdade (23/12/2026).
+ */
+export function situacaoDoEstoque(
+  estoque: number | string | null | undefined,
+  minimo: number | string | null | undefined,
+): SituacaoDoEstoque {
+  const tem = Number(estoque ?? 0);
+  const piso = Number(minimo ?? 0);
+  if (piso > 0 && tem <= piso) return "repor";
+  return tem <= 0 ? "sem_estoque" : "ok";
+}

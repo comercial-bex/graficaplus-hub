@@ -155,6 +155,7 @@ type TempoRespostaRow = {
   atendente: string | null;
   respostas: number;
   minutos_media_resposta: number | null;
+  minutos_mediana_resposta?: number | null;
 };
 
 type PrevistoRealizadoRow = {
@@ -324,7 +325,7 @@ function buildOperationalSections(
     { title: "Produção por máquina", rows: data.operacional.producaoPorMaquina },
     { title: "Tempo médio por etapa", rows: data.operacional.tempoMedioPorEtapa },
     { title: "Conversas WhatsApp abertas", rows: data.whatsapp.conversasAbertas },
-    { title: "Tempo médio de resposta", rows: data.whatsapp.tempoMedioResposta },
+    { title: "Tempo de resposta por conversa", rows: data.whatsapp.tempoMedioResposta },
   ];
 }
 
@@ -415,11 +416,14 @@ function RelatPage() {
         0,
       ) ?? 0;
     const respostas =
-      whatsapp?.tempoMedioResposta.filter((row) => row.minutos_media_resposta !== null) ?? [];
-    const tempoResposta = respostas.length
-      ? respostas.reduce((sum, row) => sum + asNumber(row.minutos_media_resposta), 0) /
-        respostas.length
-      : null;
+      whatsapp?.tempoMedioResposta
+        .map((row) => row.minutos_mediana_resposta)
+        .filter((m): m is number => m !== null && m !== undefined)
+        .map(Number)
+        .sort((a, b) => a - b) ?? [];
+    // O meio da lista, não a média: uma noite ou um fim de semana sem resposta levava a média a 22 horas
+    // com a equipe respondendo em minutos (23/12/2026).
+    const tempoResposta = respostas.length ? respostas[Math.floor((respostas.length - 1) / 2)] : null;
 
     return {
       faturamento,
@@ -553,7 +557,7 @@ function RelatPage() {
           title="WhatsApp abertas"
           value={metrics.conversasAbertas}
           icon={MessageCircle}
-          description={`Resposta média ${formatMinutes(metrics.tempoResposta)}`}
+          description={`Metade é respondida em até ${formatMinutes(metrics.tempoResposta)}`}
           tone="text-emerald-600"
         />
       </div>
@@ -991,7 +995,7 @@ function RelatPage() {
 
             <Card id="relatorio-tempo-de-resposta" className="scroll-mt-24">
               <CardHeader>
-                <CardTitle>Tempo médio de resposta</CardTitle>
+                <CardTitle>Tempo de resposta por conversa</CardTitle>
               </CardHeader>
               <CardContent>
                 <Table>
@@ -1000,7 +1004,7 @@ function RelatPage() {
                       <TableHead>Contato</TableHead>
                       <TableHead>Atendente</TableHead>
                       <TableHead>Respostas</TableHead>
-                      <TableHead className="text-right">Média</TableHead>
+                      <TableHead className="text-right">Resposta típica</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1013,7 +1017,7 @@ function RelatPage() {
                           <TableCell>{row.atendente ?? "—"}</TableCell>
                           <TableCell>{row.respostas}</TableCell>
                           <TableCell className="text-right">
-                            {formatMinutes(row.minutos_media_resposta)}
+                            {formatMinutes(row.minutos_mediana_resposta)}
                           </TableCell>
                         </TableRow>
                       ))

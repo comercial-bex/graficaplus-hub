@@ -8,6 +8,7 @@ import {
   montarEnvio,
   numerosParaMencionar,
   renderizarTemplate,
+  semTokenDoZapi,
   valeTentarDeNovo,
   type EnderecoZapi,
   type PedidoDeEnvio,
@@ -359,7 +360,7 @@ async function registrarLog(
   const { error } = await supabaseAdmin.from("whatsapp_logs").insert({
     tipo: log.tipo,
     sucesso: log.sucesso,
-    erro: log.erro,
+    erro: semTokenDoZapi(log.erro),
     instancia_id: log.instancia_id,
     conversa_id: log.conversa_id ?? null,
     mensagem_id: log.mensagem_id ?? null,
@@ -385,7 +386,8 @@ async function chamarZapi(
     });
     return { status: r.status, corpo: await r.json().catch(() => null) };
   } catch (e) {
-    return { falhaDeRede: e instanceof Error ? e.message : "falha de rede ao chamar o Z-API" };
+    // A mensagem de erro do fetch pode trazer o endereço inteiro, e o token do Z-API mora nele.
+    return { falhaDeRede: semTokenDoZapi(e instanceof Error ? e.message : "falha de rede ao chamar o Z-API") };
   }
 }
 

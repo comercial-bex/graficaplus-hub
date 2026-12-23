@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
-import { lerRespostaZapi, telefoneParaZapi } from "@/domain/whatsapp/zapi-envio";
+import { lerRespostaZapi, semTokenDoZapi, telefoneParaZapi } from "@/domain/whatsapp/zapi-envio";
 
 export type ResultadoVerificacao = {
   inicio: string;
@@ -90,7 +90,7 @@ export const verificarConexaoZapi = createServerFn({ method: "POST" })
           .eq("id", instancia.id);
       }
     } catch (e) {
-      r.erroStatus = `Não foi possível falar com o Z-API: ${e instanceof Error ? e.message : String(e)}`;
+      r.erroStatus = `Não foi possível falar com o Z-API: ${semTokenDoZapi(e instanceof Error ? e.message : String(e))}`;
     }
 
     const phone = telefoneParaZapi(instancia.numero);
@@ -124,7 +124,7 @@ export const verificarConexaoZapi = createServerFn({ method: "POST" })
           response: { status: resp.status, corpo } as Json,
         };
       } catch (e) {
-        const motivo = e instanceof Error ? e.message : String(e);
+        const motivo = semTokenDoZapi(e instanceof Error ? e.message : String(e));
         r.erroTeste = `Falha ao enviar o teste: ${motivo}`;
         registro = { sucesso: false, erro: motivo, response: null };
       }

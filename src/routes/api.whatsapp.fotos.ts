@@ -6,6 +6,10 @@ import { createFileRoute } from "@tanstack/react-router";
  * tempos, poucas por vez: a última foto que o webhook viu, se o link ainda
  * vale, ou o GET /profile-picture do Z-API.
  *
+ * A mesma chamada termina as cópias de arquivo que o webhook deixou pela metade
+ * (23/12/2026, `guardarMidiasPendentes`): o link do Z-API vence em 30 dias. Uma
+ * parte não derruba a outra.
+ *
  * Só do servidor: exige o token do despachante no cabeçalho
  * `x-despachante-token` (variável DESPACHANTE_TOKEN ou Vault). Sem token, 401.
  *
@@ -28,11 +32,21 @@ export const Route = createFileRoute("/api/whatsapp/fotos")({
         const corpo = (await request.json().catch(() => ({}))) as { limite?: unknown };
         const pedido = Number(corpo?.limite ?? 5);
         const limite = Number.isFinite(pedido) ? Math.min(20, Math.max(1, Math.trunc(pedido))) : 5;
+        const motivo = (e: unknown) => (e instanceof Error ? e.message : String(e));
+        // Os arquivos primeiro: eles vencem; a foto do contato, não.
+        let midias: Record<string, unknown>;
+        try {
+          const { guardarMidiasPendentes } = await import("@/lib/api/whatsapp-webhook.server");
+          midias = await guardarMidiasPendentes(limite);
+        } catch (e) {
+          midias = { erro: motivo(e) };
+        }
         try {
           const { fotosPendentes } = await import("@/lib/api/whatsapp-fotos.server");
-          return json(200, { ok: true, ...(await fotosPendentes(limite)) });
+          const fotos = await fotosPendentes(limite);
+          return json(midias.erro ? 500 : 200, { ok: !midias.erro, ...fotos, midias });
         } catch (e) {
-          return json(500, { ok: false, erro: e instanceof Error ? e.message : String(e) });
+          return json(500, { ok: false, erro: motivo(e), midias });
         }
       },
     },
