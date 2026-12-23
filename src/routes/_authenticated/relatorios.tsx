@@ -156,6 +156,7 @@ type TempoRespostaRow = {
   respostas: number;
   minutos_media_resposta: number | null;
   minutos_mediana_resposta?: number | null;
+  minutos_mediana_geral?: number | null;
 };
 
 type PrevistoRealizadoRow = {
@@ -415,15 +416,9 @@ function RelatPage() {
         (sum, row) => sum + asNumber(row.horas_produzidas),
         0,
       ) ?? 0;
-    const respostas =
-      whatsapp?.tempoMedioResposta
-        .map((row) => row.minutos_mediana_resposta)
-        .filter((m): m is number => m !== null && m !== undefined)
-        .map(Number)
-        .sort((a, b) => a - b) ?? [];
-    // O meio da lista, não a média: uma noite ou um fim de semana sem resposta levava a média a 22 horas
-    // com a equipe respondendo em minutos (23/12/2026).
-    const tempoResposta = respostas.length ? respostas[Math.floor((respostas.length - 1) / 2)] : null;
+    // A mediana de todas as respostas vem pronta do banco, igual em toda linha: juntar as medianas de cada
+    // conversa daria o mesmo peso a quem teve uma resposta e a quem teve cem (23/12/2026).
+    const tempoResposta = whatsapp?.tempoMedioResposta[0]?.minutos_mediana_geral ?? null;
 
     return {
       faturamento,
