@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { contaDoCadastro, lerCustosDeProducao, numeroDaPlanilha } from "../src/domain/catalogo/margem-do-cadastro";
 import { custoDaPecaParaMargem, lerCustoDeProducao } from "../src/domain/orcamentos/margem-de-producao";
+import { parseCSV } from "../src/lib/produtos-catalogo";
 import { custoDaPecaPeloCadastro } from "../src/domain/orcamentos/custo-do-item";
 
 const base = { materialNaTela: 9.21, materialNoBanco: 9.21, preco: 69.9, margemMinima: 40 };
@@ -47,6 +48,9 @@ it("planilha: vírgula é decimal e texto não vira zero calado", () => {
   expect(numeroDaPlanilha("48,50")).toBe(48.5);
   expect(numeroDaPlanilha("R$ 1.234,56")).toBe(1234.56);
   expect(numeroDaPlanilha("48.50")).toBe(48.5);
+  expect(numeroDaPlanilha("1.000")).toBe(1000);
+  const [linha] = parseCSV("nome;custo_medio;preco_base\nBanner;48,50;95");
+  expect(linha).toMatchObject({ nome: "Banner", custo_medio: "48,50", preco_base: "95" });
   expect(numeroDaPlanilha("abc")).toBeNull();
   expect(numeroDaPlanilha("")).toBeNull();
 });

@@ -53,6 +53,8 @@ export function contaDoCadastro(a: {
 export function numeroDaPlanilha(texto: string | null | undefined): number | null {
   const t = String(texto ?? "").replace(/R\$|\s/g, "");
   if (!t) return null;
-  const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
+  // "1.000" sem vírgula é mil, e não um.
+  const brasileiro = t.includes(",") || /^\d{1,3}(\.\d{3})+$/.test(t);
+  const n = Number(brasileiro ? t.replace(/\./g, "").replace(",", ".") : t);
   return Number.isFinite(n) ? n : null;
 }
