@@ -49,13 +49,18 @@ export function custoDaPecaPeloCadastro(a: {
   largura: number | null;
   altura: number | null;
   areaMinima: number | null;
+  /** Material que é um por peça, qualquer que seja a área (bastão e corda). */
+  materialPorPeca?: number;
 }): number | null {
   const custo = Number(a.custoMedio ?? 0);
   if (!(custo > 0)) return null;
   const medida = { largura: a.largura, altura: a.altura };
   const porArea =
     temDimensoes(medida) && (a.temPrecoM2 || ehUnidadeDeArea(a.unidadeDoProduto) || ehUnidadeDeArea(a.unidadeDoItem));
-  return porArea ? custoDaPecaPorArea(medida, custo, a.areaMinima) : centavos(custo);
+  if (!porArea) return centavos(custo);
+  const kit = Math.min(a.materialPorPeca ?? 0, custo);
+  if (!(kit > 0)) return custoDaPecaPorArea(medida, custo, a.areaMinima);
+  return centavos((custo - kit) * areaDaPeca(medida, a.areaMinima) + kit);
 }
 
 type Situacao = {
@@ -179,6 +184,7 @@ export function contaDoCustoDoItem(a: {
   produto: { custo_medio?: number | string | null; unidade?: string | null; area_minima_cobrada?: number | null } | null;
   dimensoes: ItemDimensionado;
   precoM2: number;
+  materialPorPeca?: number;
 }) {
   const { form, gravado, produto, dimensoes } = a;
   const porArea = temDimensoes(dimensoes);
@@ -195,6 +201,7 @@ export function contaDoCustoDoItem(a: {
     temPrecoM2: a.precoM2 > 0,
     ...medida,
     areaMinima,
+    materialPorPeca: a.materialPorPeca,
   });
   const status = a.orcamento?.status;
   const situacao = {
@@ -222,7 +229,7 @@ export function contaDoCustoDoItem(a: {
   let noCampo: string;
   if (doBanco !== null) {
     const m2 =
-      custoSegueOProduto(situacao) && ehUnidadeDeArea(produto?.unidade)
+      custoSegueOProduto(situacao) && ehUnidadeDeArea(produto?.unidade) && !((a.materialPorPeca ?? 0) > 0)
         ? produto?.custo_medio
         : custoM2Implicito(dimensoes, doBanco, areaMinima);
     noCampo = porArea ? String(m2 ?? "") : String(doBanco);

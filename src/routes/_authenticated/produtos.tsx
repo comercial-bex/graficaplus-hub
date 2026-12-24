@@ -80,7 +80,6 @@ import {
   TIPOS,
   type Produto,
   categoriaLabel,
-  calcMargem,
   calcMarkup,
   margemStatus,
   formatBRL,
@@ -94,7 +93,10 @@ import { precisaDeFoto } from "@/domain/catalogo/sem-foto";
 import { MiniaturaDoProduto } from "@/components/produtos/miniatura-do-produto";
 import { ProdutoMateriaisEditor } from "@/components/produto-materiais-editor";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { avisoDeMargem, fraseDoPiso } from "@/domain/precos/texto-da-margem";
+import { avisoDeMargem, textoDoPiso } from "@/domain/precos/texto-da-margem";
+import { contaDoCadastro, numeroDaPlanilha, type CustoDeProducao } from "@/domain/catalogo/margem-do-cadastro";
+import { useCustosDeProducao } from "@/components/produtos/use-custos-de-producao";
+import { rotuloDaUnidade } from "@/domain/catalogo/familias-da-lista";
 import { abasDoProduto, avisoDaFicha, sinalDoPreco, type AbaDoProduto } from "@/domain/catalogo/abas-do-produto";
 import { ehUnidadeDeArea } from "@/domain/orcamentos/area";
 import { mensagemErro } from "@/lib/erros";
@@ -137,6 +139,10 @@ type FormState = {
   /** A foto que o produto tinha quando a janela abriu: só se mudar é que o Salvar grava a foto (o lote pode ter gravado outra no meio). */
   imagem_url_aberta: string;
   ativo: boolean;
+  /** O custo do cadastro quando a janela abriu, para a margem acompanhar a digitação. */
+  custo_aberto?: string;
+  /** Cópia: o produto de onde a ficha vem. */
+  duplicado_de?: string;
 };
 
 const emptyForm: FormState = {
@@ -297,17 +303,41 @@ function ProdutosPage() {
       ? notaDaPasta(entradaDaNota(p, familiaDe.get(p.id), linhasParaNota.data))
       : null;
 
+  const { data: custosDeProducao } = useCustosDeProducao(canSeeFinancials);
+  const contaDe = (p: Produto) => {
+    const material = Number(p.custo_medio) || 0;
+    return contaDoCadastro({
+      producao: custosDeProducao?.get(p.id),
+      materialNaTela: material,
+      materialNoBanco: material,
+      preco: Number(p.preco_base ?? 0),
+      margemMinima: Number(p.margem_minima) || 0,
+    });
+  };
+
   const stats = useMemo(() => {
     const total = produtos.length;
     const ativos = produtos.filter((p) => p.ativo).length;
+    // Só os ativos com custo de produção: inativo e produto sem custo puxavam a média para cima.
     const margens = produtos
-      .map((p) => calcMargem(Number(p.custo_medio), Number(p.preco_base ?? 0)))
+      .filter((p) => p.ativo)
+      .map((p) => {
+        const material = Number(p.custo_medio) || 0;
+        const c = contaDoCadastro({
+          producao: custosDeProducao?.get(p.id),
+          materialNaTela: material,
+          materialNoBanco: material,
+          preco: Number(p.preco_base ?? 0),
+          margemMinima: 0,
+        });
+        return c.custo > 0 ? c.margem : null;
+      })
       .filter((m): m is number => m !== null);
     const mediaMargem = margens.length
       ? margens.reduce((a, b) => a + b, 0) / margens.length
       : 0;
     return { total, ativos, mediaMargem };
-  }, [produtos]);
+  }, [produtos, custosDeProducao]);
 
   const upsert = useMutation({
     mutationFn: async (f: FormState) => {
@@ -360,15 +390,28 @@ function ProdutosPage() {
           .eq("id", f.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase
+        const { data: novo, error } = await supabase
           .from("produtos")
-          .insert(payload as never);
+          .insert(payload as never)
+          .select("id")
+          .single();
         if (error) throw error;
+        if (f.duplicado_de) {
+          // Sem isto a cópia nascia só com nome e preço: sem material, a OS dela não baixava estoque.
+          const copia = await (supabase.rpc as any)("copiar_pasta_do_produto", {
+            p_origem: f.duplicado_de,
+            p_destino: (novo as { id: string }).id,
+          });
+          if (copia.error)
+            toast.warning("O produto foi criado, mas a ficha não foi copiada. Preencha a ficha na pasta dele.");
+        }
       }
     },
     onSuccess: () => {
       toast.success(form.id ? "Produto atualizado" : "Produto cadastrado");
       qc.invalidateQueries({ queryKey: ["produtos"] });
+      qc.invalidateQueries({ queryKey: ["produtos-com-receita"] });
+      qc.invalidateQueries({ queryKey: ["custo-de-producao"] });
       setOpen(false);
       setForm(emptyForm);
     },
@@ -418,6 +461,7 @@ function ProdutosPage() {
       imagem_url: p.imagem_url ?? "",
       imagem_url_aberta: p.imagem_url ?? "",
       ativo: p.ativo,
+      custo_aberto: String(p.custo_medio ?? 0),
     });
     setOpen(true);
   }
@@ -441,6 +485,7 @@ function ProdutosPage() {
       imagem_url: p.imagem_url ?? "",
       imagem_url_aberta: "",
       ativo: true,
+      duplicado_de: p.id,
     });
     setOpen(true);
   }
@@ -670,10 +715,7 @@ function ProdutosPage() {
               </TableHeader>
               <TableBody>
                 {filtrados.map((p) => {
-                  const margem = calcMargem(
-                    Number(p.custo_medio),
-                    Number(p.preco_base ?? 0),
-                  );
+                  const { margem } = contaDe(p);
                   const status = margemStatus(margem, Number(p.margem_minima));
                   return (
                     <TableRow key={p.id} className={!p.ativo ? "opacity-50" : ""}>
@@ -772,10 +814,7 @@ function ProdutosPage() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filtrados.map((p) => {
-            const margem = calcMargem(
-              Number(p.custo_medio),
-              Number(p.preco_base ?? 0),
-            );
+            const { margem } = contaDe(p);
             const status = margemStatus(margem, Number(p.margem_minima));
             return (
               <Card key={p.id} className={!p.ativo ? "opacity-60" : ""}>
@@ -863,6 +902,8 @@ function ProdutosPage() {
         form={form}
         setForm={setForm}
         canSeeFinancials={canSeeFinancials}
+        producao={form.id ? custosDeProducao?.get(form.id) : undefined}
+        custoVemDaFicha={!!form.id && comReceita.has(form.id) && !faltaCusto.has(form.id)}
         familiasEmUso={[...familiaDe.values()]}
         onSubmit={() => upsert.mutate(form)}
         saving={upsert.isPending}
@@ -985,6 +1026,8 @@ function ProdutoFormDialog({
   form,
   setForm,
   canSeeFinancials,
+  producao,
+  custoVemDaFicha,
   familiasEmUso,
   onSubmit,
   saving,
@@ -995,6 +1038,9 @@ function ProdutoFormDialog({
   /** O setter de verdade: a foto gerada chega depois de até um minuto e atualiza o formulário de AGORA, não o do clique. */
   setForm: Dispatch<SetStateAction<FormState>>;
   canSeeFinancials: boolean;
+  producao: CustoDeProducao | undefined;
+  /** Ficha de material completa: o banco soma a ficha e não aceita custo digitado. */
+  custoVemDaFicha: boolean;
   familiasEmUso: string[];
   onSubmit: () => void;
   saving: boolean;
@@ -1035,8 +1081,16 @@ function ProdutoFormDialog({
   const custo = Number(form.custo_medio) || 0;
   const preco = Number(form.preco_base) || 0;
   const minima = Number(form.margem_minima) || 0;
-  const margem = calcMargem(custo, preco);
-  const markup = calcMarkup(custo, preco);
+  const conta = contaDoCadastro({
+    producao,
+    materialNaTela: custo,
+    materialNoBanco: Number(form.custo_aberto ?? form.custo_medio) || 0,
+    preco,
+    margemMinima: minima,
+  });
+  const { margem } = conta;
+  const markup = calcMarkup(conta.custo, preco);
+  const piso = textoDoPiso(conta.piso, minima);
   const status = margemStatus(margem, minima);
   const sinal = canSeeFinancials ? sinalDoPreco(status) : null;
 
@@ -1158,9 +1212,9 @@ function ProdutoFormDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {UNIDADES.map((u) => (
+                    {[...new Set([...UNIDADES, form.unidade])].filter(Boolean).map((u) => (
                       <SelectItem key={u} value={u}>
-                        {u}
+                        {rotuloDaUnidade(u)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -1195,11 +1249,14 @@ function ProdutoFormDialog({
             <TabsContent value="preco" className="space-y-3 pt-2">
               <div className="grid grid-cols-3 items-end gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="produto-5-custo-medio-r">Custo médio (R$/{form.unidade})</Label>
+                  <Label htmlFor="produto-5-custo-medio-r">
+                    {custoVemDaFicha ? "Material, soma da ficha" : "Custo do cadastro"} (R$/{form.unidade})
+                  </Label>
                   <Input id="produto-5-custo-medio-r"
                     type="number"
                     step="0.01"
                     value={form.custo_medio}
+                    disabled={custoVemDaFicha}
                     onChange={(e) =>
                       setForm({ ...form, custo_medio: e.target.value })
                     }
@@ -1269,14 +1326,19 @@ function ProdutoFormDialog({
                 <div>
                   <div className="text-xs text-muted-foreground">Lucro / un</div>
                   <div className="font-mono font-semibold">
-                    {formatBRL(preco - custo)}
+                    {margem === null ? "—" : formatBRL((preco * margem) / 100)}
                   </div>
                 </div>
-                {fraseDoPiso(custo, minima) && (
+                {piso && (
                   <div className="col-span-3 text-base" data-testid="piso-do-produto">
-                    Piso de preço: {fraseDoPiso(custo, minima)}.
+                    Piso de preço: {piso}.
                   </div>
                 )}
+                <div className="col-span-3 text-sm text-muted-foreground" data-testid="base-da-margem">
+                  {conta.completa
+                    ? `Conta com o custo de produção de ${formatBRL(conta.custo)} (material, máquina, mão de obra, perdas e aluguel) e com imposto e cartão.`
+                    : "Conta só com o custo do cadastro. Salve o produto e preencha a ficha para ver a margem com máquina, mão de obra e imposto."}
+                </div>
                 {avisoDeMargem(status, minima) && (
                   <div
                     className={`col-span-3 text-base ${status === "ruim" ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400"}`}
@@ -1447,6 +1509,18 @@ function ImportDialog({
   }
 
   async function importar() {
+    // Número que não dá para ler parava em zero sem avisar: o produto entrava de graça.
+    const ilegivel = preview
+      .filter((r) => r.nome)
+      .find((r) =>
+        [r.custo_medio, r.preco_base, r.margem_minima, r.tempo_producao_min].some(
+          (v) => String(v ?? "").trim() !== "" && numeroDaPlanilha(v) === null,
+        ),
+      );
+    if (ilegivel) {
+      toast.error(`Confira os números de "${ilegivel.nome}": um deles não é um número. Nada foi importado.`);
+      return;
+    }
     setImporting(true);
     try {
       const payload = preview
@@ -1458,10 +1532,10 @@ function ImportDialog({
           categoria: (r.categoria || "outros") as string,
           tipo: (r.tipo === "servico" ? "servico" : "produto") as string,
           unidade: r.unidade || "un",
-          custo_medio: Number(r.custo_medio) || 0,
-          preco_base: Number(r.preco_base) || 0,
-          margem_minima: Number(r.margem_minima) || 30,
-          tempo_producao_min: r.tempo_producao_min ? Number(r.tempo_producao_min) : null,
+          custo_medio: numeroDaPlanilha(r.custo_medio) ?? 0,
+          preco_base: numeroDaPlanilha(r.preco_base) ?? 0,
+          margem_minima: numeroDaPlanilha(r.margem_minima) || 30,
+          tempo_producao_min: numeroDaPlanilha(r.tempo_producao_min),
           ativo: true,
         }));
       const { error } = await supabase.from("produtos").upsert(payload as never, {

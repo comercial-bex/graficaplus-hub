@@ -91,6 +91,20 @@ export function ProdutoMateriaisEditor({
   const jaAdicionados = new Set(mapeamentos.map((m) => m.material_id));
   const disponiveis = materiais.filter((m) => !jaAdicionados.has(m.id));
 
+  /** O banco refaz o custo na hora: a pasta, a lista e a margem precisam reler, senão mostram o custo de antes. */
+  function aposMudar() {
+    for (const queryKey of [
+      ["produto-materiais", produtoId],
+      ["pasta-produto", produtoId],
+      ["pasta-custo", produtoId],
+      ["custo-de-producao", produtoId],
+      ["produtos-com-receita"],
+      ["produtos-custo-incompleto"],
+      ["produtos"],
+    ])
+      void qc.invalidateQueries({ queryKey });
+  }
+
   async function adicionar() {
     if (!selectedMat) return toast.error("Selecione um material");
     const qtd = Number(qtdNova);
@@ -105,7 +119,7 @@ export function ProdutoMateriaisEditor({
     setSelectedMat(null);
     setQtdNova("1");
     setPorPecaNova(false);
-    qc.invalidateQueries({ queryKey: ["produto-materiais", produtoId] });
+    aposMudar();
   }
 
   async function atualizar(id: string, novaQtd: string) {
@@ -116,7 +130,7 @@ export function ProdutoMateriaisEditor({
       .update({ quantidade_por_unidade: qtd })
       .eq("id", id);
     if (error) return toast.error(mensagemErro(error));
-    qc.invalidateQueries({ queryKey: ["produto-materiais", produtoId] });
+    aposMudar();
   }
 
   async function alternarPorPeca(id: string, porPeca: boolean) {
@@ -125,7 +139,7 @@ export function ProdutoMateriaisEditor({
       .update({ por_peca: porPeca })
       .eq("id", id);
     if (error) return toast.error(mensagemErro(error));
-    qc.invalidateQueries({ queryKey: ["produto-materiais", produtoId] });
+    aposMudar();
   }
 
   async function remover(id: string) {
@@ -134,7 +148,7 @@ export function ProdutoMateriaisEditor({
       .delete()
       .eq("id", id);
     if (error) return toast.error(mensagemErro(error));
-    qc.invalidateQueries({ queryKey: ["produto-materiais", produtoId] });
+    aposMudar();
   }
 
   return (

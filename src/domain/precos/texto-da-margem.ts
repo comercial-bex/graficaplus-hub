@@ -12,7 +12,11 @@ export function complementoDaMargem(situacao: Situacao): string {
 
 /** Frase do piso de preço, ou null quando não há custo ou margem mínima para calcular. */
 export function fraseDoPiso(custo: number | null, margemMinima: number | null): string | null {
-  const piso = pisoDaMargem(custo, margemMinima);
+  return textoDoPiso(pisoDaMargem(custo, margemMinima), margemMinima);
+}
+
+/** A mesma frase, para o piso já calculado com custo de produção, imposto e cartão. */
+export function textoDoPiso(piso: number | null, margemMinima: number | null): string | null {
   if (piso == null) return null;
   return `${formatBRL(piso)}, o menor preço que cumpre a margem mínima de ${String(Number(margemMinima)).replace(".", ",")}%`;
 }
