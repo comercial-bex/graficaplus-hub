@@ -73,8 +73,8 @@ describe("textos de margem sem parênteses, travessão nem seta", () => {
     const pasta = readFileSync("src/routes/_authenticated/produtos_.$id.tsx", "utf8");
     const dialogo = readFileSync("src/routes/_authenticated/produtos.tsx", "utf8");
     expect(pasta).not.toContain('" (abaixo do mínimo)"');
-    expect(pasta).toContain("fraseDoPiso(");
-    expect(dialogo).toContain("fraseDoPiso(custo, minima)");
+    expect(pasta).toContain("textoDoPiso(conta.piso");
+    expect(dialogo).toContain("textoDoPiso(conta.piso, minima)");
     expect(dialogo).not.toContain("definido ({minima}%)");
     expect(dialogo).not.toContain("limite mínimo ({minima}%)");
   });

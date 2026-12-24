@@ -708,6 +708,7 @@ function OrcamentoDetailPage() {
   const custo = contaDoCustoDoItem({
     form, gravado: editando?.gravado ?? null, orcamento: orc,
     produto: produtoDoForm, dimensoes: dimensoesForm, precoM2: precoM2Form,
+    materialPorPeca: custoDeProducao?.material_por_peca,
   });
   const custoUnitarioForm = custo.unitario;
   // A margem na hora conta o material por fórmula junto: é o que o banco vai somar ao custo do item.

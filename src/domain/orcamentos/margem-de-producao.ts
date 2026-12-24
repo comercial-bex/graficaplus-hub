@@ -25,7 +25,14 @@ export function margemDoOrcamento(
   return { custo, margem: completa && total > 0 ? (1 - taxa - custo / total) * 100 : null, completa };
 }
 
-export type CustoDeProducaoDoProduto = { custo_producao: number; taxa: number };
+export type CustoDeProducaoDoProduto = {
+  custo_producao: number;
+  taxa: number;
+  /** Parte do custo que é uma por peça, qualquer que seja a área (bastão e corda do banner). */
+  custo_por_peca?: number;
+  /** O mesmo kit, só o material: é o que entra no custo do item. */
+  material_por_peca?: number;
+};
 
 export function lerCustoDeProducao(cru: unknown): CustoDeProducaoDoProduto | null {
   if (!cru || typeof cru !== "object") return null;
@@ -33,7 +40,14 @@ export function lerCustoDeProducao(cru: unknown): CustoDeProducaoDoProduto | nul
   const custo = Number(r.custo_producao);
   const taxa = Number(r.taxa ?? 0);
   if (!Number.isFinite(custo) || !(custo > 0)) return null;
-  return { custo_producao: custo, taxa: Number.isFinite(taxa) ? taxa : 0 };
+  const kit = Number(r.custo_por_peca ?? 0);
+  const material = Number(r.material_por_peca ?? 0);
+  return {
+    custo_producao: custo,
+    taxa: Number.isFinite(taxa) ? taxa : 0,
+    ...(kit > 0 ? { custo_por_peca: kit } : {}),
+    ...(material > 0 ? { material_por_peca: material } : {}),
+  };
 }
 
 /**
@@ -49,7 +63,8 @@ export function custoDaPecaParaMargem(a: {
 }): number {
   if (a.origem === "motor" || a.origem === "calculado" || !a.producao) return a.custoUnitario;
   const area = a.areaPorPeca != null && a.areaPorPeca > 0 ? a.areaPorPeca : 1;
-  return Math.max(a.producao.custo_producao * area, a.custoUnitario);
+  const kit = a.producao.custo_por_peca ?? 0;
+  return Math.max((a.producao.custo_producao - kit) * area + kit, a.custoUnitario);
 }
 
 /** Margem de uma peça depois de imposto e cartão, em por cento. */

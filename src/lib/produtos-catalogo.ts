@@ -114,14 +114,16 @@ export function formatBRL(v: number | null | undefined) {
 export function parseCSV(text: string): Record<string, string>[] {
   const lines = text.trim().split(/\r?\n/).filter(Boolean);
   if (lines.length < 2) return [];
-  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
+  // O Excel em português salva com ponto e vírgula, porque a vírgula é o decimal.
+  const sep = lines[0].includes(";") ? ";" : ",";
+  const headers = lines[0].replace(/^\uFEFF/, "").split(sep).map((h) => h.trim().toLowerCase());
   return lines.slice(1).map((line) => {
     const cells: string[] = [];
     let cur = "";
     let inQ = false;
     for (const ch of line) {
       if (ch === '"') inQ = !inQ;
-      else if (ch === "," && !inQ) {
+      else if (ch === sep && !inQ) {
         cells.push(cur);
         cur = "";
       } else cur += ch;
