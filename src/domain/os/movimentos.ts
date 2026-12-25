@@ -1,3 +1,4 @@
+import { horaDeEsperar, quandoOAvisoSai } from "@/domain/whatsapp/horario-do-aviso";
 import { etapaDe, rotuloDe } from "./etapas";
 
 /**
@@ -96,11 +97,11 @@ export function avisoDoStatus(status: string | null | undefined): string | null 
  * sem aviso, sem telefone ou com o aviso engolido — e ninguém sabia se o
  * cliente tinha sido avisado.
  */
-export function fraseDoAviso(statusNovo: string, eventoEnfileirado: string | null) {
+export function fraseDoAviso(statusNovo: string, eventoEnfileirado: string | null, agora: Date = new Date()) {
   if (eventoEnfileirado) {
     return {
-      titulo: "Etapa atualizada · cliente avisado",
-      descricao: `${ROTULO_DO_AVISO[eventoEnfileirado] ?? "Aviso"}: sai pelo WhatsApp em até 2 minutos.`,
+      titulo: horaDeEsperar(agora) ? "Etapa atualizada · aviso agendado" : "Etapa atualizada · cliente avisado",
+      descricao: `${ROTULO_DO_AVISO[eventoEnfileirado] ?? "Aviso"}: sai pelo WhatsApp ${quandoOAvisoSai(agora)}.`,
     };
   }
   if (avisoDoStatus(statusNovo)) {
