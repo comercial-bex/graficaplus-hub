@@ -179,7 +179,7 @@ export const dicas = {
   },
   "/os": {
     menu: "Lista de todas as ordens de serviço, com etapa e prazo.",
-    tela: "Todas as ordens de serviço da gráfica. Clique em uma linha para abrir o detalhe, apontar produção, baixar material e fechar o trabalho.",
+    tela: "Todas as ordens de serviço da gráfica. Clique em uma linha para abrir o detalhe, apontar produção, baixar material e fechar o trabalho. A busca também avisa quando o pedido ainda é orçamento.",
     campos: {
       "quem trouxe a venda":
         "A pessoa da equipe que trouxe este trabalho — qualquer papel, não só vendedor. Se ela tiver comissão configurada, ganha um % do bruto quando a OS for paga. Só gestão e atendimento podem mudar.",
@@ -642,8 +642,8 @@ export const dicas = {
     tela: "Pesquisa de satisfação depois da entrega. Enviar manda ao WhatsApp do cliente um link para ele dar a nota; a resposta aparece aqui.",
   },
   "/producao-3d": {
-    menu: "Fila de impressão 3D e apontamento das peças.",
-    tela: "Trabalhos de impressão 3D em andamento. Aponte início, fim e falhas para fechar o custo real de cada peça.",
+    menu: "Rodadas de impressão 3D de cada OS e baixa do filamento.",
+    tela: "As rodadas de impressão 3D de cada OS. Em Registrar rodadas você informa quantas saíram de uma vez, e o filamento sai do estoque. A que falhou volta para a fila.",
   },
   "/usuarios": {
     menu: "Cadastro da equipe e níveis de acesso.",
@@ -688,7 +688,7 @@ export const dicas = {
   },
   "/logs": {
     menu: "Histórico de quem fez o quê no sistema.",
-    tela: "Auditoria: registro de alterações importantes, com autor, data e o que mudou.",
+    tela: "Auditoria: registro de alterações importantes, com autor, data e o que mudou. O administrador também vê os erros que a equipe encontrou nas telas.",
   },
   "/configuracoes-api": {
     menu: "Token pessoal para ler os dados da gráfica de fora do sistema.",

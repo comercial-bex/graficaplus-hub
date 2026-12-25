@@ -63,6 +63,7 @@ import {
 } from "@/domain/orcamentos/acordo";
 import { CampoData } from "./campo-data";
 import { BandeiraDoCartao, FormaDePagamento, OUTRA_FORMA } from "@/components/pagamento/forma-de-pagamento";
+import { CopiarDadosDaGrafica } from "@/components/pagamento/dados-para-pagar";
 import { PixDoOrcamento } from "@/components/pagamento/pix-do-orcamento";
 import { ComprovantesDoOrcamento } from "@/components/pagamento/comprovantes-do-orcamento";
 
@@ -639,6 +640,7 @@ export function Pagamento({
               onEscolher={(bandeira) => salvar({ bandeira }, bandeira ? "Bandeira salva" : "Bandeira removida")}
             />
           )}
+          {formaGravada !== "PIX" && <CopiarDadosDaGrafica />}
           {formaGravada === "PIX" && (
             <PixDoOrcamento
               orcamentoId={orcamentoId}

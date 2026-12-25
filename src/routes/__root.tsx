@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { ligarRastroDeFalhas, registrarFalha } from "../lib/falhas-de-tela";
 import { AuthProvider } from "../lib/auth-context";
 import { Toaster } from "../components/ui/sonner";
 import { TooltipProvider } from "../components/ui/tooltip";
@@ -72,7 +73,11 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const versaoNova = ERRO_CHUNK_ANTIGO.test((error as Error)?.message ?? "");
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+    // Versão antiga em cache não é defeito: a tela recarrega sozinha.
+    if (!versaoNova) {
+      registrarFalha({ mensagem: "A tela quebrou", bruto: (error as Error)?.message ?? "", codigo: "" });
+    }
+  }, [error, versaoNova]);
   useEffect(() => {
     if (!versaoNova) return;
     // Se o erro voltar logo depois da recarga, fica na tela com o botão.
@@ -177,6 +182,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function AuthInvalidator() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  useEffect(() => ligarRastroDeFalhas(), []);
   useEffect(() => {
     // Só a TROCA de pessoa (entrar, sair, outra conta) recarrega tudo. A
     // biblioteca de login avisa "SIGNED_IN" a cada volta à aba e

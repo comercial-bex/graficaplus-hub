@@ -72,7 +72,7 @@ export const LEGIVEL: Record<string, string[]> = {
     "id, nome, email, telefone, avatar_url, ativo, created_at, updated_at, cargo_pretendido, horas_semanais",
   ),
   empresa_config: lista(
-    "id, nome, razao_social, cnpj, inscricao_estadual, slogan, endereco, bairro, cidade, estado, cep, telefones, email, site, logo_path, cor_primaria, condicoes_gerais, atualizado_por, updated_at",
+    "id, nome, razao_social, cnpj, inscricao_estadual, slogan, endereco, bairro, cidade, estado, cep, telefones, email, site, logo_path, cor_primaria, condicoes_gerais, pix_tipo, pix_chave, atualizado_por, updated_at",
   ),
   arquivos: lista(
     "id, os_id, cliente_id, nome, caminho, mime_type, tipo, status, ativo, bucket, created_at",

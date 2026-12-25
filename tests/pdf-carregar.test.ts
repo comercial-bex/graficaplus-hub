@@ -150,6 +150,8 @@ function semear(): BancoFalso {
       cor_primaria: "#7B2E8B",
       logo_path: null,
       condicoes_gerais: null,
+      pix_tipo: null,
+      pix_chave: null,
     },
   ];
 

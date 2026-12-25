@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { condicaoCompleta, descricaoDaCondicao, lerCondicao } from "@/domain/orcamentos/acordo";
 import { funcaoAusente } from "@/domain/orcamentos/acoes-do-orcamento";
+import { pixDaEmpresa, type PixDaEmpresa } from "@/domain/pagamento/pix-da-empresa";
 import {
   MENSAGEM_LINK_INDISPONIVEL,
   interpretarRespostaDoBanco,
@@ -40,7 +41,13 @@ export type OrcamentoPublico = {
   aprovado_por_nome: string | null;
   /** "Pix · 50% na aprovação e 50% na entrega" — o combinado, quando já está completo. */
   pagamento: string | null;
-  empresa: { nome: string; telefones: string | null; email: string | null };
+  empresa: {
+    nome: string;
+    telefones: string | null;
+    email: string | null;
+    /** Para onde pagar. Servidor antigo não manda. */
+    pix?: PixDaEmpresa | null;
+  };
   itens: {
     descricao: string;
     unidade: string | null;
@@ -191,6 +198,7 @@ export const obterOrcamentoPublico = createServerFn({ method: "POST" })
         nome: emp.razao_social ?? emp.nome ?? "Bex Print",
         telefones: emp.telefones ?? emp.telefone ?? null,
         email: emp.email ?? null,
+        pix: pixDaEmpresa(emp),
       },
       itens: listaItens.map((i) => ({
         descricao: String(i.descricao ?? ""),

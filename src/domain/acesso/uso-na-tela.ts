@@ -40,6 +40,7 @@ export const CHAVES_CONFERIDAS_NA_TELA: readonly string[] = [
   "estoque.reverse",
   "financeiro.read",
   "impressao3d.cost.read",
+  "impressao3d.production.update",
   "impressao3d.quote.approve",
   "impressao3d.quote.update",
   "kanban.move",

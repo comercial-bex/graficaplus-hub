@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { mensagemErro } from "@/lib/erros";
 import { EnviarComprovanteDoCliente } from "@/components/pagamento/enviar-comprovante-do-cliente";
+import { DadosParaPagar } from "@/components/pagamento/dados-para-pagar";
 import { LOGO_FUNDO_CLARO } from "@/lib/marca";
 import { mensagemDaSituacao, situacaoParaAPagina } from "@/domain/orcamentos/resposta-do-link";
 import { dinheiroDaUnidade } from "@/lib/pdf/formato";
@@ -291,6 +292,9 @@ function OrcamentoPublicoPage() {
             </CardContent>
           </Card>
         )}
+
+        {/* Vencido ou encerrado não convida a pagar um valor que já não vale. */}
+        {!semResposta && o.empresa.pix && <DadosParaPagar pix={o.empresa.pix} />}
 
         {jaRespondido && <EnviarComprovanteDoCliente token={token} />}
       </div>

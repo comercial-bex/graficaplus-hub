@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { mensagemErro } from "@/lib/erros";
+import { pixDaEmpresa, type PixDaEmpresa } from "@/domain/pagamento/pix-da-empresa";
 import { FAIXA_DA_MARCA, urlDaLogoFundoClaro, urlDaLogoFundoEscuro } from "@/lib/marca";
 
 /**
@@ -47,6 +48,8 @@ export type Empresa = {
    */
   faixa?: readonly string[] | null;
   condicoes_gerais?: string | null;
+  /** Chave Pix que sai no orçamento. Só a da Bex Print: o documento do parceiro não leva a nossa conta. */
+  pix?: PixDaEmpresa | null;
 };
 
 /** Usado só se a configuração ainda não foi preenchida. */
@@ -59,7 +62,7 @@ const PADRAO: Omit<Empresa, "logo_url" | "logo_escura_url" | "faixa"> = {
 // branco, que mora em /public. A cadastrada em Configurações fica no bucket
 // privado, e vendedor e financeiro não a leem — o PDF deles saía sem logo.
 const COLUNAS =
-  "nome, razao_social, cnpj, inscricao_estadual, slogan, endereco, bairro, cidade, estado, cep, telefones, email, site, cor_primaria, condicoes_gerais";
+  "nome, razao_social, cnpj, inscricao_estadual, slogan, endereco, bairro, cidade, estado, cep, telefones, email, site, cor_primaria, condicoes_gerais, pix_tipo, pix_chave";
 
 export async function carregarEmpresa(): Promise<Empresa> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- select com a lista em constante
@@ -97,5 +100,6 @@ export async function carregarEmpresa(): Promise<Empresa> {
     ...marca,
     cor: data.cor_primaria ?? PADRAO.cor,
     condicoes_gerais: data.condicoes_gerais,
+    pix: pixDaEmpresa(data),
   };
 }

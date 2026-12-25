@@ -10,6 +10,8 @@ import { ShieldCheck } from "lucide-react";
 
 import { DicaIcone } from "@/components/bex/Dica";
 import { dicaTela } from "@/lib/dicas";
+import { FalhasDeTela } from "@/components/configuracoes/falhas-de-tela";
+import { useAuth } from "@/lib/auth-context";
 import { Carregando } from "@/components/bex/Carregando";
 export const Route = createFileRoute("/_authenticated/logs")({
   head: () => ({ meta: [{ title: "Logs & Auditoria — BEX PRINT OS" }] }),
@@ -73,6 +75,7 @@ function resumir(log: Log): string {
 
 function LogsPage() {
   const [entidade, setEntidade] = useState("");
+  const { roles } = useAuth();
 
   const { data, isLoading } = useQuery({
     queryKey: ["logs-auditoria", entidade],
@@ -107,6 +110,8 @@ function LogsPage() {
         </div>
         <p className="text-muted-foreground">Histórico de ações no sistema</p>
       </div>
+
+      {roles.includes("admin") && <FalhasDeTela />}
 
       <div className="flex gap-2 flex-wrap">
         {entidades.map((e) => (

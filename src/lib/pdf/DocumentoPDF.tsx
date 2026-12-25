@@ -707,7 +707,9 @@ export function DocumentoPDF(p: DocumentoPDFProps) {
   // -------------------------------------------------------------- pagamento
   const parcelas = p.parcelas ?? [];
   const nParcelas = p.pagamento?.parcelas ?? (parcelas.length || null);
-  const mostrarPagamento = mostrar && (!!p.pagamento || parcelas.length > 0);
+  // Pedido da equipe (18/12/2026): o orçamento leva para onde pagar. Sem isto o vendedor digitava a chave na conversa.
+  const pix = ehOrcamento && mostrar ? (empresa.pix ?? null) : null;
+  const mostrarPagamento = mostrar && (!!p.pagamento || parcelas.length > 0 || !!pix);
   const umaSoParcelaSemData = parcelas.length === 1 && !parcelas[0].vencimento && !parcelas[0].pago;
 
   // ------------------------------------------------------------ observações
@@ -1025,6 +1027,12 @@ export function DocumentoPDF(p: DocumentoPDFProps) {
                 titulo="PAGAMENTO"
                 estilo={observacao != null ? s.colunaPagamento : s.colunaLarga}
               >
+                {pix && (
+                  <View style={s.pagamentoLinha}>
+                    <Campo rotulo={`Pix (${pix.rotulo})`} valor={pix.chave} />
+                    <Campo rotulo="Favorecido" valor={pix.favorecido} />
+                  </View>
+                )}
                 <View style={s.pagamentoLinha}>
                   <Campo rotulo="Forma Pagto" valor={p.pagamento?.forma ?? ""} />
                 </View>
