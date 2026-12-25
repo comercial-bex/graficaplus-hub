@@ -15,6 +15,7 @@ import { AvisosEnviados } from "@/components/avisos/avisos-enviados";
 import { AlertTriangle, BellRing, Check, CheckCheck, Clock, Trash2, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { ehOrfao, resumoDaLimpeza, rotuloOrfao } from "@/domain/avisos/orfao";
+import { avisoEspera } from "@/domain/whatsapp/horario-do-aviso";
 import { DicaIcone } from "@/components/bex/Dica";
 import { Carregando } from "@/components/bex/Carregando";
 
@@ -211,7 +212,11 @@ function AvisosPage() {
                     {orfao && (
                       <DicaIcone texto={orfao.explicacao} rotulo={orfao.curto} />
                     )}
-                    {a.nunca_tentado && (
+                    {!orfao && a.status === "pendente" && avisoEspera(a.evento, new Date()) ? (
+                      <Badge variant="secondary" className="gap-1">
+                        <Clock className="h-3 w-3" /> sai às 8h da manhã
+                      </Badge>
+                    ) : a.nunca_tentado && (
                       <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-500 hover:bg-amber-500/15">
                         nunca tentado
                       </Badge>

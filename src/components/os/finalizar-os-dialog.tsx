@@ -13,6 +13,7 @@ import { bloqueiosSemDinheiro } from "@/domain/os/bloqueio-sem-dinheiro";
 import { TravaComAcao } from "@/components/os/trava-com-acao";
 import { SaldoEmAberto } from "@/components/os/saldo-em-aberto";
 import { avisoDoStatus, ROTULO_DO_AVISO } from "@/domain/os/movimentos";
+import { quandoOAvisoSai } from "@/domain/whatsapp/horario-do-aviso";
 import { AVISO_GRANDE, avisoDeMaterialSemBaixa } from "@/domain/os/materiais-da-os";
 import type { BloqueioOs } from "@/components/kanban/cartao-os";
 import { cn } from "@/lib/utils";
@@ -141,7 +142,7 @@ export function FinalizarOsDialog({
         description:
           (estimativas.length > 0 ? "Fechada com estimativa. Veja o motivo no topo do pedido. " : "") +
           (aviso
-            ? `O cliente recebe "${ROTULO_DO_AVISO[aviso] ?? "aviso"}" no WhatsApp em até 2 minutos.`
+            ? `O cliente recebe "${ROTULO_DO_AVISO[aviso] ?? "aviso"}" no WhatsApp ${quandoOAvisoSai(new Date())}.`
             : "Esta etapa não avisa o cliente."),
       });
       const semBaixa = avisoDeMaterialSemBaixa(estimativas);
@@ -249,7 +250,7 @@ export function FinalizarOsDialog({
             ))}
           </div>
           <p className="text-xs text-muted-foreground">
-            {aviso ? <>Aviso ao cliente: <strong>{ROTULO_DO_AVISO[aviso]}</strong>, pelo WhatsApp, em até 2 minutos.</> : "Esta etapa não avisa o cliente."}
+            {aviso ? <>Aviso ao cliente: <strong>{ROTULO_DO_AVISO[aviso]}</strong>, pelo WhatsApp, {quandoOAvisoSai(new Date())}.</> : "Esta etapa não avisa o cliente."}
           </p>
         </section>
 
