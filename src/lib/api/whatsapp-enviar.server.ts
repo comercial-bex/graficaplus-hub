@@ -38,6 +38,7 @@ import {
   ehAvisoPrivadoDoGerente,
   numerosDaGerencia,
 } from "@/domain/whatsapp/aviso-privado";
+import { EVENTOS_QUE_ESPERAM, horaDeEsperar } from "@/domain/whatsapp/horario-do-aviso";
 import { hashDoSegredo, hashesIguais } from "@/domain/whatsapp/segredo-webhook";
 import {
   MOTIVO_NUMERO_BLOQUEADO,
@@ -1192,12 +1193,17 @@ async function processarAvisosAoCliente(
   const erros: ErroDeGravacao[] = [];
   const detalhes: { evento: string; erro: string }[] = [];
 
-  const { data: linhas, error: erroLinhas } = await supabaseAdmin
+  let consulta = supabaseAdmin
     .from("notificacoes_fila")
-    .select("id, canal, destinatario, evento, template, variaveis, tentativas, max_tentativas, created_at")
+    .select("id, canal, destinatario, evento, entidade, entidade_id, template, variaveis, tentativas, max_tentativas, created_at")
     .eq("canal", "whatsapp")
     .eq("status", "pendente")
-    .or(`proxima_tentativa_em.is.null,proxima_tentativa_em.lte.${agora.toISOString()}`)
+    .or(`proxima_tentativa_em.is.null,proxima_tentativa_em.lte.${agora.toISOString()}`);
+  // DAS 20H ÀS 8H o aviso de pedido ao cliente nem é lido: continua `pendente`, sem gastar tentativa,
+  // e sai na primeira rodada a partir das 8h. O filtro fica na consulta, e não no laço, para a espera
+  // não ocupar as vagas da rodada: os avisos à equipe continuam saindo à noite.
+  if (horaDeEsperar(agora)) consulta = consulta.not("evento", "in", `(${EVENTOS_QUE_ESPERAM.join(",")})`);
+  const { data: linhas, error: erroLinhas } = await consulta
     .order("created_at", { ascending: true })
     .limit(ZAPI_LIMITE_POR_RODADA);
 
@@ -1227,6 +1233,22 @@ async function processarAvisosAoCliente(
     (modelos ?? []).filter((m) => m.ativo !== false).map((m) => [m.evento, m.corpo]),
   );
 
+  // O aviso que esperou a noite pode falar de uma OS cancelada nesse meio-tempo. Se a leitura falhar,
+  // o aviso sai como sempre saiu.
+  const osQueEsperaram = linhas
+    .filter((l) => l.entidade === "ordem_servico" && (EVENTOS_QUE_ESPERAM as readonly string[]).includes(l.evento))
+    .map((l) => l.entidade_id);
+  const osCanceladas = new Set<string>();
+  if (osQueEsperaram.length > 0) {
+    const { data: canceladas, error: erroCanceladas } = await supabaseAdmin
+      .from("ordens_servico")
+      .select("id")
+      .in("id", osQueEsperaram)
+      .eq("status", "cancelado");
+    if (erroCanceladas) console.error("[whatsapp-enviar] falha ao conferir OS canceladas", erroCanceladas.message);
+    for (const os of canceladas ?? []) osCanceladas.add(os.id);
+  }
+
   let enviados = 0;
   // Lido uma vez por rodada, e só se houver cobrança na fila.
   let contextoDaCobranca: ContextoDaCobranca | { erro: string } | null = null;
@@ -1245,6 +1267,13 @@ async function processarAvisosAoCliente(
       { quandoStatus: "pendente" },
     );
     if (!reservada) continue;
+
+    if (osCanceladas.has(linha.entidade_id)) {
+      const erro = "a OS foi cancelada antes de o aviso sair";
+      await gravarAviso(erros, linha.id, { status: "cancelado", ultimo_erro: erro });
+      detalhes.push({ evento: linha.evento, erro });
+      continue;
+    }
 
     const corpo = corpoPorEvento.get(linha.template) ?? corpoPorEvento.get(linha.evento);
     if (!corpo) {

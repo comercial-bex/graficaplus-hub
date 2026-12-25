@@ -47,7 +47,7 @@ describe("o aviso de cada etapa é o mesmo no banco e na tela", () => {
 
 describe("depois de mover, a tela diz se o cliente foi avisado", () => {
   it("aviso enfileirado", () => {
-    expect(fraseDoAviso("aguardando_entrega", "os_pronta_entrega")).toEqual({
+    expect(fraseDoAviso("aguardando_entrega", "os_pronta_entrega", new Date("2026-12-25T15:00:00Z"))).toEqual({
       titulo: "Etapa atualizada · cliente avisado",
       descricao: "Pronto para entregar: sai pelo WhatsApp em até 2 minutos.",
     });
