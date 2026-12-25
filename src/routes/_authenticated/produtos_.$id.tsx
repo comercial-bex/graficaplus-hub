@@ -32,12 +32,13 @@ import {
   FAMILIAS,
   TIPOS,
   UNIDADES,
-  calcMargem,
   calcMarkup,
   margemStatus,
 } from "@/lib/produtos-catalogo";
 import { percentual } from "@/lib/percentual";
-import { complementoDaMargem, fraseDoPiso } from "@/domain/precos/texto-da-margem";
+import { complementoDaMargem, textoDoPiso } from "@/domain/precos/texto-da-margem";
+import { contaDoCadastro } from "@/domain/catalogo/margem-do-cadastro";
+import { useCustoDeProducao } from "@/components/orcamento/use-custo-de-producao";
 import { ehUnidadeDeArea } from "@/domain/orcamentos/area";
 import { baseDeCalculo, rotuloDaUnidade } from "@/domain/catalogo/familias-da-lista";
 import {
@@ -252,6 +253,21 @@ function PastaDoProduto() {
   });
 
   // O método de cálculo da casa (markup e taxas), como o "Preço" do Holdprint mostra. Só o nível financeiro.
+  const custoDeProducao = useCustoDeProducao(id, canSeeFinancials);
+  // Com ficha de material completa, o banco soma a ficha e ignora o custo digitado.
+  const fichaDeMaterial = useQuery({
+    queryKey: ["produto-materiais", id, "custo-vem-da-ficha"],
+    enabled: canSeeFinancials,
+    queryFn: async () => {
+      const [ficha, incompletos] = await Promise.all([
+        (supabase as any).from("produto_materiais").select("id").eq("produto_id", id),
+        (supabase.rpc as any)("produtos_com_custo_incompleto"),
+      ]);
+      if (ficha.error) throw ficha.error;
+      const falta = ((incompletos.data ?? []) as { produto_id: string }[]).some((x) => x.produto_id === id);
+      return falta ? [] : ((ficha.data ?? []) as { id: string }[]);
+    },
+  });
   const parametros = useQuery({
     queryKey: ["parametros-da-casa"],
     enabled: nivelDeVisao === "financeiro",
@@ -316,6 +332,8 @@ function PastaDoProduto() {
       void qc.invalidateQueries({ queryKey: ["pasta-produto", id] });
       void qc.invalidateQueries({ queryKey: ["pasta-produto-extras", id] });
       void qc.invalidateQueries({ queryKey: ["produtos"] });
+      void qc.invalidateQueries({ queryKey: ["custo-de-producao", id] });
+      void qc.invalidateQueries({ queryKey: ["pasta-custo", id] });
       void qc.invalidateQueries({ queryKey: ["pasta-historico", id] });
     },
     onError: (e) => toast.error(mensagemErro(e)),
@@ -500,8 +518,19 @@ function PastaDoProduto() {
   const roteiroSemTexto = mRoteiro.f?.campo === "pasta-como-medir";
   const faltaRevisao = mRoteiro.f?.campo === "pasta-revisao-roteiro";
   const roteiroEscritoAgora = !!form.ia_como_medir.trim();
-  const margem = calcMargem(Number(cadastro.custo_medio) || 0, Number(cadastro.preco_base) || 0);
-  const markup = calcMarkup(Number(cadastro.custo_medio) || 0, Number(cadastro.preco_base) || 0);
+  const doCampo = (v: unknown) => Number(String(v ?? "").replace(",", ".")) || 0;
+  const conta = contaDoCadastro({
+    producao: custoDeProducao.data
+      ? { custo: custoDeProducao.data.custo_producao, taxa: custoDeProducao.data.taxa }
+      : null,
+    materialNaTela: doCampo(cadastro.custo_medio),
+    materialNoBanco: doCampo(p.custo_medio),
+    preco: doCampo(cadastro.preco_base),
+    margemMinima: doCampo(cadastro.margem_minima),
+  });
+  const { margem } = conta;
+  const markup = calcMarkup(conta.custo, doCampo(cadastro.preco_base));
+  const custoVemDaFicha = (fichaDeMaterial.data?.length ?? 0) > 0;
   const situacao = margemStatus(margem, Number(cadastro.margem_minima) || 0);
   const casa = parametros.data?.valores;
 
@@ -756,9 +785,9 @@ function PastaDoProduto() {
                     />
                     <Campo
                       id="pasta-custo-medio"
-                      rotulo="Custo do cadastro"
+                      rotulo={custoVemDaFicha ? "Material, soma da ficha" : "Custo do cadastro"}
                       valor={cadastro.custo_medio}
-                      desativado={!podeEditar}
+                      desativado={!podeEditar || custoVemDaFicha}
                       aoMudar={(v) => setC({ custo_medio: v })}
                     />
                     <Campo
@@ -785,9 +814,14 @@ function PastaDoProduto() {
                     />
                     <Dado
                       rotulo="Piso de preço"
-                      valor={fraseDoPiso(Number(cadastro.custo_medio) || null, Number(cadastro.margem_minima) || null)}
+                      valor={textoDoPiso(conta.piso, doCampo(cadastro.margem_minima))}
                     />
                     <Dado rotulo="Markup" valor={markup ? `${markup.toFixed(2)}x` : null} />
+                    <p className="text-sm text-muted-foreground md:col-span-3" data-testid="base-da-margem">
+                      {conta.completa
+                        ? `Margem, piso e markup usam o custo de produção de ${brl(conta.custo)} (material, máquina, mão de obra, perdas e aluguel) e contam imposto e cartão.`
+                        : "Margem, piso e markup usam só o custo do cadastro: falta o custo de produção."}
+                    </p>
                   </>
                 ) : (
                   <>
