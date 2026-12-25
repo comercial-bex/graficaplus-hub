@@ -134,6 +134,20 @@ function extrairTexto(erro: unknown): string {
  * @param padrao mensagem exibida quando nenhum padrão conhecido é reconhecido
  */
 export function mensagemErro(erro: unknown, padrao: string = GENERICA): string {
+  const mensagem = traduzir(erro, padrao);
+  if (ouvinte && erro) ouvinte({ mensagem, bruto: extrairTexto(erro), codigo: extrairCodigo(erro) });
+  return mensagem;
+}
+
+export type ErroMostrado = { mensagem: string; bruto: string; codigo: string };
+let ouvinte: ((erro: ErroMostrado) => void) | null = null;
+
+/** Quem quer saber de cada erro traduzido (o rastro de falhas). Este módulo não conhece o banco. */
+export function aoMostrarErro(fn: ((erro: ErroMostrado) => void) | null): void {
+  ouvinte = fn;
+}
+
+function traduzir(erro: unknown, padrao: string): string {
   // O código vem antes do texto: ele é mais confiável do que a frase em inglês,
   // que muda de versão para versão do Postgres.
   // A busca é por chave PRÓPRIA: indexar o objeto cru herda "constructor",

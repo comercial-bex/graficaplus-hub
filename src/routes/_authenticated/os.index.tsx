@@ -51,6 +51,7 @@ import {
 import { DicaIcone } from "@/components/bex/Dica";
 import { dicaTela } from "@/lib/dicas";
 import { Carregando } from "@/components/bex/Carregando";
+import { OrcamentosQueNaoViraramOs } from "@/components/os/orcamentos-que-nao-viraram-os";
 import { NovaOsInterna } from "@/components/os/nova-os-interna";
 import { ROTULO_DA_FINALIDADE, type FinalidadeDaOS } from "@/domain/os/finalidade";
 export const Route = createFileRoute("/_authenticated/os/")({
@@ -524,6 +525,7 @@ function OSPage() {
             ))}
           </TableBody>
         </Table>
+        <OrcamentosQueNaoViraramOs termo={buscaOS} />
       </DataPanel>
     </div>
   );
