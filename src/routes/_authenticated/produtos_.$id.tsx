@@ -40,7 +40,7 @@ import { complementoDaMargem, textoDoPiso } from "@/domain/precos/texto-da-marge
 import { contaDoCadastro } from "@/domain/catalogo/margem-do-cadastro";
 import { useCustoDeProducao } from "@/components/orcamento/use-custo-de-producao";
 import { ehUnidadeDeArea } from "@/domain/orcamentos/area";
-import { baseDeCalculo, rotuloDaUnidade } from "@/domain/catalogo/familias-da-lista";
+import { baseDeCalculo, rotuloDaUnidade, simboloDaUnidade } from "@/domain/catalogo/familias-da-lista";
 import {
   AVISO_DAS_PERGUNTAS_NA_NOTA,
   entradaDaNota,
@@ -612,7 +612,7 @@ function PastaDoProduto() {
             {abas.map((a) => {
               const n = pendenciasDaAba[a.id]?.length ?? 0;
               return (
-                <TabsTrigger key={a.id} value={a.id} className="min-h-11 gap-2 text-base md:min-h-9">
+                <TabsTrigger key={a.id} value={a.id} className="relative min-h-11 gap-2 text-base md:min-h-9">
                   {a.titulo}
                   {n > 0 && (
                     <>
@@ -778,7 +778,7 @@ function PastaDoProduto() {
                 {canSeeFinancials ? (
                   <>
                     <Campo
-                      rotulo={`Preço de venda (R$/${rotuloDaUnidade(cadastro.unidade)})`}
+                      rotulo={`Preço de venda (R$/${simboloDaUnidade(cadastro.unidade)})`}
                       valor={cadastro.preco_base}
                       desativado={!podeEditar}
                       aoMudar={(v) => setC({ preco_base: v })}
@@ -816,7 +816,7 @@ function PastaDoProduto() {
                       rotulo="Piso de preço"
                       valor={textoDoPiso(conta.piso, doCampo(cadastro.margem_minima))}
                     />
-                    <Dado rotulo="Markup" valor={markup ? `${markup.toFixed(2)}x` : null} />
+                    <Dado rotulo="Markup" valor={markup ? `${markup.toFixed(2).replace(".", ",")}x` : null} />
                     <p className="text-sm text-muted-foreground md:col-span-3" data-testid="base-da-margem">
                       {conta.completa
                         ? `Margem, piso e markup usam o custo de produção de ${brl(conta.custo)} (material, máquina, mão de obra, perdas e aluguel) e contam imposto e cartão.`
@@ -989,7 +989,7 @@ function PastaDoProduto() {
               </div>
               <Campo
                 id="pasta-tempo"
-                rotulo={`Tempo estimado (min por ${rotuloDaUnidade(cadastro.unidade)})`}
+                rotulo={`Tempo estimado (min por ${simboloDaUnidade(cadastro.unidade)})`}
                 valor={cadastro.tempo_producao_min}
                 desativado={!podeEditar}
                 aoMudar={(v) => setC({ tempo_producao_min: v })}

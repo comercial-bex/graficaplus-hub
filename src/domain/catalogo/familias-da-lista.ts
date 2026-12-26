@@ -40,6 +40,11 @@ export function rotuloDaUnidade(unidade: string | null | undefined): string {
   return UNIDADES_NA_PROPOSTA[u] ?? (unidade ?? "").trim();
 }
 
+/** O símbolo curto, para rótulo de campo: "m2" vira "m²". */
+export function simboloDaUnidade(unidade: string | null | undefined): string {
+  return (unidade ?? "").trim().replace(/^m2$/i, "m²");
+}
+
 /**
  * O "modelo de engenharia de custo" do Holdprint é, para nós, a base da conta:
  * é a unidade que diz se o preço anda pela área, pela peça, pelo metro ou pela

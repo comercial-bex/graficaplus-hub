@@ -58,3 +58,14 @@ export function numeroDaPlanilha(texto: string | null | undefined): number | nul
   const n = Number(brasileiro ? t.replace(/\./g, "").replace(",", ".") : t);
   return Number.isFinite(n) ? n : null;
 }
+
+/** Código da cópia, livre no catálogo: duplicar duas vezes o mesmo produto repetia o SKU e o banco recusava. */
+export function skuDaCopia(sku: string | null | undefined, emUso: Array<string | null | undefined>): string {
+  const base = (sku ?? "").trim();
+  if (!base) return "";
+  const usados = new Set(emUso.map((s) => (s ?? "").trim().toUpperCase()));
+  let n = 1;
+  let novo = `${base}-COPIA`;
+  while (usados.has(novo.toUpperCase())) novo = `${base}-COPIA${++n}`;
+  return novo;
+}
