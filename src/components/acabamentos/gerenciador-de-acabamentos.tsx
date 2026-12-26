@@ -32,6 +32,7 @@ import {
   unidadeDaBase,
   type CustoDoAcabamento,
 } from "@/domain/acabamentos/acabamentos";
+import { erroDeGravacao } from "@/lib/gravacao";
 
 type Acabamento = {
   id: string;
@@ -180,7 +181,7 @@ export function GerenciadorDeAcabamentos({ aberto, aoFechar }: { aberto: boolean
       };
       let id = f.id;
       if (id) {
-        const { error } = await db.from("acabamentos").update(payload).eq("id", id);
+        const error = erroDeGravacao(await db.from("acabamentos").update(payload).eq("id", id).select("id"));
         if (error) throw error;
       } else {
         const { data, error } = await db.from("acabamentos").insert(payload).select("id").single();

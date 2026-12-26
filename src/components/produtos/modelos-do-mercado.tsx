@@ -16,6 +16,7 @@ import {
   produtoDoModelo,
   type ModeloDoMercado,
 } from "@/domain/catalogo/modelos-do-mercado";
+import { erroDeGravacao } from "@/lib/gravacao";
 
 const LIMITE_NA_TELA = 60;
 
@@ -65,10 +66,11 @@ export function ModelosDoMercado({
       if (error) throw error;
       if (!data || data.length === 0) throw new Error("Nada foi gravado: seu perfil não pode criar produtos.");
       const produtoId = data[0].id as string;
-      const { error: erroLiga } = await (supabase as any)
+      const erroLiga = erroDeGravacao(await (supabase as any)
         .from("catalogo_modelos")
         .update({ produto_id: produtoId })
-        .eq("id", m.id);
+        .eq("id", m.id)
+        .select("id"));
       if (erroLiga) toast.warning("O produto entrou, mas o modelo não foi marcado como trazido.");
       return produtoId;
     },

@@ -115,6 +115,14 @@ export function PDFPreviewDialog({
   async function baixarESalvar() {
     if (!blob || !props || !blobUrl) return;
     setSaving(true);
+    const baixar = (nome: string) => {
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = nome;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    };
     try {
       const { filename } = await salvarERegistrarPDF({
         blob,
@@ -123,16 +131,14 @@ export function PDFPreviewDialog({
         numero: props.numero,
         variante: comCustos ? "custos" : mostrarValores ? "cliente" : "producao",
       });
-      const a = document.createElement("a");
-      a.href = blobUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      baixar(filename);
       toast.success("PDF salvo no histórico");
       qc.invalidateQueries({ queryKey: ["documentos-gerados", tipo, referencia_id] });
     } catch (e: unknown) {
-      toast.error(mensagemErro(e, "Falha ao salvar"));
+      // O PDF já está pronto na tela: não guardar no histórico (perfil sem essa
+      // permissão, rede) não pode impedir a pessoa de baixar o arquivo.
+      baixar(`${tipo}-${props.numero}.pdf`);
+      toast.warning(`PDF baixado, mas não entrou no histórico. ${mensagemErro(e, "Falha ao salvar")}`);
     } finally {
       setSaving(false);
     }

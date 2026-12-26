@@ -14,6 +14,7 @@ import { QrCodeDoPix } from "@/components/pagamento/qr-code-do-pix";
 import { brCodePix, linkDoWhatsapp } from "@/domain/pagamento/pix";
 import { Copy, Send } from "lucide-react";
 import { normalizarChavePix, problemaNaChavePix, TIPOS_DE_CHAVE_PIX, type TipoDeChavePix } from "@/domain/pagamento/pix";
+import { erroDeGravacao } from "@/lib/gravacao";
 
 /** A chave Pix da empresa: é com ela que o orçamento monta o "Pix copia e cola". */
 export function ChavePixDaEmpresa() {
@@ -42,7 +43,7 @@ export function ChavePixDaEmpresa() {
   const salvar = useMutation({
     mutationFn: async () => {
       if (!normalizada) {
-        const { error } = await (supabase as any).from("empresa_config").update({ pix_tipo: null, pix_chave: null }).eq("id", true);
+        const error = erroDeGravacao(await (supabase as any).from("empresa_config").update({ pix_tipo: null, pix_chave: null }).eq("id", true).select("id"));
         if (error) throw error;
         return;
       }

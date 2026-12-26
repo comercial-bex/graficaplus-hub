@@ -28,6 +28,7 @@ import { ParametrosDeMaquina } from "@/components/maquinas/parametros-de-maquina
 import { mensagemErro } from "@/lib/erros";
 import { Dica } from "@/components/bex/Dica";
 import { Carregando } from "@/components/bex/Carregando";
+import { erroDeGravacao } from "@/lib/gravacao";
 
 export const Route = createFileRoute("/_authenticated/maquinas")({
   head: () => ({
@@ -88,7 +89,9 @@ const brl = (n: number) =>
 
 function MaquinasPage() {
   const qc = useQueryClient();
-  const { canSeeFinancials } = useAuth();
+  const { canSeeFinancials, hasAnyRole } = useAuth();
+  // Mesma regra do banco: só administração e gerência gravam em máquinas.
+  const podeEditar = hasAnyRole(["admin", "gestor"]);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<Form>(emptyForm);
   const [passosAberto, setPassosAberto] = useState(false);
@@ -230,7 +233,7 @@ function MaquinasPage() {
         avanco_m: Number(form.avanco_m) || 0,
       };
       if (form.id) {
-        const { error } = await supabase.from("maquinas").update(payload).eq("id", form.id);
+        const error = erroDeGravacao(await supabase.from("maquinas").update(payload).eq("id", form.id).select("id"));
         if (error) throw error;
       } else {
         const { error } = await supabase.from("maquinas").insert({ ...payload, ativa: true });
@@ -248,10 +251,11 @@ function MaquinasPage() {
 
   const toggle = useMutation({
     mutationFn: async ({ id, ativa }: { id: string; ativa: boolean }) => {
-      const { error } = await supabase.from("maquinas").update({ ativa }).eq("id", id);
+      const error = erroDeGravacao(await supabase.from("maquinas").update({ ativa }).eq("id", id).select("id"));
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["maquinas"] }),
+    onError: (e: Error) => toast.error(mensagemErro(e)),
   });
 
   const ativas = maquinas.filter((m) => m.ativa);
@@ -308,20 +312,22 @@ function MaquinasPage() {
         title="Máquinas e hora-máquina"
         description="Cada equipamento precisa de custo/hora para que o orçamento e o resultado da OS fechem com a realidade."
         actions={
-          <>
-            <Button variant="outline" onClick={openNew}>
-              Cadastro completo
-            </Button>
-            <NeonButton onClick={() => setPassosAberto(true)}>
-              <Plus className="h-4 w-4" />
-              Nova máquina
-            </NeonButton>
-          </>
+          podeEditar && (
+            <>
+              <Button variant="outline" onClick={openNew}>
+                Cadastro completo
+              </Button>
+              <NeonButton onClick={() => setPassosAberto(true)}>
+                <Plus className="h-4 w-4" />
+                Nova máquina
+              </NeonButton>
+            </>
+          )
         }
       />
 
       {/* Custo/hora médio é custo puro: some (não fica zerado) para quem só vê preço. */}
-      <div className={`grid gap-4 mb-6 ${canSeeFinancials ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+      <div className={`grid gap-4 mb-6 ${canSeeFinancials ? "sm:grid-cols-3" : ""}`}>
         <KpiCard label="Máquinas ativas" value={ativas.length} icon={Factory} tone="cyan" />
         {canSeeFinancials && (
           <KpiCard
@@ -332,13 +338,16 @@ function MaquinasPage() {
             hint="Base para o bloco Processos do orçamento"
           />
         )}
-        <KpiCard
-          label="Sem custo definido"
-          value={semCusto.length}
-          icon={Timer}
-          tone={semCusto.length > 0 ? "magenta" : "muted"}
-          hint={semCusto.length > 0 ? "O cálculo fica subestimado" : "Tudo parametrizado"}
-        />
+        {/* Quem não vê custo recebe a máquina sem o campo: a conta daria "todas sem custo". */}
+        {canSeeFinancials && (
+          <KpiCard
+            label="Sem custo definido"
+            value={semCusto.length}
+            icon={Timer}
+            tone={semCusto.length > 0 ? "magenta" : "muted"}
+            hint={semCusto.length > 0 ? "O cálculo fica subestimado" : "Tudo parametrizado"}
+          />
+        )}
       </div>
 
       {isLoading ? (
@@ -350,7 +359,7 @@ function MaquinasPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {maquinas.map((m) => (
             <Card key={m.id} className="border-border">
               <CardContent className="p-5 space-y-4">
@@ -492,7 +501,7 @@ function MaquinasPage() {
                     qualidade na impressora, tabela de velocidade no laser.
                     Semear na migração e não dar onde corrigir seria congelar
                     uma estimativa dentro do preço de venda. */}
-                <ParametrosDeMaquina maquinaId={m.id} base={(m as any).base_cobranca ?? null} />
+                <ParametrosDeMaquina podeEditar={podeEditar} maquinaId={m.id} base={(m as any).base_cobranca ?? null} />
 
                 {/* Ficha técnica em formato livre: cada tipo de máquina tem a sua.
                     Uma fresa a laser fala em tubo e área de gravação; um plotter,
@@ -611,19 +620,21 @@ function MaquinasPage() {
                     </div>
                   ))}
 
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" className="flex-1" onClick={() => openEdit(m)}>
-                    <Pencil className="h-3.5 w-3.5 mr-1.5" />
-                    Editar
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => toggle.mutate({ id: m.id, ativa: !m.ativa })}
-                  >
-                    {m.ativa ? "Desativar" : "Ativar"}
-                  </Button>
-                </div>
+                {podeEditar && (
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" className="flex-1" onClick={() => openEdit(m)}>
+                      <Pencil className="h-3.5 w-3.5 mr-1.5" />
+                      Editar
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => toggle.mutate({ id: m.id, ativa: !m.ativa })}
+                    >
+                      {m.ativa ? "Desativar" : "Ativar"}
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           ))}

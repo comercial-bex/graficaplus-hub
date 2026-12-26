@@ -15,6 +15,7 @@ import { dicaTela } from "@/lib/dicas";
 import { formatBRL } from "@/lib/produtos-catalogo";
 import { Carregando } from "@/components/bex/Carregando";
 import { HORAS_DO_MES_DA_CASA } from "@/domain/financeiro/encargos";
+import { erroDeGravacao } from "@/lib/gravacao";
 export const Route = createFileRoute("/_authenticated/configuracoes-3d")({
   head: () => ({ meta: [{ title: "Configurações 3D — BEX PRINT OS" }] }),
   component: Configuracoes3D,
@@ -108,7 +109,7 @@ function Configuracoes3D() {
   const salvar = useMutation({
     mutationFn: async () => {
       if (!form) return;
-      const { error } = await (supabase as any)
+      const error = erroDeGravacao(await (supabase as any)
         .from("config_precificacao_3d")
         .update({
           tarifa_kwh_padrao: n(form.tarifa_kwh_padrao),
@@ -134,7 +135,8 @@ function Configuracoes3D() {
           custo_admin_padrao: n(form.custo_admin_padrao),
           atualizado_em: new Date().toISOString(),
         })
-        .eq("id", true);
+        .eq("id", true)
+        .select("id"));
       if (error) throw error;
     },
     onSuccess: () => {

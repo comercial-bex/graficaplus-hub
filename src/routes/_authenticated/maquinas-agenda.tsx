@@ -25,6 +25,7 @@ import { cabeComecarNaMaquina, horaDaOficina, type ApontamentoAberto } from "@/d
 
 import { DicaIcone } from "@/components/bex/Dica";
 import { dicaTela } from "@/lib/dicas";
+import { erroDeGravacao } from "@/lib/gravacao";
 export const Route = createFileRoute("/_authenticated/maquinas-agenda")({
   head: () => ({ meta: [{ title: "Agenda de máquinas — BEX PRINT OS" }] }),
   component: AgendaPage,
@@ -185,7 +186,7 @@ function AgendaPage() {
 
   const update = useMutation({
     mutationFn: async ({ id, changes }: { id: string; changes: Record<string, unknown> }) => {
-      const { error } = await db.from("maquinas_agenda").update(changes).eq("id", id);
+      const error = erroDeGravacao(await db.from("maquinas_agenda").update(changes).eq("id", id).select("id"));
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["maquinas-agenda"] }),
@@ -323,7 +324,7 @@ function AgendaPage() {
                 {daMaquina.length === 0 ? (
                   <div className="text-sm text-muted-foreground">Sem reservas</div>
                 ) : (
-                  <div className="grid gap-2 lg:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
                     {daMaquina.map((a: any) => {
                       const atrasou =
                         a.minutos_reais != null &&

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
+import { erroDeGravacao } from "@/lib/gravacao";
 import { mensagemErro } from "@/lib/erros";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -88,18 +89,21 @@ export function MateriaisPrevistosCard({ osId, encerrada = false }: { osId: stri
 
   const marcar = useMutation({
     mutationFn: async ({ falta, obrigatorio }: { falta: Falta; obrigatorio: boolean }) => {
-      const { error } = obrigatorio
+      const resposta = obrigatorio
         ? await supabase
             .from("os_materiais_obrigatorios")
             .upsert(
               { os_id: osId, material_id: falta.material_id, quantidade: Number(falta.necessario) },
               { onConflict: "os_id,material_id" },
             )
+            .select("id")
         : await supabase
             .from("os_materiais_obrigatorios")
             .delete()
             .eq("os_id", osId)
-            .eq("material_id", falta.material_id);
+            .eq("material_id", falta.material_id)
+            .select("id");
+      const error = erroDeGravacao(resposta);
       if (error) throw error;
     },
     onSuccess: (_r, { falta, obrigatorio }) => {

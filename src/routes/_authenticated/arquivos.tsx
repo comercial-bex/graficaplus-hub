@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Eye, FileArchive, FileText, Search } from "lucide-react";
 import { toast } from "sonner";
 import { mensagemErro } from "@/lib/erros";
+import { useAuth } from "@/lib/auth-context";
 
 import { DicaIcone } from "@/components/bex/Dica";
 import { dicaTela } from "@/lib/dicas";
@@ -27,6 +28,8 @@ const TIPOS = ["arte", "briefing", "referencia", "producao", "orcamento", "compr
 const STATUS = ["ativo", "substituido", "inativo", "aprovado", "rejeitado"];
 
 function ArquivosPage() {
+  const { hasPermission } = useAuth();
+  const podePedirAprovacao = hasPermission("arquivos.request_approval");
   const [busca, setBusca] = useState("");
   const [tipo, setTipo] = useState("todos");
   const [status, setStatus] = useState("todos");
@@ -188,7 +191,7 @@ function ArquivosPage() {
                           {/* Só arte de OS pode ir para aprovação: o cliente
                               precisa do número do pedido para saber o que está
                               olhando, e a RPC recusa arquivo sem OS. */}
-                          {arquivo.tipo === "arte" && arquivo.os_id && (
+                          {podePedirAprovacao && arquivo.tipo === "arte" && arquivo.os_id && (
                             <EnviarParaAprovacao
                               arquivoId={arquivo.id}
                               arquivoNome={arquivo.nome}

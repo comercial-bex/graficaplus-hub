@@ -149,6 +149,7 @@ export function ConfiguracaoDoAssistente() {
         <div className="flex items-center gap-3 rounded-md border p-3">
           <Switch
             id="ia-ativa"
+            aria-label="Assistente responde sozinho"
             checked={form.ia_ativa}
             disabled={!podeConfigurar || salvando || (!form.ia_ativa && semChave)}
             onCheckedChange={(v) =>

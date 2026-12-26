@@ -41,6 +41,7 @@ import {
 } from "@/domain/os/entrega";
 import { DicaIcone } from "@/components/bex/Dica";
 import { dicaTela } from "@/lib/dicas";
+import { erroDeGravacao } from "@/lib/gravacao";
 export const Route = createFileRoute("/_authenticated/entregas")({
   head: () => ({ meta: [{ title: "Entregas — BEX PRINT OS" }] }),
   // `?os=<id>`: a agenda abre só com as entregas daquela OS.
@@ -171,7 +172,7 @@ function EntregasPage() {
 
   const update = useMutation({
     mutationFn: async ({ id, changes }: { id: string; changes: Record<string, unknown> }) => {
-      const { error } = await db.from("entregas_instalacoes").update(changes).eq("id", id);
+      const error = erroDeGravacao(await db.from("entregas_instalacoes").update(changes).eq("id", id).select("id"));
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["entregas-instalacoes"] }),

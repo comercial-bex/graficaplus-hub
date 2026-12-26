@@ -91,6 +91,7 @@ import { Carregando } from "@/components/bex/Carregando";
 import { RelacionadosDaOs } from "@/components/relacionados/relacionados-das-fichas";
 import { BotaoBaixar } from "@/components/arquivos/botoes-do-arquivo";
 import { nomeSeguro } from "@/domain/portal/envio-de-arquivo";
+import { erroDeGravacao } from "@/lib/gravacao";
 
 export const Route = createFileRoute("/_authenticated/os/$id")({
   head: () => ({ meta: [{ title: "OS — BEX PRINT OS" }] }),
@@ -917,12 +918,12 @@ function ArquivosTab({ osId, userId }: { osId: string; userId?: string }) {
       }
 
       if (substituir && novo?.id) {
-        const { error: subErr } = await (supabase as any).from("arquivos").update({
+        const subErr = erroDeGravacao(await (supabase as any).from("arquivos").update({
           status: "substituido" as any,
           substituido_por: novo.id,
           ativo: false,
           observacao: substituir.observacao ?? "Substituído por nova versão",
-        }).eq("id", substituir.id);
+        }).eq("id", substituir.id).select("id"));
         if (subErr) throw subErr;
       }
 
@@ -947,7 +948,7 @@ function ArquivosTab({ osId, userId }: { osId: string; userId?: string }) {
   }
 
   async function marcarInativo(id: string) {
-    const { error } = await (supabase as any).from("arquivos").update({ status: "inativo", ativo: false }).eq("id", id);
+    const error = erroDeGravacao(await (supabase as any).from("arquivos").update({ status: "inativo", ativo: false }).eq("id", id).select("id"));
     if (error) return toast.error(mensagemErro(error));
     qc.invalidateQueries({ queryKey: ["arquivos-os", osId] });
     void qc.invalidateQueries({ queryKey: ["kanban-bloqueios"] });
@@ -1198,14 +1199,15 @@ function TarefasTab({ osId, userId }: { osId: string; userId?: string }) {
   }
   async function toggle(t: any) {
     const concluida = t.status === "concluida";
-    const { error } = await supabase
+    const error = erroDeGravacao(await supabase
       .from("os_tarefas")
       .update({
         status: concluida ? "pendente" : "concluida",
         fim_real: concluida ? null : new Date().toISOString(),
         completed_by: concluida ? null : userId,
       })
-      .eq("id", t.id);
+      .eq("id", t.id)
+      .select("id"));
     if (error) return toast.error(mensagemErro(error));
     qc.invalidateQueries({ queryKey: ["tarefas-os", osId] });
   }
