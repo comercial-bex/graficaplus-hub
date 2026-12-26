@@ -175,6 +175,9 @@ export function NovoProdutoEmPassos({
     if (!precoDigitado && passo === 5) setR((x) => ({ ...x, preco: piso > 0 ? String(piso) : "" }));
   }, [piso, precoDigitado, passo]);
 
+  // Avançar antes da resposta deixava o preço vazio, e o produto nascia valendo zero.
+  const calculandoPreco = passo === 5 && !precoDigitado && previsto.isFetching;
+
   function escolherTipo(t: TipoDeBase) {
     setR({ ...RESPOSTAS_VAZIAS, tipo: t, unidade: t.unidade });
     setPasso(2);
@@ -259,7 +262,9 @@ export function NovoProdutoEmPassos({
       passos={passos.map((n) => PASSOS_DO_PRODUTO[n - 1])}
       atual={passo}
       onIr={(n) => setPasso(n as NumeroDoPasso)}
-      pendencia={passo <= 2 ? null : pendencia}
+      pendencia={
+        passo <= 2 ? null : (pendencia ?? (calculandoPreco ? "Calculando o preço sugerido. Espere um instante." : null))
+      }
       semAvancar={passo <= 3}
       rotuloCriar="Criar produto"
       criando={criando}

@@ -74,5 +74,7 @@ it("o preço sugerido do produto novo conta imposto e cartão", () => {
   expect(precoQueCumpreAMargem(16.23, 40)).toBe(27.05);
   const tela = readFileSync("src/components/produtos/novo-produto-em-passos.tsx", "utf8");
   expect(tela).toContain("custo_de_producao_previsto");
+  // Não avança com o preço ainda sendo calculado: o produto nasceria valendo zero.
+  expect(tela).toContain("passo === 5 && !precoDigitado && previsto.isFetching");
   expect(tela).not.toMatch(/precoQueCumpreAMargem\(custo(Num|Digitado)?,/);
 });
