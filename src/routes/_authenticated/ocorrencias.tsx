@@ -34,6 +34,7 @@ import { mensagemErro } from "@/lib/erros";
 
 import { DicaIcone } from "@/components/bex/Dica";
 import { dicaTela } from "@/lib/dicas";
+import { erroDeGravacao } from "@/lib/gravacao";
 export const Route = createFileRoute("/_authenticated/ocorrencias")({
   head: () => ({ meta: [{ title: "Ocorrências — BEX PRINT OS" }] }),
   component: OcorrPage,
@@ -144,7 +145,7 @@ function OcorrPage() {
 
   const update = useMutation({
     mutationFn: async ({ id, changes }: { id: string; changes: Record<string, unknown> }) => {
-      const { error } = await db.from("ocorrencias").update(changes).eq("id", id);
+      const error = erroDeGravacao(await db.from("ocorrencias").update(changes).eq("id", id).select("id"));
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["ocorrencias"] }),

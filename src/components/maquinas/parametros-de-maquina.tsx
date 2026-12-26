@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
+import { erroDeGravacao } from "@/lib/gravacao";
 
 /**
  * Os números que fazem o preço da máquina, editáveis onde a máquina mora.
@@ -28,12 +29,28 @@ const n = (t: string) => {
   return Number.isFinite(v) ? v : 0;
 };
 
-function Painel({ titulo, ajuda, children }: { titulo: string; ajuda: string; children: React.ReactNode }) {
+function Painel({
+  titulo,
+  ajuda,
+  podeEditar,
+  children,
+}: {
+  titulo: string;
+  ajuda: string;
+  podeEditar: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <details className="rounded-md border bg-muted/30 p-2">
       <summary className="cursor-pointer text-xs font-medium">{titulo}</summary>
       <p className="mt-1 text-xs text-muted-foreground">{ajuda}</p>
-      <div className="mt-2 space-y-1.5">{children}</div>
+      {!podeEditar && (
+        <p className="mt-1 text-xs text-muted-foreground">Só administração e gerência alteram estes valores.</p>
+      )}
+      {/* O fieldset desliga de uma vez os campos e botões de quem só consulta. */}
+      <fieldset disabled={!podeEditar} className="mt-2 min-w-0 space-y-1.5">
+        {children}
+      </fieldset>
     </details>
   );
 }
@@ -42,7 +59,7 @@ function Painel({ titulo, ajuda, children }: { titulo: string; ajuda: string; ch
 /* Modos de qualidade                                                          */
 /* -------------------------------------------------------------------------- */
 
-function Modos({ maquinaId }: { maquinaId: string }) {
+function Modos({ maquinaId, podeEditar }: { maquinaId: string; podeEditar: boolean }) {
   const qc = useQueryClient();
   const [nome, setNome] = useState("");
   const [vel, setVel] = useState("");
@@ -68,10 +85,11 @@ function Modos({ maquinaId }: { maquinaId: string }) {
   const salvar = useMutation({
     mutationFn: async (linha: { id?: string; nome: string; velocidade_m2_h: number; passadas: number | null }) => {
       if (linha.id) {
-        const { error } = await (supabase as any)
+        const error = erroDeGravacao(await (supabase as any)
           .from("maquinas_modos_impressao")
           .update({ velocidade_m2_h: linha.velocidade_m2_h, passadas: linha.passadas })
-          .eq("id", linha.id);
+          .eq("id", linha.id)
+          .select("id"));
         if (error) throw error;
         return;
       }
@@ -105,10 +123,11 @@ function Modos({ maquinaId }: { maquinaId: string }) {
         .eq("maquina_id", maquinaId)
         .eq("padrao", true);
       if (erroLimpa) throw erroLimpa;
-      const { error } = await (supabase as any)
+      const error = erroDeGravacao(await (supabase as any)
         .from("maquinas_modos_impressao")
         .update({ padrao: true })
-        .eq("id", id);
+        .eq("id", id)
+        .select("id"));
       if (error) throw error;
     },
     onSuccess: () => {
@@ -120,7 +139,7 @@ function Modos({ maquinaId }: { maquinaId: string }) {
 
   const remover = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await (supabase as any).from("maquinas_modos_impressao").delete().eq("id", id);
+      const error = erroDeGravacao(await (supabase as any).from("maquinas_modos_impressao").delete().eq("id", id).select("id"));
       if (error) throw error;
     },
     onSuccess: () => {
@@ -132,6 +151,7 @@ function Modos({ maquinaId }: { maquinaId: string }) {
 
   return (
     <Painel
+      podeEditar={podeEditar}
       titulo={`Modos de qualidade (${modos.length})`}
       ajuda="Mais passadas, menos m²/h e mais tempo de máquina. Os valores vieram da proporção de passadas sobre a velocidade medida da casa — meça um trabalho em cada modo e corrija aqui."
     >
@@ -208,7 +228,7 @@ function Modos({ maquinaId }: { maquinaId: string }) {
 /* Velocidade por material e espessura                                         */
 /* -------------------------------------------------------------------------- */
 
-function Velocidades({ maquinaId }: { maquinaId: string }) {
+function Velocidades({ maquinaId, podeEditar }: { maquinaId: string; podeEditar: boolean }) {
   const qc = useQueryClient();
   const [material, setMaterial] = useState("");
   const [espessura, setEspessura] = useState("");
@@ -236,12 +256,13 @@ function Velocidades({ maquinaId }: { maquinaId: string }) {
   const salvar = useMutation({
     mutationFn: async (linha: { id?: string; material: string; espessura_mm: number; velocidade_mm_s: number }) => {
       if (linha.id) {
-        const { error } = await (supabase as any)
+        const error = erroDeGravacao(await (supabase as any)
           .from("maquinas_velocidades")
           // Corrigir a velocidade apaga a fonte antiga: a linha deixa de ser
           // "estimativa por analogia" e passa a ser o que a oficina mediu.
           .update({ velocidade_mm_s: linha.velocidade_mm_s, fonte: "medido na oficina" })
-          .eq("id", linha.id);
+          .eq("id", linha.id)
+          .select("id"));
         if (error) throw error;
         return;
       }
@@ -267,7 +288,7 @@ function Velocidades({ maquinaId }: { maquinaId: string }) {
 
   const remover = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await (supabase as any).from("maquinas_velocidades").delete().eq("id", id);
+      const error = erroDeGravacao(await (supabase as any).from("maquinas_velocidades").delete().eq("id", id).select("id"));
       if (error) throw error;
     },
     onSuccess: () => {
@@ -283,6 +304,7 @@ function Velocidades({ maquinaId }: { maquinaId: string }) {
 
   return (
     <Painel
+      podeEditar={podeEditar}
       titulo={`Velocidade por material (${medidas.length})`}
       ajuda="A velocidade depende da chapa: acrílico de 3 mm corta a 25 mm/s e o de 10 mm a 3 mm/s. Espessura sem linha usa a de cima — a de baixo não atravessa."
     >
@@ -377,8 +399,16 @@ function Velocidades({ maquinaId }: { maquinaId: string }) {
   );
 }
 
-export function ParametrosDeMaquina({ maquinaId, base }: { maquinaId: string; base: string | null }) {
-  if (base === "area") return <Modos maquinaId={maquinaId} />;
-  if (base === "tempo") return <Velocidades maquinaId={maquinaId} />;
+export function ParametrosDeMaquina({
+  maquinaId,
+  base,
+  podeEditar,
+}: {
+  maquinaId: string;
+  base: string | null;
+  podeEditar: boolean;
+}) {
+  if (base === "area") return <Modos podeEditar={podeEditar} maquinaId={maquinaId} />;
+  if (base === "tempo") return <Velocidades podeEditar={podeEditar} maquinaId={maquinaId} />;
   return null;
 }

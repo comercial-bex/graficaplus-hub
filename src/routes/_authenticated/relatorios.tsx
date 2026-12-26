@@ -592,7 +592,7 @@ function RelatPage() {
             </div>
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
             <Card id="relatorio-faturamento" className="scroll-mt-24">
               <CardHeader>
                 <CardTitle>Faturamento por período</CardTitle>
@@ -808,7 +808,7 @@ function RelatPage() {
             </div>
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <Card id="relatorio-os-atrasadas" className="scroll-mt-24">
               <CardHeader>
                 <CardTitle>OS atrasadas</CardTitle>

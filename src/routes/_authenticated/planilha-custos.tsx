@@ -449,11 +449,11 @@ function PlanilhaPage() {
 
         <TabsContent value="materiais" className="mt-4">
           <Card>
-            <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0">
               <CardTitle className="text-base font-medium">
                 Custo por unidade: {materiaisFalharam ? "sem leitura" : `${materiais.length} materiais`}
               </CardTitle>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" className="h-11 min-h-11 text-base" onClick={exportarMateriais} disabled={materiaisFalharam}>
                   <Download className="mr-1 h-4 w-4" /> Exportar CSV
                 </Button>
@@ -585,11 +585,11 @@ function PlanilhaPage() {
 
         <TabsContent value="mao-obra" className="mt-4">
           <Card>
-            <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0">
               <CardTitle className="text-base font-medium">
                 Custo por hora: {maoDeObraFalhou ? "sem leitura" : `${maoDeObra.length} funções`}
               </CardTitle>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" className="h-11 min-h-11 text-base" onClick={exportarMaoObra} disabled={maoDeObraFalhou}>
                   <Download className="mr-1 h-4 w-4" /> Exportar CSV
                 </Button>

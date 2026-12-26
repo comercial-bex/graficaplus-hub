@@ -33,6 +33,7 @@ import { ondeCorrigirFalta } from "@/domain/precos/onde-corrigir";
 import { useAcabamentos } from "@/components/acabamentos/gerenciador-de-acabamentos";
 import { margemDoAcabamento, rotuloDaBase, rotuloDoProcesso, unidadeDaBase } from "@/domain/acabamentos/acabamentos";
 import { brl, pct, sinal, type Linha, type TipoDePreco } from "./tipos";
+import { erroDeGravacao } from "@/lib/gravacao";
 
 const COR_DA_FATIA = { material: "bg-primary", maquina: "bg-chart-2", maoDeObra: "bg-chart-4", indireto: "bg-muted-foreground" } as const;
 
@@ -70,7 +71,7 @@ export function FichaDoProduto({
   const salvarFoto = useMutation({
     mutationFn: async () => {
       if (!linha) return;
-      const { error } = await (supabase as any).from("produtos").update({ imagem_url: foto.trim() || null }).eq("id", linha.produto.id);
+      const error = erroDeGravacao(await (supabase as any).from("produtos").update({ imagem_url: foto.trim() || null }).eq("id", linha.produto.id).select("id"));
       if (error) throw error;
     },
     onSuccess: () => {

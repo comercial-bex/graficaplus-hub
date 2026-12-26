@@ -490,6 +490,7 @@ function EquipePage() {
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Switch
+                          aria-label={`${u.nome ?? u.email ?? "Usuário"} ativo`}
                           checked={u.ativo}
                           disabled={u.id === user?.id}
                           onCheckedChange={(v) =>

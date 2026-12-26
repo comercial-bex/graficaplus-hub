@@ -22,6 +22,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { cn } from "@/lib/utils";
 import { mensagemErro } from "@/lib/erros";
 import { Dica } from "@/components/bex/Dica";
+import { erroDeGravacao } from "@/lib/gravacao";
 
 /**
  * Os layouts (artes a imprimir) de cada item do orçamento.
@@ -420,10 +421,11 @@ async function carregarLayoutsDoItem(itemId: string): Promise<Layout[]> {
 /** Regrava ordem e capa na ordem da tela e espelha a capa no item. */
 async function gravarOrdem(itemId: string, lista: Layout[]) {
   for (const [ordem, l] of lista.entries()) {
-    const { error } = await (supabase as any)
+    const error = erroDeGravacao(await (supabase as any)
       .from("orcamento_item_arquivos")
       .update({ ordem, capa: ordem === 0 })
-      .eq("id", l.vinculo_id);
+      .eq("id", l.vinculo_id)
+      .select("id"));
     if (error) throw error;
   }
   const { data, error } = await supabase
@@ -478,10 +480,11 @@ export function LayoutsDoItem({
           .insert({ item_id: itemId, arquivo_id: r.id, capa: ordem === 0, ordem });
         if (error) throw error;
         if (ordem === 0) {
-          const { error: erroCapa } = await supabase
+          const erroCapa = erroDeGravacao(await supabase
             .from("orcamento_itens")
             .update({ arquivo_id: r.id } as never)
-            .eq("id", itemId);
+            .eq("id", itemId)
+            .select("id"));
           if (erroCapa) throw erroCapa;
         }
         ordem += 1;
@@ -523,10 +526,11 @@ export function LayoutsDoItem({
       onRemover={(i) =>
         void executar(async () => {
           const tirado = layouts[i];
-          const { error } = await (supabase as any)
+          const error = erroDeGravacao(await (supabase as any)
             .from("orcamento_item_arquivos")
             .delete()
-            .eq("id", tirado.vinculo_id);
+            .eq("id", tirado.vinculo_id)
+            .select("id"));
           if (error) throw error;
           await gravarOrdem(
             itemId,

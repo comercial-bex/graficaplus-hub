@@ -35,6 +35,7 @@ import { mensagemErro } from "@/lib/erros";
 import { Carregando } from "@/components/bex/Carregando";
 import { UsoDasImpressoras } from "@/components/producao/uso-das-impressoras";
 import { Rodadas3D } from "@/components/producao/rodadas-3d";
+import { erroDeGravacao } from "@/lib/gravacao";
 
 export const Route = createFileRoute("/_authenticated/producao-3d")({
   head: () => ({ meta: [{ title: "Produção 3D — BEX PRINT OS" }] }),
@@ -102,10 +103,11 @@ function Producao3DPage() {
   const job = jobs.find((j: any) => j.id === selectedJob);
 
   async function updateJobStatus(id: string, status: string) {
-    const { error } = await (supabase as any)
+    const error = erroDeGravacao(await (supabase as any)
       .from("producao_3d_jobs")
       .update({ status, encerrado_com_a_os: false })
-      .eq("id", id);
+      .eq("id", id)
+      .select("id"));
     if (error) return toast.error(mensagemErro(error));
     toast.success("Status do job atualizado");
     qc.invalidateQueries({ queryKey: ["producao-3d-jobs-full"] });

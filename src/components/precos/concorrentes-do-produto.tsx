@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MAX_CONCORRENTES } from "@/domain/precos/tabela-de-precos";
 import { brl, ROTULO_DO_TIPO, type Concorrente, type Produto, type TipoDePreco } from "./tipos";
+import { erroDeGravacao } from "@/lib/gravacao";
 
 /** Anotar e remover o preço de até 3 concorrentes de cada tipo (venda final ou terceirizado). */
 export function ConcorrentesDoProduto({ produto, atuais }: { produto: Produto; atuais: Concorrente[] }) {
@@ -45,7 +46,7 @@ export function ConcorrentesDoProduto({ produto, atuais }: { produto: Produto; a
 
   const remover = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await (supabase as any).from("produto_concorrentes").delete().eq("id", id);
+      const error = erroDeGravacao(await (supabase as any).from("produto_concorrentes").delete().eq("id", id).select("id"));
       if (error) throw error;
     },
     onSuccess: () => {

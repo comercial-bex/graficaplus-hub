@@ -129,6 +129,34 @@ function extrairTexto(erro: unknown): string {
 }
 
 /**
+ * `raise exception` das nossas funções no banco: a frase já foi escrita para
+ * quem usa a tela.
+ */
+const AVISO_DO_BANCO = "P0001";
+
+/**
+ * A frase de um aviso do banco, sem os rótulos internos que vêm em `details` e
+ * `hint` (ex.: "os_encerrada"). Um complemento só entra quando é uma frase.
+ * Devolve vazio quando a própria mensagem é um rótulo, e não uma frase.
+ */
+function fraseDoBanco(erro: unknown): string {
+  const e = erro as Record<string, unknown>;
+  const frases = [e.message, e.details, e.hint].map((v) =>
+    typeof v === "string" && /\S\s+\S/.test(v) ? v.trim() : "",
+  );
+  if (!frases[0]) return "";
+  return frases.filter(Boolean).join(" · ");
+}
+
+/**
+ * Palavras que só aparecem em frase nossa. Muita frase em português não tem
+ * acento nenhum ("Informe uma quantidade maior que zero."), e sem esta lista
+ * ela era trocada pela mensagem genérica, que não diz o que corrigir.
+ */
+const PALAVRA_EM_PORTUGUES =
+  /\b(uma?|de|da|das|dos|para|pel[ao]s?|sem|que|nao|precisa|informe|escolha|escreva|descreva|digite|diga|confira|corrija|envie|nenhuma?|acesso negado|senha|seu|sua|este|esta)\b/i;
+
+/**
  * Converte qualquer erro em uma mensagem em português brasileiro.
  * @param erro erro retornado pelo Supabase, fetch ou lançado pela aplicação
  * @param padrao mensagem exibida quando nenhum padrão conhecido é reconhecido
@@ -164,8 +192,14 @@ function traduzir(erro: unknown, padrao: string): string {
     if (m) return typeof regra.texto === "function" ? regra.texto(m) : regra.texto;
   }
 
+  if (codigo === AVISO_DO_BANCO) {
+    const frase = fraseDoBanco(erro);
+    if (frase) return frase;
+  }
+
   // Mensagens já escritas em português pela própria aplicação passam direto.
   if (/[ãõçáéíóúâêôà]/i.test(bruto) || /^[^a-zA-Z]*$/.test(bruto)) return bruto;
+  if (!codigo && PALAVRA_EM_PORTUGUES.test(bruto)) return bruto;
 
   if (typeof console !== "undefined") console.error("[erro não traduzido]", bruto, erro);
   return padrao;

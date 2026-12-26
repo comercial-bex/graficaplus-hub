@@ -98,6 +98,7 @@ import { bandeira, ehBrasil, paisPorCodigo, trocarDePais } from "@/domain/client
 import { recebeWhatsApp } from "@/domain/documentos";
 import { formatarData } from "@/domain/os/prazo";
 import type { DadosCNPJ } from "@/lib/api/cnpj.server";
+import { erroDeGravacao } from "@/lib/gravacao";
 export const Route = createFileRoute("/_authenticated/clientes/$id")({
   head: () => ({ meta: [{ title: "Cliente — BEX PRINT OS" }] }),
   component: ClienteDetailPage,
@@ -107,6 +108,8 @@ function ClienteDetailPage() {
   const { id } = Route.useParams();
   const { canSeeFinancials, canSeePrices, nivelDeVisao, hasAnyRole, hasPermission } = useAuth();
   const canDelete = hasAnyRole(["admin", "gestor"]);
+  // Mesma regra do banco para gravar em clientes e contatos.
+  const podeEditar = hasAnyRole(["admin", "gestor", "vendedor"]);
   // Conversar no WhatsApp (20/10/2026): a caixa de entrada só conhecia conversa que
   // CHEGOU pelo Z-API; cliente cadastrado que ainda não escreveu não tinha como ser
   // chamado. A função acha a conversa dele (e liga ao cliente) ou cria uma vazia.
@@ -150,10 +153,11 @@ function ClienteDetailPage() {
 
   async function toggleAtivo() {
     if (!cliente) return;
-    const { error } = await supabase
+    const error = erroDeGravacao(await supabase
       .from("clientes")
       .update({ ativo: !cliente.ativo })
-      .eq("id", id);
+      .eq("id", id)
+      .select("id"));
     if (error) return toast.error(mensagemErro(error));
     toast.success(cliente.ativo ? "Cliente desativado" : "Cliente reativado");
     qc.invalidateQueries({ queryKey: ["cliente", id] });
@@ -161,7 +165,7 @@ function ClienteDetailPage() {
   }
 
   async function handleDelete() {
-    const { error } = await supabase.from("clientes").delete().eq("id", id);
+    const error = erroDeGravacao(await supabase.from("clientes").delete().eq("id", id).select("id"));
     if (error) return toast.error(mensagemErro(error));
     toast.success("Cliente excluído");
     qc.invalidateQueries({ queryKey: ["clientes"] });
@@ -203,7 +207,7 @@ function ClienteDetailPage() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {podeConversar && cliente.ativo && (
             <Button variant="outline" onClick={conversarNoWhatsApp} disabled={abrindoConversa} className="h-11 md:h-9">
               <MessageCircle className="h-4 w-4 mr-1" />
@@ -211,10 +215,15 @@ function ClienteDetailPage() {
             </Button>
           )}
           <div className="flex items-center gap-2 text-sm">
-            <Switch checked={cliente.ativo} onCheckedChange={toggleAtivo} />
+            <Switch
+              checked={cliente.ativo}
+              onCheckedChange={toggleAtivo}
+              disabled={!podeEditar}
+              aria-label="Cliente ativo"
+            />
             <span className="text-muted-foreground">{cliente.ativo ? "Ativo" : "Inativo"}</span>
           </div>
-          <EditClienteDialog cliente={cliente} />
+          {podeEditar && <EditClienteDialog cliente={cliente} />}
           {canDelete && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
@@ -267,7 +276,7 @@ function ClienteDetailPage() {
           <HistoricoDoCliente clienteId={id} cadastradoEm={cliente.created_at} />
         </TabsContent>
         <TabsContent value="contatos">
-          <ContatosTab clienteId={id} />
+          <ContatosTab clienteId={id} podeEditar={podeEditar} />
         </TabsContent>
         <TabsContent value="os">
           <OSTab clienteId={id} nivelDeVisao={nivelDeVisao} />
@@ -496,7 +505,7 @@ function EditClienteDialog({ cliente }: { cliente: any }) {
       payload.inscricao_estadual = null;
       payload.inscricao_municipal = null;
     }
-    const { error } = await supabase.from("clientes").update(payload as any).eq("id", cliente.id);
+    const error = erroDeGravacao(await supabase.from("clientes").update(payload as any).eq("id", cliente.id).select("id"));
 
     if (error) return toast.error(mensagemErro(error));
     toast.success("Salvo");
@@ -813,7 +822,7 @@ function DadosTab({ cliente }: { cliente: any }) {
   );
 }
 
-function ContatosTab({ clienteId }: { clienteId: string }) {
+function ContatosTab({ clienteId, podeEditar }: { clienteId: string; podeEditar: boolean }) {
   const qc = useQueryClient();
   const [form, setForm] = useState({ nome: "", telefone: "", email: "", cargo: "" });
   const { data = [] } = useQuery({
@@ -840,17 +849,22 @@ function ContatosTab({ clienteId }: { clienteId: string }) {
 
   async function togglePrincipal(c: any) {
     if (!c.principal) {
-      await supabase
+      const error = erroDeGravacao(await supabase
         .from("cliente_contatos")
         .update({ principal: false })
-        .eq("cliente_id", clienteId);
+        .eq("cliente_id", clienteId)
+        .select("id"));
+      if (error) return toast.error(mensagemErro(error));
     }
-    await supabase.from("cliente_contatos").update({ principal: !c.principal }).eq("id", c.id);
+    const error = erroDeGravacao(
+      await supabase.from("cliente_contatos").update({ principal: !c.principal }).eq("id", c.id).select("id"),
+    );
+    if (error) toast.error(mensagemErro(error));
     qc.invalidateQueries({ queryKey: ["contatos", clienteId] });
   }
 
   async function remove(id: string) {
-    const { error } = await supabase.from("cliente_contatos").delete().eq("id", id);
+    const error = erroDeGravacao(await supabase.from("cliente_contatos").delete().eq("id", id).select("id"));
     if (error) return toast.error(mensagemErro(error));
     qc.invalidateQueries({ queryKey: ["contatos", clienteId] });
   }
@@ -858,7 +872,8 @@ function ContatosTab({ clienteId }: { clienteId: string }) {
   return (
     <Card>
       <CardContent className="p-4 space-y-3">
-        <div className="grid grid-cols-5 gap-2">
+        {podeEditar && (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
           <Input
             placeholder="Nome"
             maxLength={100}
@@ -884,10 +899,11 @@ function ContatosTab({ clienteId }: { clienteId: string }) {
             value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
           />
-          <Button onClick={add}>
+          <Button onClick={add} aria-label="Adicionar contato">
             <Plus className="h-4 w-4" />
           </Button>
         </div>
+        )}
         <Table>
           <TableHeader>
             <TableRow>
@@ -916,6 +932,7 @@ function ContatosTab({ clienteId }: { clienteId: string }) {
                       size="icon"
                       className="h-7 w-7"
                       onClick={() => togglePrincipal(c)}
+                      disabled={!podeEditar}
                       aria-label={c.principal ? "Contato principal" : "Marcar como contato principal"}
                     >
                       <Star
@@ -929,6 +946,7 @@ function ContatosTab({ clienteId }: { clienteId: string }) {
                 <TableCell>{c.telefone || "—"}</TableCell>
                 <TableCell>{c.email || "—"}</TableCell>
                 <TableCell>
+                  {podeEditar && (
                   <Button
                     variant="ghost"
                     size="icon"
@@ -938,6 +956,7 @@ function ContatosTab({ clienteId }: { clienteId: string }) {
                   >
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
+                  )}
                 </TableCell>
               </TableRow>
             ))}

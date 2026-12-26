@@ -89,4 +89,28 @@ describe("mensagemErro", () => {
       ),
     ).toBe(CONFLITO);
   });
+
+  /**
+   * Metade dos avisos do banco e das telas não tem acento nenhum. Até 26/12/2026
+   * eles viravam "Não foi possível concluir a operação", sem dizer o que corrigir.
+   */
+  it("mostra frase nossa sem acento, da tela e do banco", () => {
+    expect(mensagemErro(new Error("Informe uma quantidade maior que zero."))).toBe(
+      "Informe uma quantidade maior que zero.",
+    );
+    expect(mensagemErro({ code: "P0001", message: "Estoque insuficiente: ha 2 m2 de Lona.", details: null })).toBe(
+      "Estoque insuficiente: ha 2 m2 de Lona.",
+    );
+  });
+
+  it("não mostra o rótulo interno que vem junto do aviso do banco", () => {
+    expect(
+      mensagemErro({ code: "P0001", message: "A OS #9 já está encerrada.", details: "os_encerrada", hint: null }),
+    ).toBe("A OS #9 já está encerrada.");
+    expect(mensagemErro({ code: "P0001", message: "texto_reprovado" }, "Padrão")).toBe("Padrão");
+  });
+
+  it("frase técnica em inglês continua na mensagem geral", () => {
+    expect(mensagemErro(new Error("useSidebar must be used within a provider"), "Padrão")).toBe("Padrão");
+  });
 });

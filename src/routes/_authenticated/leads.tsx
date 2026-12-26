@@ -53,6 +53,7 @@ import { paisDoTelefone } from "@/domain/clientes/paises";
 import { CampoDeTelefoneInternacional } from "@/components/bex/CampoDeTelefoneInternacional";
 import { SeloParceiro } from "@/components/crm/selo-parceiro";
 import { ehLeadParceiro } from "@/domain/crm/tipo-do-lead";
+import { erroDeGravacao } from "@/lib/gravacao";
 export const Route = createFileRoute("/_authenticated/leads")({
   head: () => ({ meta: [{ title: "Leads — BEX PRINT OS" }, { name: "description", content: "Gerencie contatos comerciais e identifique parceiros no Bex Print." }, { property: "og:title", content: "Leads — BEX PRINT OS" }, { property: "og:description", content: "Contatos comerciais, parceiros e oportunidades da gráfica." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: LeadsPage,
@@ -161,7 +162,7 @@ function LeadsPage() {
 
   const mudarEstagio = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      const { error } = await db.from("leads").update({ status, etapa: status }).eq("id", id);
+      const error = erroDeGravacao(await db.from("leads").update({ status, etapa: status }).eq("id", id).select("id"));
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["leads"] }),

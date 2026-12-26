@@ -29,6 +29,7 @@ import { toast } from "sonner";
 import { mensagemErro } from "@/lib/erros";
 import { Carregando } from "@/components/bex/Carregando";
 import { ehUnidadeDeArea } from "@/domain/orcamentos/area";
+import { erroDeGravacao } from "@/lib/gravacao";
 
 type ProdutoMaterial = {
   id: string;
@@ -125,28 +126,31 @@ export function ProdutoMateriaisEditor({
   async function atualizar(id: string, novaQtd: string) {
     const qtd = Number(novaQtd);
     if (!isFinite(qtd) || qtd <= 0) return;
-    const { error } = await supabase
+    const error = erroDeGravacao(await supabase
       .from("produto_materiais" as any)
       .update({ quantidade_por_unidade: qtd })
-      .eq("id", id);
+      .eq("id", id)
+      .select("id"));
     if (error) return toast.error(mensagemErro(error));
     aposMudar();
   }
 
   async function alternarPorPeca(id: string, porPeca: boolean) {
-    const { error } = await supabase
+    const error = erroDeGravacao(await supabase
       .from("produto_materiais" as any)
       .update({ por_peca: porPeca })
-      .eq("id", id);
+      .eq("id", id)
+      .select("id"));
     if (error) return toast.error(mensagemErro(error));
     aposMudar();
   }
 
   async function remover(id: string) {
-    const { error } = await supabase
+    const error = erroDeGravacao(await supabase
       .from("produto_materiais" as any)
       .delete()
-      .eq("id", id);
+      .eq("id", id)
+      .select("id"));
     if (error) return toast.error(mensagemErro(error));
     aposMudar();
   }

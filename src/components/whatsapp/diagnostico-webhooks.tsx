@@ -259,7 +259,7 @@ export function DiagnosticoWebhooks() {
           <CardTitle className="flex items-center gap-2 text-base">
             <History className="h-4 w-4" /> Histórico de eventos do webhook
           </CardTitle>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Select value={filtroTipo} onValueChange={setFiltroTipo}>
               <SelectTrigger className="h-8 w-[180px]">
                 <SelectValue />

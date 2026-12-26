@@ -216,6 +216,7 @@ import { HistoricoDeVersoes } from "@/components/orcamento/historico-de-versoes"
 import { RelacionadosDoOrcamento } from "@/components/relacionados/relacionados-das-fichas";
 import { FaixaDeMudanca } from "@/components/orcamento/faixa-de-mudanca";
 import { conversaoTravadaPelaMudanca, type DiferencaDaVersao } from "@/domain/orcamentos/o-que-mudou";
+import { erroDeGravacao } from "@/lib/gravacao";
 
 type Peca3dDoOrcamento = {
   id: string;
@@ -585,10 +586,11 @@ function OrcamentoDetailPage() {
     }
     const lista = (atuais ?? []) as { valor_total: number | null }[];
     const subtotal = lista.reduce((s, i) => s + Number(i.valor_total ?? 0), 0);
-    const { error: erroTotais } = await supabase
+    const erroTotais = erroDeGravacao(await supabase
       .from("orcamentos")
       .update({ valor_subtotal: subtotal, valor_total: subtotal })
-      .eq("id", id);
+      .eq("id", id)
+      .select("id"));
     if (erroTotais) toast.error(mensagemErro(erroTotais, "Não foi possível gravar o total"));
     await qc.invalidateQueries({ queryKey: ["orcamento", id] });
   }
@@ -1150,10 +1152,11 @@ function OrcamentoDetailPage() {
     try {
       for (const [ordem, item] of nova.entries()) {
         if (Number(item.ordem) === ordem) continue;
-        const { error } = await supabase
+        const error = erroDeGravacao(await supabase
           .from("orcamento_itens")
           .update({ ordem } as never)
-          .eq("id", item.id);
+          .eq("id", item.id)
+          .select("id"));
         if (error) throw error;
       }
     } catch (e) {

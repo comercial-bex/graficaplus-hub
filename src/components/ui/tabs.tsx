@@ -12,7 +12,8 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      "inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground",
+      // Muitas abas no celular rolam dentro da própria faixa, em vez de empurrar a página para o lado.
+      "inline-flex h-9 max-w-full items-center justify-center overflow-x-auto rounded-lg bg-muted p-1 text-muted-foreground [scrollbar-width:none] max-sm:justify-start",
       className,
     )}
     {...props}

@@ -113,7 +113,9 @@ const emptyForm: Form = {
 };
 
 function PerdasPage() {
-  const { canSeeFinancials } = useAuth();
+  const { canSeeFinancials, hasPermission } = useAuth();
+  // Mesma regra do banco para gravar uma perda.
+  const podeRegistrar = hasPermission("os.update") || hasPermission("custos.create");
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<Form>(emptyForm);
@@ -248,15 +250,17 @@ function PerdasPage() {
         title="Perdas e desperdício"
         description="Todo refugo custa material, hora-máquina e prazo. Registrar o motivo é o que permite reduzir."
         actions={
-          <NeonButton
-            onClick={() => {
-              setForm(emptyForm);
-              setOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            Registrar perda
-          </NeonButton>
+          podeRegistrar && (
+            <NeonButton
+              onClick={() => {
+                setForm(emptyForm);
+                setOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              Registrar perda
+            </NeonButton>
+          )
         }
       />
 

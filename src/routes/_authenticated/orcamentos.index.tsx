@@ -55,6 +55,7 @@ import { mensagemErro } from "@/lib/erros";
 import { DicaIcone } from "@/components/bex/Dica";
 import { dicaCampo, dicaTela } from "@/lib/dicas";
 import { Carregando } from "@/components/bex/Carregando";
+import { erroDeGravacao } from "@/lib/gravacao";
 
 export const Route = createFileRoute("/_authenticated/orcamentos/")({
   head: () => ({ meta: [{ title: "Orçamentos — BEX PRINT OS" }] }),
@@ -353,10 +354,11 @@ function OrcamentosPage() {
   }
 
   async function moverEtapa(orc: { id: string; numero?: unknown }, etapa: EtapaDoEnviado) {
-    const { error } = await supabase
+    const error = erroDeGravacao(await supabase
       .from("orcamentos")
       .update({ etapa_comercial: etapaParaGravar(etapa) })
-      .eq("id", orc.id);
+      .eq("id", orc.id)
+      .select("id"));
     if (error) return toast.error(mensagemErro(error));
     qc.invalidateQueries({ queryKey: ["orcamentos"] });
     const rotulo = ETAPAS_DO_ENVIADO.find((e) => e.id === etapa)?.rotulo ?? etapa;

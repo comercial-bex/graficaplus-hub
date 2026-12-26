@@ -80,13 +80,15 @@ const COUNT_VIEW: Record<string, string> = {
 };
 
 function useCount(table: any, filter?: (q: any) => any) {
-  return useQuery({
+  return useQuery<number>({
     queryKey: ["count", table, filter?.toString() ?? ""],
     queryFn: async () => {
       const alvo = COUNT_VIEW[table as string] ?? table;
-      let q: any = (supabase as any).from(alvo).select("*", { count: "exact", head: true });
+      let q: any = (supabase as any).from(alvo).select("id", { count: "exact", head: true });
       if (filter) q = filter(q);
-      const { count } = await q;
+      const { count, error } = await q;
+      // Sem isto uma consulta recusada vira "0" no painel, que parece um número de verdade.
+      if (error) throw error;
       return count ?? 0;
     },
   });

@@ -113,6 +113,7 @@ import { NotaProntoParaIa, useLinhasParaNota } from "@/components/produtos/nota-
 import { AvisoDeFalhaDeConsulta } from "@/components/custos/aviso-de-falha-de-consulta";
 import { entradaDaNota, notaDaPasta } from "@/domain/catalogo/pronto-para-ia";
 import { AvisoDeValorNoTexto } from "@/components/custos/aviso-de-valor-no-texto";
+import { erroDeGravacao } from "@/lib/gravacao";
 export const Route = createFileRoute("/_authenticated/produtos")({
   head: () => ({ meta: [{ title: "Produtos & Serviços — BEX PRINT OS" }] }),
   component: ProdutosPage,
@@ -386,10 +387,11 @@ function ProdutosPage() {
           delete (payload as Record<string, unknown>)[k],
       );
       if (f.id) {
-        const { error } = await supabase
+        const error = erroDeGravacao(await supabase
           .from("produtos")
           .update(payload as never)
-          .eq("id", f.id);
+          .eq("id", f.id)
+          .select("id"));
         if (error) throw error;
       } else {
         const { data: novo, error } = await supabase
@@ -422,7 +424,7 @@ function ProdutosPage() {
 
   const remover = useMutation({
     mutationFn: async (p: Produto) => {
-      const { error } = await supabase.from("produtos").delete().eq("id", p.id);
+      const error = erroDeGravacao(await supabase.from("produtos").delete().eq("id", p.id).select("id"));
       if (error) throw error;
     },
     onSuccess: () => {
@@ -655,6 +657,8 @@ function ProdutosPage() {
               variant={view === "tabela" ? "secondary" : "ghost"}
               size="sm"
               onClick={() => setView("tabela")}
+              aria-label="Ver em tabela"
+              aria-pressed={view === "tabela"}
             >
               <Rows3 className="h-4 w-4" />
             </Button>
@@ -662,6 +666,8 @@ function ProdutosPage() {
               variant={view === "grid" ? "secondary" : "ghost"}
               size="sm"
               onClick={() => setView("grid")}
+              aria-label="Ver em cartões"
+              aria-pressed={view === "grid"}
             >
               <LayoutGrid className="h-4 w-4" />
             </Button>

@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { fraseDaEntrada } from "@/domain/parceiros/credito-de-entrada";
 import { CreditoDeEntradaDialog } from "./credito-de-entrada-dialog";
+import { erroDeGravacao } from "@/lib/gravacao";
 
 /**
  * As regras do programa de indicação, em números que a gestão troca sem deploy.
@@ -166,10 +167,11 @@ export function ProgramaTab({ podeEditar }: { podeEditar: boolean }) {
         ...(temLembretes ? CAMPOS_LEMBRETES : []),
       ];
       const dados = Object.fromEntries(campos.map((k) => [k, r[k]]));
-      const { error } = await (supabase as any)
+      const error = erroDeGravacao(await (supabase as any)
         .from("parceiro_programa")
         .update({ ...dados, updated_at: new Date().toISOString() })
-        .eq("id", true);
+        .eq("id", true)
+        .select("id"));
       if (error) throw error;
       toast.success("Regras salvas. Valem para as próximas compras pagas.");
       qc.invalidateQueries({ queryKey: ["parceiro-programa"] });

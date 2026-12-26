@@ -86,7 +86,7 @@ export function AssistenteEmPassos({
                 className="relative flex-1 items-start"
                 disabled={i > indice}
               >
-                <StepperTrigger className="flex flex-col items-start gap-1">
+                <StepperTrigger aria-label={`Passo ${i + 1}: ${p.titulo}`} className="flex flex-col items-start gap-1">
                   <StepperIndicator>{i + 1}</StepperIndicator>
                   {/* No celular seis nomes não cabem lado a lado e se sobrepunham: só o passo atual mostra o nome. */}
                   <StepperTitle className="text-xs max-md:hidden max-md:group-data-[state=active]/step:block">{p.titulo}</StepperTitle>
