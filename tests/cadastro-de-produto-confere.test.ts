@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { contaDoCadastro, lerCustosDeProducao, numeroDaPlanilha } from "../src/domain/catalogo/margem-do-cadastro";
+import { contaDoCadastro, lerCustosDeProducao, numeroDaPlanilha, skuDaCopia } from "../src/domain/catalogo/margem-do-cadastro";
 import { custoDaPecaParaMargem, lerCustoDeProducao } from "../src/domain/orcamentos/margem-de-producao";
+import { precoQueCumpreAMargem } from "../src/domain/catalogo/novo-produto-em-passos";
 import { parseCSV } from "../src/lib/produtos-catalogo";
 import { custoDaPecaPeloCadastro } from "../src/domain/orcamentos/custo-do-item";
 
@@ -60,4 +61,20 @@ it("a migração não muda preço nem manda mensagem", () => {
   expect(sql).not.toMatch(/SET\s+preco_base/i);
   expect(sql).not.toMatch(/UPDATE\s+public\.(orcamentos|orcamento_itens|ordens_servico)/i);
   expect(sql).not.toMatch(/whatsapp|notificac/i);
+});
+
+it("duplicar duas vezes não repete o código", () => {
+  expect(skuDaCopia("ADE-VIN", ["ADE-VIN"])).toBe("ADE-VIN-COPIA");
+  expect(skuDaCopia("ADE-VIN", ["ADE-VIN", "ade-vin-copia"])).toBe("ADE-VIN-COPIA2");
+  expect(skuDaCopia(null, [])).toBe("");
+});
+
+it("o preço sugerido do produto novo conta imposto e cartão", () => {
+  expect(precoQueCumpreAMargem(21.0046, 40, 0.0775)).toBe(40.21);
+  expect(precoQueCumpreAMargem(16.23, 40)).toBe(27.05);
+  const tela = readFileSync("src/components/produtos/novo-produto-em-passos.tsx", "utf8");
+  expect(tela).toContain("custo_de_producao_previsto");
+  // Não avança com o preço ainda sendo calculado: o produto nasceria valendo zero.
+  expect(tela).toContain("passo === 5 && !precoDigitado && previsto.isFetching");
+  expect(tela).not.toMatch(/precoQueCumpreAMargem\(custo(Num|Digitado)?,/);
 });

@@ -94,9 +94,9 @@ import { MiniaturaDoProduto } from "@/components/produtos/miniatura-do-produto";
 import { ProdutoMateriaisEditor } from "@/components/produto-materiais-editor";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { avisoDeMargem, textoDoPiso } from "@/domain/precos/texto-da-margem";
-import { contaDoCadastro, numeroDaPlanilha, type CustoDeProducao } from "@/domain/catalogo/margem-do-cadastro";
+import { contaDoCadastro, numeroDaPlanilha, skuDaCopia, type CustoDeProducao } from "@/domain/catalogo/margem-do-cadastro";
 import { useCustosDeProducao } from "@/components/produtos/use-custos-de-producao";
-import { rotuloDaUnidade } from "@/domain/catalogo/familias-da-lista";
+import { rotuloDaUnidade, simboloDaUnidade } from "@/domain/catalogo/familias-da-lista";
 import { abasDoProduto, avisoDaFicha, sinalDoPreco, type AbaDoProduto } from "@/domain/catalogo/abas-do-produto";
 import { ehUnidadeDeArea } from "@/domain/orcamentos/area";
 import { mensagemErro } from "@/lib/erros";
@@ -235,7 +235,9 @@ function ProdutosPage() {
     },
   });
 
-  const semReceita = produtos.filter((p) => p.ativo && !comReceita.has(p.id));
+  /** Serviço é feito de tempo: sem material é o normal, e avisar disso escondia os produtos que faltam de verdade. */
+  const faltaReceita = (p: Produto) => p.ativo && p.tipo !== "servico" && !comReceita.has(p.id);
+  const semReceita = produtos.filter(faltaReceita);
 
   /**
    * Quais produtos têm receita apontando para material SEM custo cadastrado.
@@ -467,7 +469,7 @@ function ProdutosPage() {
   }
   function duplicar(p: Produto) {
     setForm({
-      sku: p.sku ? `${p.sku}-COPY` : "",
+      sku: skuDaCopia(p.sku, produtos.map((x) => x.sku)),
       familia: familiaDe.get(p.id) ?? "",
       nome: `${p.nome} (cópia)`,
       descricao: p.descricao ?? "",
@@ -485,6 +487,7 @@ function ProdutosPage() {
       imagem_url: p.imagem_url ?? "",
       imagem_url_aberta: "",
       ativo: true,
+      custo_aberto: String(p.custo_medio ?? 0),
       duplicado_de: p.id,
     });
     setOpen(true);
@@ -517,7 +520,7 @@ function ProdutosPage() {
             <div className="mt-2 flex items-start gap-2 rounded border border-[color:var(--bex-amber)]/40 bg-[color:var(--bex-amber)]/10 px-3 py-2 text-xs text-[color:var(--bex-amber)] max-w-xl">
               <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />
               <span>
-                <strong>{semReceita.length}</strong> de {produtos.filter((p) => p.ativo).length}{" "}
+                <strong>{semReceita.length}</strong> de {produtos.filter((p) => p.ativo && p.tipo !== "servico").length}{" "}
                 produtos ativos não têm receita de material. Sem ela a OS nasce sem material
                 previsto, o estoque não baixa e o custo real da OS fica zero — o resultado passa a
                 mostrar lucro que não existe.
@@ -697,7 +700,7 @@ function ProdutosPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Item</TableHead>
-                  <TableHead>Categoria</TableHead>
+                  <TableHead className="hidden 2xl:table-cell">Categoria</TableHead>
                   <TableHead className="text-center">Un</TableHead>
                   <TableHead>Pronto para a IA</TableHead>
                   {canSeeFinancials && (
@@ -731,7 +734,7 @@ function ProdutosPage() {
                           {p.sku && <span className="font-mono">{p.sku}</span>}
                           {p.tipo === "servico" && <Badge variant="outline" className="text-xs h-5">serviço</Badge>}
                           {precisaDeFoto(p) && <Badge variant="outline" className="h-6 border-[color:var(--bex-amber)] text-sm text-[color:var(--bex-amber)]" data-testid="marca-sem-foto-linha">Sem foto</Badge>}
-                          {p.ativo && !comReceita.has(p.id) && (
+                          {faltaReceita(p) && (
                             <Badge
                               variant="outline"
                               className="h-5 border-[color:var(--bex-amber)]/50 text-xs text-[color:var(--bex-amber)]"
@@ -739,7 +742,7 @@ function ProdutosPage() {
                               sem receita
                             </Badge>
                           )}
-                          {p.ativo && !comReceita.has(p.id) && (
+                          {faltaReceita(p) && (
                             <DicaIcone
                               texto="Sem receita de material: a OS deste produto nasce sem previsão, sem baixa de estoque e sem custo real."
                               rotulo="Sem receita"
@@ -763,22 +766,27 @@ function ProdutosPage() {
                         </div>
                         </div>
                       </TableCell>
-                      <TableCell className="text-sm">
+                      <TableCell className="hidden text-sm 2xl:table-cell">
                         {categoriaLabel(p.categoria)}
                       </TableCell>
                       <TableCell className="text-center text-sm text-muted-foreground">
-                        {p.unidade}
+                        {simboloDaUnidade(p.unidade)}
                       </TableCell>
                       <TableCell>
                         <NotaProntoParaIa nota={notaDe(p)} produtoId={p.id} calculando={linhasParaNota.isPending} />
                       </TableCell>
                       {canSeeFinancials && (
-                        <TableCell className="text-right font-mono text-sm">
-                          {formatBRL(Number(p.custo_medio))}
+                        <TableCell className="whitespace-nowrap text-right font-mono text-sm">
+                          {formatBRL(custosDeProducao?.get(p.id)?.custo ?? Number(p.custo_medio))}
+                          {(custosDeProducao?.get(p.id)?.custo ?? 0) - Number(p.custo_medio) > 0.005 && (
+                            <div className="font-sans text-xs text-muted-foreground">
+                              material {formatBRL(Number(p.custo_medio))}
+                            </div>
+                          )}
                         </TableCell>
                       )}
                       {canSeePrices && (
-                        <TableCell className="text-right font-mono">
+                        <TableCell className="whitespace-nowrap text-right font-mono">
                           {formatBRL(Number(p.preco_base))}
                         </TableCell>
                       )}
@@ -857,7 +865,7 @@ function ProdutosPage() {
                   {canSeePrices && (
                     <div className="flex justify-between items-end pt-2 border-t">
                       <div>
-                        <div className="text-xs text-muted-foreground">Preço / {p.unidade}</div>
+                        <div className="text-xs text-muted-foreground">Preço / {simboloDaUnidade(p.unidade)}</div>
                         <div className="font-mono font-semibold">
                           {formatBRL(Number(p.preco_base))}
                         </div>
@@ -902,8 +910,10 @@ function ProdutosPage() {
         form={form}
         setForm={setForm}
         canSeeFinancials={canSeeFinancials}
-        producao={form.id ? custosDeProducao?.get(form.id) : undefined}
-        custoVemDaFicha={!!form.id && comReceita.has(form.id) && !faltaCusto.has(form.id)}
+        producao={custosDeProducao?.get(form.id ?? form.duplicado_de ?? "")}
+        custoVemDaFicha={
+          comReceita.has(form.id ?? form.duplicado_de ?? "") && !faltaCusto.has(form.id ?? form.duplicado_de ?? "")
+        }
         familiasEmUso={[...familiaDe.values()]}
         onSubmit={() => upsert.mutate(form)}
         saving={upsert.isPending}
@@ -1320,7 +1330,7 @@ function ProdutoFormDialog({
                 <div>
                   <div className="text-xs text-muted-foreground">Markup</div>
                   <div className="font-mono font-semibold">
-                    {markup ? `${markup.toFixed(2)}x` : "—"}
+                    {markup ? `${markup.toFixed(2).replace(".", ",")}x` : "—"}
                   </div>
                 </div>
                 <div>

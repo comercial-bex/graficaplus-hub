@@ -396,9 +396,10 @@ export function custoDoMaterial(m: MaterialDoEstoque | null | undefined): number
 }
 
 /** Preço de balcão que cumpre a margem mínima sobre o custo; 0 sem custo ou margem fora de 0–99. */
-export function precoQueCumpreAMargem(custo: number, margemMinimaPct: number): number {
-  if (!(custo > 0) || !(margemMinimaPct >= 0) || margemMinimaPct >= 100) return 0;
-  return Math.ceil((custo / (1 - margemMinimaPct / 100)) * 100) / 100;
+export function precoQueCumpreAMargem(custo: number, margemMinimaPct: number, taxa = 0): number {
+  const sobra = 1 - margemMinimaPct / 100 - taxa;
+  if (!(custo > 0) || !(margemMinimaPct >= 0) || sobra <= 0.0001) return 0;
+  return Math.ceil((custo / sobra) * 100 - 1e-6) / 100;
 }
 
 /** SKU no padrão 3 letras-código ("LON-440"), sem repetir um que já existe. */

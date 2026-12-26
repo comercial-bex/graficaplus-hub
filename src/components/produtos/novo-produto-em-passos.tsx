@@ -26,6 +26,7 @@ import { AssistenteEmPassos } from "@/components/bex/assistente-em-passos";
 import { CartaoDeEscolha, GradeDeCartoes } from "@/components/orcamento/cartao-de-escolha";
 import { Carregando } from "@/components/bex/Carregando";
 import { useAuth } from "@/lib/auth-context";
+import { lerCustoDeProducao, margemDoItem } from "@/domain/orcamentos/margem-de-producao";
 import { mensagemErro } from "@/lib/erros";
 import { registrarUso } from "@/lib/uso-de-telas";
 import { fromFinancialView } from "@/lib/supabase-financial-views";
@@ -141,6 +142,42 @@ export function NovoProdutoEmPassos({
     [maquinas.data, r.tipo, r.variante],
   );
 
+  const { canSeeFinancials } = useAuth();
+  const custoDigitado = Number(r.custo.replace(",", ".")) || 0;
+  // O preço sugerido sai do custo de PRODUÇÃO, e não só do material: quem calcula é o banco, com a conta dos outros
+  // produtos. Sem a resposta dele não há sugestão, porque a do material é baixa demais.
+  const previsto = useQuery({
+    queryKey: ["custo-previsto", r.tipo?.tipo, r.unidade, r.maquinaId, r.material?.id, custoDigitado],
+    enabled: aberto && canSeeFinancials && passo >= 5 && !!r.unidade && (custoDigitado > 0 || !!r.material),
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await (supabase.rpc as any)("custo_de_producao_previsto", {
+        p_tipo: r.tipo?.tipo ?? "produto",
+        p_unidade: r.unidade,
+        p_maquina_id: r.maquinaId || null,
+        p_material_id: r.material?.id ?? null,
+        p_custo: custoDigitado,
+      });
+      if (error) throw error;
+      const custo = lerCustoDeProducao(data);
+      if (!custo) return null;
+      const d = data as { sem_tinta?: boolean; sem_tempo?: boolean };
+      return { ...custo, semTinta: d.sem_tinta === true, semTempo: d.sem_tempo === true };
+    },
+  });
+  const custoDaConta = previsto.data?.custo_producao ?? 0;
+  const taxaDaConta = previsto.data?.taxa ?? 0;
+  const piso = precoQueCumpreAMargem(custoDaConta, Number(r.margemMinima) || 0, taxaDaConta);
+
+  // Enquanto a pessoa não digita o preço, ele acompanha a sugestão.
+  const [precoDigitado, setPrecoDigitado] = useState(false);
+  useEffect(() => {
+    if (!precoDigitado && passo === 5) setR((x) => ({ ...x, preco: piso > 0 ? String(piso) : "" }));
+  }, [piso, precoDigitado, passo]);
+
+  // Avançar antes da resposta deixava o preço vazio, e o produto nascia valendo zero.
+  const calculandoPreco = passo === 5 && !precoDigitado && previsto.isFetching;
+
   function escolherTipo(t: TipoDeBase) {
     setR({ ...RESPOSTAS_VAZIAS, tipo: t, unidade: t.unidade });
     setPasso(2);
@@ -161,25 +198,24 @@ export function NovoProdutoEmPassos({
       custo: "",
       preco: "",
     });
+    setPrecoDigitado(false);
     setPasso(r.tipo.usaMaterial ? 3 : 4);
   }
 
   function escolherMaterial(m: MaterialDoEstoque | null) {
     const custo = custoDoMaterial(m);
-    const margem = Number(r.margemMinima) || 0;
+    setPrecoDigitado(false);
     setR({
       ...r,
       material: m,
       custo: custo > 0 ? String(custo) : "",
-      preco: custo > 0 ? String(precoQueCumpreAMargem(custo, margem)) : "",
+      preco: "",
     });
     setPasso(4);
   }
 
   function mudarCusto(custo: string) {
-    const c = Number(custo.replace(",", "."));
-    const sugerido = c > 0 ? precoQueCumpreAMargem(c, Number(r.margemMinima) || 0) : 0;
-    setR({ ...r, custo, preco: sugerido > 0 ? String(sugerido) : r.preco });
+    setR({ ...r, custo });
   }
 
   async function criar() {
@@ -214,10 +250,9 @@ export function NovoProdutoEmPassos({
     }
   }
 
-  const custoNum = Number(r.custo.replace(",", ".")) || 0;
+  const custoNum = custoDigitado;
   const precoNum = Number(r.preco.replace(",", ".")) || 0;
-  const margem = precoNum > 0 ? ((precoNum - custoNum) / precoNum) * 100 : null;
-  const piso = precoQueCumpreAMargem(custoNum, Number(r.margemMinima) || 0);
+  const margem = custoDaConta > 0 ? margemDoItem(precoNum, custoDaConta, taxaDaConta) : null;
 
   return (
     <AssistenteEmPassos
@@ -227,7 +262,9 @@ export function NovoProdutoEmPassos({
       passos={passos.map((n) => PASSOS_DO_PRODUTO[n - 1])}
       atual={passo}
       onIr={(n) => setPasso(n as NumeroDoPasso)}
-      pendencia={passo <= 2 ? null : pendencia}
+      pendencia={
+        passo <= 2 ? null : (pendencia ?? (calculandoPreco ? "Calculando o preço sugerido. Espere um instante." : null))
+      }
       semAvancar={passo <= 3}
       rotuloCriar="Criar produto"
       criando={criando}
@@ -385,11 +422,14 @@ export function NovoProdutoEmPassos({
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1.5">
-              <Label htmlFor="np-custo">Custo por {r.unidade === "m2" ? "m²" : r.unidade}</Label>
+              <Label htmlFor="np-custo">
+                {r.material ? "Material" : "Custo"} por {r.unidade === "m2" ? "m²" : r.unidade}
+              </Label>
               <Input
                 id="np-custo"
                 inputMode="decimal"
                 value={r.custo}
+                disabled={!!r.material && custoDoMaterial(r.material) > 0}
                 onChange={(e) => mudarCusto(e.target.value)}
               />
             </div>
@@ -408,13 +448,23 @@ export function NovoProdutoEmPassos({
                 id="np-preco"
                 inputMode="decimal"
                 value={r.preco}
-                onChange={(e) => setR({ ...r, preco: e.target.value })}
+                onChange={(e) => {
+                  setPrecoDigitado(true);
+                  setR({ ...r, preco: e.target.value });
+                }}
               />
             </div>
           </div>
-          {custoNum > 0 && (
-            <p className="text-sm text-muted-foreground">
-              Para cumprir a margem de {Number(r.margemMinima) || 0}% o preço mínimo é {brl(piso)}.{" "}
+          {previsto.isError && (
+            <p className="text-sm text-destructive">
+              Não deu para calcular o custo de produção agora. Digite o preço e confira a margem na pasta do produto.
+            </p>
+          )}
+          {custoDaConta > 0 && (
+            <p className="text-sm text-muted-foreground" data-testid="base-da-margem">
+              Produzir custa {brl(custoDaConta)}, com material, máquina, mão de obra, perdas e aluguel. Para cumprir a
+              margem de {Number(r.margemMinima) || 0}%, já com imposto e cartão, o preço mínimo é{" "}
+              {brl(piso)}.{" "}
               {piso > 0 && precoNum !== piso && (
                 <button
                   type="button"
@@ -426,6 +476,17 @@ export function NovoProdutoEmPassos({
               )}
             </p>
           )}
+          {(previsto.data?.semTinta || previsto.data?.semTempo) && (
+            <p className="flex items-center gap-2 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              {previsto.data.semTinta && previsto.data.semTempo
+                ? "Ainda faltam a tinta e o tempo de produção"
+                : previsto.data.semTinta
+                  ? "Ainda falta a tinta"
+                  : "Ainda falta o tempo de produção"}
+              . O custo sobe quando você completar a pasta do produto.
+            </p>
+          )}
           {margem !== null && (
             <p
               className={
@@ -433,7 +494,7 @@ export function NovoProdutoEmPassos({
               }
             >
               Margem do preço: {margem.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%
-              {margem < (Number(r.margemMinima) || 0) && " — abaixo do mínimo"}
+              {margem < (Number(r.margemMinima) || 0) && ", abaixo do mínimo"}
             </p>
           )}
           {custoNum <= 0 && (
