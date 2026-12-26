@@ -61,6 +61,7 @@ BEGIN
   RETURN NULL;
 END;
 $function$;
+REVOKE ALL ON FUNCTION public._wa_mensagem_liga_entidade() FROM PUBLIC, anon, authenticated;
 
 -- `whatsapp_registrar_mensagem` é longa e só muda num ponto: depois de achar a conversa, a OS encerrada (ou a de uma
 -- conversa da equipe) não passa para a mensagem nem para o arquivo. O remendo falha alto se o texto não for o esperado.
