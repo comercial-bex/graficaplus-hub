@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { diasPorEtapa, entradasESaidas, horasPorMaquina, osPorEtapa } from "../src/domain/painel/graficos";
+import { osQuePedemAtencao } from "../src/domain/os/atencao";
+import { contasDoMes, diasPorEtapa, entradasESaidas, horasPorMaquina, osPorEtapa, picos, vendidoPorDia } from "../src/domain/painel/graficos";
 import { ehTelaDeVidro } from "../src/lib/tela-vidro";
 
-/** Vidro claro no Painel, nas OS e no Quadro, e os gráficos que mentiam (28/12/2026). */
+/** Vidro fumê no Painel, nas OS e no Quadro, e os gráficos que mentiam (29/12/2026). */
 const CSS = readFileSync("src/styles.css", "utf8");
 const DASH = readFileSync("src/routes/_authenticated/dashboard.tsx", "utf8");
 
@@ -24,15 +25,21 @@ describe("vidro", () => {
     for (const t of ["/os/123", "/financeiro", "/whatsapp", "/"]) expect(ehTelaDeVidro(t), t).toBe(false);
   });
 
-  it("a letra lê bem no fundo e nas duas pontas do cabeçalho, nos dois temas", () => {
-    for (const nome of [".tela-vidro", ".dark .tela-vidro"]) {
-      const b = bloco(nome);
-      const fundo = b.match(/background-color: (#[0-9a-f]{6})/)![1];
-      expect(razao(cor(b, "foreground"), fundo)).toBeGreaterThanOrEqual(7);
-      expect(razao(cor(b, "muted-foreground"), fundo)).toBeGreaterThanOrEqual(4.5);
-      const pontas = b.match(/--vidro-titulo: linear-gradient\(100deg, (#[0-9a-f]{6}), (#[0-9a-f]{6})\)/)!;
-      for (const p of [pontas[1], pontas[2]]) expect(razao(cor(b, "vidro-titulo-letra"), p), p).toBeGreaterThanOrEqual(4.5);
-    }
+  it("o fumê vale nos dois temas: o <main> recebe dark junto", () => {
+    expect(readFileSync("src/routes/_authenticated/route.tsx", "utf8")).toContain('"dark tela-vidro"');
+    expect(CSS.indexOf("\n.tela-vidro {")).toBeGreaterThan(CSS.indexOf("\n.dark {"));
+  });
+
+  it("a letra lê bem no vidro e no cartão cheio, mesmo com foto clara atrás", () => {
+    const b = bloco(".tela-vidro");
+    // Pior caso: branco puro da foto atrás do fumê (72%), já desfocado.
+    const [r, g, bl, a] = b.match(/--card: rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/)!.slice(1).map(Number);
+    const hex = (n: number) => Math.round(n).toString(16).padStart(2, "0");
+    const pior = `#${[r, g, bl].map((c) => hex(c * a + 255 * (1 - a))).join("")}`;
+    expect(razao(cor(b, "foreground"), pior)).toBeGreaterThanOrEqual(4.5);
+    for (const n of ["foreground", "muted-foreground", "status-cyan", "status-amber", "status-positive", "destructive"]) expect(razao(cor(b, n), "#14171f"), n).toBeGreaterThanOrEqual(7);
+    for (const p of b.match(/--vidro-cheio: ([^;]+);/)![1].match(/#[0-9a-f]{6}/g)!) expect(razao("#ffffff", p), p).toBeGreaterThanOrEqual(4.5);
+    expect(razao(cor(b, "primary-foreground"), cor(b, "primary"))).toBeGreaterThanOrEqual(4.5);
   });
 
   it("quem pede menos transparência recebe cartão sólido", () => {
@@ -68,6 +75,34 @@ describe("gráficos do Painel", () => {
     expect(
       entradasESaidas([l("2026-12-01", "entrada", 100), l("2026-12-31", "entrada", -30), l("2026-11-30", "saida", 40), l("2026-12-02", "saida", 9, false), l("2026-01-01", "entrada", 7)], [{ chave: "2026-11", rotulo: "nov" }, { chave: "2026-12", rotulo: "dez" }]),
     ).toEqual([{ mes: "nov", entradas: 0, saidas: 40 }, { mes: "dez", entradas: 70, saidas: 0 }]);
+  });
+
+  it("faturamento por dia: dia de Macapá, sem cancelada, sem outro mês", () => {
+    const o = (created_at: string, valor_total: number, status = "entrada") => ({ created_at, valor_total, status });
+    // 02:00 UTC do dia 3 ainda é dia 2 em Macapá.
+    const r = vendidoPorDia([o("2026-12-03T02:00:00Z", 100), o("2026-12-03T15:00:00Z", 300), o("2026-12-03T15:00:00Z", 999, "cancelado"), o("2026-11-30T15:00:00Z", 50)], "2026-12-04");
+    expect(r.dias.map((d) => d.valor)).toEqual([0, 100, 300, 0]);
+    expect([r.total, r.quantas, r.media, r.maior?.rotulo]).toEqual([400, 2, 200, "03/12"]);
+  });
+
+  it("só os picos separados levam o valor escrito", () => {
+    const dias = [1, 9, 1, 8, 1, 1, 7, 0].map((valor, i) => ({ data: "", rotulo: String(i), valor }));
+    expect(picos(dias)).toEqual([1, 6]);
+    expect(picos([{ data: "", rotulo: "a", valor: 0 }])).toEqual([]);
+  });
+
+  it("contas do mês separa paga, vencida, de hoje e a vencer, no dia do vencimento", () => {
+    const c = (dia: string, valor: number, realizado: boolean, tipo = "saida") => ({ data: `2026-12-${dia}`, tipo, valor, realizado });
+    const r = contasDoMes([c("01", 10, true), c("02", 20, false), c("04", 30, false), c("31", 40, false), c("30", 5, true), c("04", 99, true, "entrada")], "2026-12-04");
+    expect([r.pago, r.vencido, r.deHoje, r.aVencer, r.dias.length]).toEqual([15, 20, 30, 70, 31]);
+    expect(r.dias.filter((d) => d.folga).slice(0, 2).map((d) => d.rotulo)).toEqual(["05/12", "06/12"]);
+  });
+
+  it("OS que pedem atenção: só as abertas, e a sem prazo fica à parte", () => {
+    const o = (prazo_entrega: string | null, status = "entrada") => ({ prazo_entrega, status });
+    expect(
+      osQuePedemAtencao([o("2026-12-01"), o("2026-12-01", "faturado"), o("2026-12-04"), o("2026-12-05"), o("2026-12-09"), o(null)], new Date(2026, 11, 4, 9)),
+    ).toEqual({ atrasadas: 1, hoje: 1, amanha: 1, semPrazo: 1, total: 3 });
   });
 
   it("o painel não volta a inventar hora nem a usar rosca", () => {

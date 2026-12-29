@@ -176,7 +176,7 @@ function AuthenticatedLayout() {
           <main
             className={cn(
               "flex-1 bg-background",
-              canAccessRoute && ehTelaDeVidro(pathname) && "tela-vidro",
+              canAccessRoute && ehTelaDeVidro(pathname) && "dark tela-vidro",
               // `relative`: o texto `sr-only` (position: absolute) de dentro de uma
               // lista que rola, sem um pai posicionado, tem a janela como bloco de
               // referência e fazia a PÁGINA rolar (medido no laboratório em

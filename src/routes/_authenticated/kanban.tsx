@@ -5,6 +5,7 @@ import {
   QUEM_FAZ_A_ETAPA,
   ROTULO_ETAPA,
   etapaDe,
+  osEstaAberta,
   itensDaRecusa,
   rotuloDe,
   statusPadraoDaEtapa,
@@ -13,6 +14,8 @@ import {
 } from "@/domain/os/etapas";
 import { osAtrasada, paradaHa } from "@/domain/os/prazo";
 import { totalDaEtapa } from "@/domain/os/total-da-etapa";
+import { osQuePedemAtencao } from "@/domain/os/atencao";
+import { Numero } from "@/components/painel/pecas-do-painel";
 import { brl } from "@/components/precos/tipos";
 import {
   fraseDoAviso,
@@ -470,6 +473,10 @@ function KanbanPage() {
     [os],
   );
 
+  // O resumo conta o quadro inteiro, sem os filtros: é a situação da gráfica, não a da busca.
+  const abertas = (os as any[]).filter((o) => osEstaAberta(o.status));
+  const atencao = osQuePedemAtencao(os as any[]);
+
   // Pausadas não ocupam coluna: não são estágio da produção, são exceção. Ficam
   // numa faixa própria, embaixo, onde não atrapalham a leitura do fluxo.
   const noQuadro = filtered.filter((o: any) => etapaDe(o.status) !== "fora_do_fluxo");
@@ -666,11 +673,26 @@ function KanbanPage() {
         />
       )}
 
+      {/* O destaque do quadro: o que está aberto e o que o prazo já cobra. */}
+      {!carregandoOs && !osFalhou && (
+        <section aria-label="Resumo do quadro" className="cartao-cheio grid grid-cols-2 gap-4 p-5 lg:grid-cols-4 md:p-6">
+          <Numero grande rotulo="OS em aberto" valor={abertas.length} apoio="no quadro e pausadas" />
+          <Numero
+            grande
+            rotulo={canSeePrices ? "Valor em aberto" : "Vencem amanhã"}
+            valor={canSeePrices ? `R$ ${Math.round(totalDaEtapa(abertas)).toLocaleString("pt-BR")}` : atencao.amanha}
+            apoio={canSeePrices ? "soma das OS abertas" : "para adiantar hoje"}
+          />
+          <Numero grande rotulo="Vencem hoje" valor={atencao.hoje} apoio={`${atencao.amanha} amanhã`} />
+          <Numero grande rotulo="Atrasadas" valor={atencao.atrasadas} apoio={atencao.semPrazo > 0 ? `${atencao.semPrazo} sem prazo marcado` : "todas têm prazo marcado"} />
+        </section>
+      )}
+
       {/* No celular a barra tinha 4–5 linhas antes do quadro: o quadro
           começava abaixo da dobra. Agora: busca em linha cheia, e embaixo
           "Filtros" (os três Selects num Popover) + "Atrasadas". No desktop
           os Selects continuam na barra, como antes. */}
-      <div className="rounded-xl border border-border bg-card/60 p-3">
+      <div className="vidro border border-border p-3">
         <div className="flex flex-wrap items-center gap-2">
           {/* Sem flex-1 abaixo de sm: `flex: 1` zera a base e o campo encolhia
               para ~80px dividindo a linha com os dois botões. Em linha cheia
@@ -800,7 +822,7 @@ function KanbanPage() {
         </div>
 
         {foraDoFluxo.length > 0 && (
-          <section className="mt-4 rounded-xl border border-dashed border-border bg-muted/20 p-3">
+          <section className="vidro mt-4 border border-border p-3">
             <h2 className="mb-2 flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">
               <Pause className="h-3 w-3" />
               Fora do fluxo · {foraDoFluxo.length}
@@ -943,21 +965,19 @@ function Coluna({
   const totalDaColuna = canSeePrices ? totalDaEtapa(itens) : 0;
 
   return (
-    <div ref={containerRef} className={`flex min-w-[85vw] snap-start flex-col ${
-        itens.length > 0 ? "md:min-w-[180px] md:flex-1" : "md:min-w-[130px] md:flex-[0.6]"
+    <div ref={containerRef} className={`coluna-do-quadro vidro flex min-w-[85vw] snap-start flex-col overflow-hidden border ${
+        itens.length > 0 ? "md:min-w-[180px] md:flex-1" : "md:min-w-[160px] md:flex-[0.6]"
       }`}>
-      <div className="mb-2 px-1">
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 className="min-w-0 break-words font-mono text-xs uppercase leading-tight tracking-[0.12em] text-foreground/80 md:text-xs">
-            {ROTULO_ETAPA[etapa]}
-          </h3>
-          <span className="shrink-0 rounded border border-border px-1.5 py-0.5 font-mono text-xs text-muted-foreground md:text-xs">
-            {itens.length.toString().padStart(2, "0")}
-          </span>
+      <div className="cabecalho-da-coluna px-3 py-3 md:min-h-[5.25rem]">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="min-w-0 break-words text-sm font-bold leading-tight md:text-xs">{ROTULO_ETAPA[etapa]}</h3>
+          <span className="contagem shrink-0 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums">{itens.length}</span>
         </div>
         {totalDaColuna > 0 && (
-          <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">{brl(totalDaColuna)}</p>
+          <p className="mt-1 text-sm font-semibold tabular-nums">{brl(totalDaColuna)}</p>
         )}
+      </div>
+      <div className="px-3 pb-2 pt-2.5">
         {/* Descrição e legenda só no desktop: no celular custam altura na
             primeira dobra e o chip de etapa já situa o impressor. */}
         <p className="mt-0.5 hidden line-clamp-2 text-xs leading-snug text-muted-foreground md:block">
@@ -993,10 +1013,10 @@ function Coluna({
       </div>
       <div
         ref={setNodeRef}
-        className={`min-h-[240px] flex-1 space-y-2 rounded-lg border p-2 transition-colors ${
+        className={`min-h-[240px] flex-1 space-y-2 border-t p-2 transition-colors ${
           isOver
             ? "border-[color:var(--bex-cyan)]/40 bg-[color:var(--bex-cyan)]/5"
-            : "border-border/50 bg-muted/30"
+            : "border-border/50"
         }`}
       >
         {visiveis.map((o) => (

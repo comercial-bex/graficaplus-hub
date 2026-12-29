@@ -5,6 +5,7 @@
  * "Horas por máquina" era zero escrito no código, e "OS por status" mostrava o valor
  * interno do banco. Aqui cada número sai do registro de verdade.
  */
+import { hojeBr } from "@/lib/hoje-br";
 import { ETAPAS_QUADRO, ROTULO_ETAPA, etapaDe, osEstaAberta, type Etapa } from "@/domain/os/etapas";
 
 const HORA = 3_600_000;
@@ -86,4 +87,83 @@ export function entradasESaidas(linhas: readonly LinhaDoFluxo[], meses: readonly
     else if (l.tipo === "saida") mes.saidas += Number(l.valor ?? 0);
   }
   return [...total.values()];
+}
+
+export type ValorDoDia = { data: string; rotulo: string; valor: number };
+
+/** Os dias de um mês ("AAAA-MM"), do dia 1 até `ate` (inclusive) ou até o fim. */
+export function diasDoMes(mes: string, ate?: string): string[] {
+  const [a, m] = mes.split("-").map(Number);
+  const total = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  return Array.from({ length: total }, (_, i) => `${mes}-${String(i + 1).padStart(2, "0")}`).filter((d) => !ate || d <= ate);
+}
+
+const diaMes = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}`;
+
+/**
+ * O valor das OS vendidas em cada dia do mês de `hoje` ("AAAA-MM-DD"), até hoje. OS cancelada
+ * não é venda. O dia é o de Macapá, não o do aparelho de quem olha.
+ */
+export function vendidoPorDia(
+  os: readonly { status: string | null; created_at: string | null; valor_total?: number | string | null }[],
+  hoje: string,
+): { dias: ValorDoDia[]; total: number; quantas: number; media: number; maior: ValorDoDia | null } {
+  const dias = diasDoMes(hoje.slice(0, 7), hoje).map((data) => ({ data, rotulo: diaMes(data), valor: 0 }));
+  const porData = new Map(dias.map((d) => [d.data, d]));
+  let quantas = 0;
+  for (const o of os) {
+    const dia = o.created_at && o.status !== "cancelado" ? porData.get(hojeBr(o.created_at)) : undefined;
+    if (!dia) continue;
+    dia.valor += Number(o.valor_total ?? 0);
+    quantas += 1;
+  }
+  const comVenda = dias.filter((d) => d.valor > 0);
+  const total = comVenda.reduce((s, d) => s + d.valor, 0);
+  return {
+    dias,
+    total,
+    quantas,
+    media: comVenda.length ? total / comVenda.length : 0,
+    maior: comVenda.reduce<ValorDoDia | null>((m, d) => (!m || d.valor > m.valor ? d : m), null),
+  };
+}
+
+/** Quais dias levam o valor escrito: até `max` picos, longe um do outro para a letra não encostar. */
+export function picos(dias: readonly ValorDoDia[], max = 5, distancia = 3): number[] {
+  return dias
+    .map((d, i) => ({ i, v: d.valor }))
+    .filter(({ i, v }) => v > 0 && v >= (dias[i - 1]?.valor ?? 0) && v >= (dias[i + 1]?.valor ?? 0))
+    .sort((a, b) => b.v - a.v)
+    .reduce<number[]>((fica, { i }) => (fica.length < max && fica.every((x) => Math.abs(x - i) >= distancia) ? [...fica, i] : fica), [])
+    .sort((a, b) => a - b);
+}
+
+export type ContasDoDia = { data: string; rotulo: string; pagas: number; abertas: number; folga: boolean };
+
+/** As contas a pagar do mês de `hoje`, cada uma no dia em que vence, separando o que já foi pago. */
+export function contasDoMes(linhas: readonly LinhaDoFluxo[], hoje: string) {
+  const dias: ContasDoDia[] = diasDoMes(hoje.slice(0, 7)).map((data) => ({
+    data,
+    rotulo: diaMes(data),
+    pagas: 0,
+    abertas: 0,
+    folga: [0, 6].includes(new Date(`${data}T12:00:00Z`).getUTCDay()),
+  }));
+  const porData = new Map(dias.map((d) => [d.data, d]));
+  const r = { pago: 0, vencido: 0, deHoje: 0, aVencer: 0 };
+  for (const l of linhas) {
+    const dia = l.tipo === "saida" ? porData.get(String(l.data ?? "").slice(0, 10)) : undefined;
+    if (!dia) continue;
+    const valor = Number(l.valor ?? 0);
+    if (l.realizado) {
+      dia.pagas += valor;
+      r.pago += valor;
+      continue;
+    }
+    dia.abertas += valor;
+    if (dia.data < hoje) r.vencido += valor;
+    else r.aVencer += valor;
+    if (dia.data === hoje) r.deHoje += valor;
+  }
+  return { dias, ...r };
 }

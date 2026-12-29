@@ -222,7 +222,7 @@ export function MetaDoMes({ className }: { className?: string }) {
   const fatiaFalta = temMeta ? Math.max(100 - fatiaRecebido - fatiaVendido, 0) : 0;
 
   return (
-    <Card className={cn("border-l-4 border-l-[color:var(--bex-cyan)]", className)}>
+    <Card className={cn("meta-do-mes", className)}>
       <CardHeader className="gap-2 pb-3">
         {/* No celular o link desce: lado a lado em 375px o título quebrava. */}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">

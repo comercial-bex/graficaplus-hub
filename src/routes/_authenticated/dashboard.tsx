@@ -40,6 +40,9 @@ import { MinhasComissoes } from "@/components/painel/MinhasComissoes";
 import { MinhaMeta } from "@/components/metas/minha-meta";
 import { PainelProducao } from "@/components/painel/PainelProducao";
 import { MetaDoMes } from "@/components/painel/MetaDoMes";
+import { FaturamentoDoMes } from "@/components/painel/FaturamentoDoMes";
+import { ContasDoMes, SaldoDoMes } from "@/components/painel/ContasDoMes";
+import { Linha, Ranking } from "@/components/painel/pecas-do-painel";
 import { JanelasDeVencimento } from "@/components/painel/JanelasDeVencimento";
 import { MetasDaEquipe } from "@/components/painel/MetasDaEquipe";
 import { PrecoDoCatalogo } from "@/components/painel/PrecoDoCatalogo";
@@ -63,6 +66,8 @@ import {
 import { Carregando } from "@/components/bex/Carregando";
 import { percentual } from "@/lib/percentual";
 import {
+  contasDoMes,
+  diasDoMes,
   diasPorEtapa,
   entradasESaidas,
   horasPorMaquina,
@@ -140,6 +145,16 @@ function BexCard({ title, nota, children }: { title: string; nota?: string; chil
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
+  );
+}
+
+/** Um assunto por vidro: vários números juntos, com o título em cima. */
+function GrupoDeIndicadores({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <section aria-label={titulo} className="grupo-de-indicadores vidro border p-5 md:p-6">
+      <h2 className="mb-4 text-base font-bold text-foreground">{titulo}</h2>
+      {children}
+    </section>
   );
 }
 
@@ -489,7 +504,8 @@ function PainelCompleto({
           .select("data, tipo, valor, realizado")
           .eq("realizado", true)
           .gte("data", `${meses[0].chave}-01`)
-          .lte("data", today)
+          // Até o fim do mês: a conta paga adiantada fica na data do vencimento e já saiu do caixa.
+          .lte("data", diasDoMes(today.slice(0, 7)).at(-1)!)
           .order("data")
           .order("origem")
           .order("valor")
@@ -499,6 +515,32 @@ function PainelCompleto({
       return entradasESaidas(linhas, meses);
     },
   });
+
+  // Todas as contas a pagar do mês, pagas ou não, cada uma no dia em que vence.
+  const contas = useQuery({
+    queryKey: ["dash-contas-do-mes", today],
+    enabled: canSeeFinancials,
+    refetchInterval: 120_000,
+    queryFn: async () => {
+      const dias = diasDoMes(today.slice(0, 7));
+      return contasDoMes(
+        await lerTudo<LinhaDoFluxo>((de, ate) =>
+          supabase
+            .from("vw_fluxo_caixa")
+            .select("data, tipo, valor, realizado")
+            .eq("origem", "conta_pagar")
+            .gte("data", dias[0])
+            .lte("data", dias.at(-1)!)
+            .order("data")
+            .order("valor")
+            .order("os_id")
+            .range(de, ate),
+        ),
+        today,
+      );
+    },
+  });
+  const caixaDoMes = fluxo.data?.at(-1);
 
   const os = dashboardData?.os ?? [];
   const custos = dashboardData?.custos ?? [];
@@ -519,7 +561,8 @@ function PainelCompleto({
   const osDoMes = (ano: number, mesIndice: number) =>
     os.filter((o: any) => {
       const d = new Date(o.created_at);
-      return d.getFullYear() === ano && d.getMonth() === mesIndice;
+      // Cancelada não é venda: contava no faturamento do mês em que foi criada.
+      return o.status !== "cancelado" && d.getFullYear() === ano && d.getMonth() === mesIndice;
     });
   const faturamentoMensal = janelaMeses.map(({ ano, mesIndice, rotulo }) => ({
     mes: rotulo,
@@ -602,7 +645,7 @@ function PainelCompleto({
   const wppNaoLidas = conversas.reduce((s: number, c: any) => s + Number(c.nao_lidas ?? 0), 0);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       {/* Sem chips "Live"/"v4.2" nem "telemetria": o balcão e a oficina não
           leem isso, e o painel não é um monitor de servidor. */}
       <SectionHeader
@@ -629,6 +672,79 @@ function PainelCompleto({
         </nav>
       )}
 
+      {/* O destaque: o faturamento do mês, dia por dia. Quem não vê preço não recebe o cartão. */}
+      <div className={canSeePrices ? "grid gap-4 xl:grid-cols-[minmax(0,2.6fr)_minmax(0,1fr)]" : "grid gap-4"}>
+        {canSeePrices && (
+          <FaturamentoDoMes
+            os={os as any[]}
+            hoje={today}
+            lucro={canSeeFinancials ? lucroPrevistoRealMensal.at(-1) : undefined}
+          />
+        )}
+        <div className={canSeePrices ? "grid gap-4 md:grid-cols-2 xl:grid-cols-1" : "grid gap-4"}>
+          {canSeeFinancials && caixa.data && (
+            <BexCard title="A receber em atraso">
+              <p className="whitespace-nowrap text-3xl font-bold tabular-nums tracking-tight">{brlInteiro(caixa.data.atrasado)}</p>
+              <p className="mb-4 text-sm text-muted-foreground">
+                {caixa.data.em_aberto > 0
+                  ? `${percentual((100 * caixa.data.atrasado) / caixa.data.em_aberto)} de tudo o que há para receber`
+                  : "nada em aberto para receber"}
+              </p>
+              {caixa.data.em_aberto > 0 && (
+                <div aria-hidden="true" className="mb-2 flex h-9 gap-1">
+                  {caixa.data.atrasado > 0 && (
+                    <span className="min-w-2 rounded-lg bg-[color:var(--chart-1)]" style={{ flex: caixa.data.atrasado }} />
+                  )}
+                  {caixa.data.em_aberto > caixa.data.atrasado && (
+                    <span className="min-w-2 rounded-lg bg-[color:var(--chart-2)]" style={{ flex: caixa.data.em_aberto - caixa.data.atrasado }} />
+                  )}
+                </div>
+              )}
+              <Linha cor="var(--chart-1)" nome="Em atraso" valor={brlInteiro(caixa.data.atrasado)} />
+              <Linha cor="var(--chart-2)" nome="Ainda no prazo" valor={brlInteiro(caixa.data.em_aberto - caixa.data.atrasado)} />
+            </BexCard>
+          )}
+          <BexCard title="Retrabalho e perdas">
+            {(() => {
+              const nOcorrenciasRetrabalho = (dashboardData?.ocorrencias ?? []).filter((o: any) => o.retrabalho).length;
+              const nOsRetrabalho = os.filter((o: any) => o.status === "retrabalho").length;
+              const nPerdas = perdas.data?.n ?? 0;
+              const semNada = nOcorrenciasRetrabalho === 0 && nOsRetrabalho === 0 && nPerdas === 0;
+              return (
+                <>
+                  <Linha nome="Retrabalhos lançados" valor={nOcorrenciasRetrabalho} />
+                  <Linha nome="OS em retrabalho" valor={nOsRetrabalho} />
+                  <Linha
+                    nome="Perdas de material"
+                    valor={canSeeFinancials && perdas.data && nPerdas > 0 ? `${nPerdas} · ${brlInteiro(perdas.data.custo)}` : nPerdas}
+                  />
+                  {retrabalhoPorSetor.length > 0 && (
+                    <ResponsiveContainer width="100%" height={160}>
+                      <BarChart data={retrabalhoPorSetor}>
+                        {grade}
+                        <XAxis dataKey="setor" {...eixo} />
+                        <YAxis {...eixo} width={32} allowDecimals={false} />
+                        <Tooltip {...chartTooltipStyle} />
+                        <Bar dataKey="qtd" name="Retrabalhos" fill="var(--chart-1)" maxBarSize={32} radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                  {semNada ? (
+                    // Zero honesto: o sistema não tem nenhuma ocorrência lançada, então
+                    // "sem retrabalho" (em verde) era afirmar o que ninguém registrou.
+                    <p className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs leading-relaxed">
+                      Nada registrado: retrabalho e perda só aparecem aqui quando alguém lança. Refez uma peça? Lance em{" "}
+                      <Link to="/ocorrencias" className="font-semibold underline underline-offset-2">Ocorrências</Link>. Perdeu material? Registre em{" "}
+                      <Link to="/perdas" className="font-semibold underline underline-offset-2">Perdas</Link>.
+                    </p>
+                  ) : null}
+                </>
+              );
+            })()}
+          </BexCard>
+        </div>
+      </div>
+
       {/* Primeira coisa que quem responde pelo dinheiro tem de ver: falta
           quanto para pagar as contas do mês. No desktop fica logo abaixo do
           título; no celular os atalhos de ação continuam em cima, porque quem
@@ -637,6 +753,15 @@ function PainelCompleto({
 
       {/* Quanto entra e quanto sai: hoje, amanhã, 7 e 30 dias (Onda 4, 31/10/2026). */}
       {canSeeFinancials && <JanelasDeVencimento />}
+
+      {canSeeFinancials && (
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,2.6fr)_minmax(0,1fr)]">
+          <ContasDoMes contas={contas.data} hoje={today} erro={contas.error ? mensagemErro(contas.error) : undefined} />
+          {caixaDoMes && contas.data && (
+            <SaldoDoMes entrou={caixaDoMes.entradas} saiu={caixaDoMes.saidas} contas={contas.data} />
+          )}
+        </div>
+      )}
 
       {/* A meta de CADA vendedor, lado a lado (27/10/2026): só existia dentro de Financeiro. */}
       {canSeeFinancials && <MetasDaEquipe />}
@@ -693,13 +818,8 @@ function PainelCompleto({
       )}
 
       {/* KPIs operacionais */}
-      <section className="space-y-3">
-        <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.25em] text-muted-foreground">
-          <span className="h-px flex-1 bg-border" />
-          <span>Operação</span>
-          <span className="h-px flex-1 bg-border" />
-        </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <GrupoDeIndicadores titulo="Operação">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-6 lg:grid-cols-4">
           <KpiCard label="Clientes ativos" value={clientes.data ?? "—"} icon={Users} tone="cyan" />
           <KpiCard label="Orçamentos abertos" value={orcamentos.data ?? "—"} icon={FileText} tone="cyan" />
           <KpiCard label="OS em andamento" value={osAbertas.data ?? "—"} icon={ClipboardList} tone="lime" />
@@ -710,8 +830,6 @@ function PainelCompleto({
             tone={Number(osAtrasadas.data ?? 0) > 0 ? "magenta" : "muted"}
             hint={osAtrasadas.data ? "requer atenção imediata" : "no prazo"}
           />
-        </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {/* Estes dois vinham escritos no código ("3/5" e "3") desde sempre e
               não mudavam com o banco. Número inventado em painel é pior que
               número ausente: ninguém confere, e ele contamina a leitura do
@@ -738,21 +856,16 @@ function PainelCompleto({
           />
           <KpiCard label="WhatsApp não lidas" value={wppNaoLidas} icon={MessageCircle} tone="lime" />
         </div>
-      </section>
+      </GrupoDeIndicadores>
 
       {canSeeFinancials && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.25em] text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            <span>Caixa · dinheiro que entrou</span>
-            <span className="h-px flex-1 bg-border" />
-          </div>
+        <GrupoDeIndicadores titulo="Caixa, dinheiro que entrou">
           {caixa.error ? (
             <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
               Não consegui ler o caixa agora: {mensagemErro(caixa.error)}
             </p>
           ) : (
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-5 gap-y-6 lg:grid-cols-4">
               <KpiCard
                 label="Recebido hoje"
                 value={caixa.data ? brlInteiro(caixa.data.recebido_hoje) : "—"}
@@ -800,18 +913,13 @@ function PainelCompleto({
               />
             </div>
           )}
-        </section>
+        </GrupoDeIndicadores>
       )}
 
       {/* KPIs financeiros — conectados às vw_dashboard_* */}
       {canSeeFinancials && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.25em] text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            <span>Financeiro · views oficiais</span>
-            <span className="h-px flex-1 bg-border" />
-          </div>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <GrupoDeIndicadores titulo="Financeiro, desde o início">
+          <div className="grid grid-cols-2 gap-x-5 gap-y-6 lg:grid-cols-4">
             <KpiCard
               label="Faturamento"
               value={dashViews?.financeiro?.faturamento != null ? `R$ ${Number(dashViews.financeiro.faturamento).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}` : "—"}
@@ -851,19 +959,14 @@ function PainelCompleto({
               hint={dashViews?.financeiro?.custo == null ? "nenhum custo lançado ainda" : "só o que foi lançado"}
             />
           </div>
-        </section>
+        </GrupoDeIndicadores>
       )}
 
       {/* KPIs 3D + prazos + qualidade */}
-      <section className="space-y-3">
-        <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.25em] text-muted-foreground">
-          <span className="h-px flex-1 bg-border" />
-          <span>Impressão 3D · Prazos · Qualidade</span>
-          <span className="h-px flex-1 bg-border" />
-        </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <GrupoDeIndicadores titulo="Impressão 3D, prazos e qualidade">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-6 lg:grid-cols-4">
           <KpiCard
-            label="Jobs 3D"
+            label="Impressões 3D"
             value={dashViews?.impressao3d?.jobs ?? 0}
             icon={Factory}
             tone="cyan"
@@ -877,11 +980,11 @@ function PainelCompleto({
             hint={dashViews?.impressao3d?.gramas_consumidas != null ? `${Number(dashViews.impressao3d.gramas_consumidas).toFixed(0)}g consumidos` : "—"}
           />
           <KpiCard
-            label="OS atrasadas (view)"
+            label="OS com prazo vencido"
             value={dashViews?.prazos?.atrasadas ?? 0}
             icon={AlertTriangle}
             tone={(dashViews?.prazos?.atrasadas ?? 0) > 0 ? "magenta" : "lime"}
-            hint="vw_dashboard_prazos"
+            hint="prazo de entrega já passou"
           />
           <KpiCard
             label="Inspeções aprovadas"
@@ -896,7 +999,7 @@ function PainelCompleto({
             hint="qualidade"
           />
         </div>
-      </section>
+      </GrupoDeIndicadores>
 
 
       {/* Charts row 1 — dinheiro. Faturamento é preço de venda (canSeePrices);
@@ -1006,9 +1109,14 @@ function PainelCompleto({
           )}
         </BexCard>
         <BexCard title="Produtos mais vendidos" nota={canSeePrices ? "Valor vendido em cada produto" : "Quantidade vendida"}>
-          <BarrasComValor
-            dados={produtosMaisVendidos.map((p) => ({ nome: p.produto, valor: canSeePrices ? p.valor : p.qtd }))}
-            formatar={(n) => (canSeePrices ? brlInteiro(n) : n.toLocaleString("pt-BR", { maximumFractionDigits: 1 }))}
+          <Ranking
+            coluna="Produto"
+            colunaQtd={canSeePrices ? "Quantidade" : undefined}
+            colunaValor={canSeePrices ? "Vendido" : "Quantidade"}
+            linhas={produtosMaisVendidos.slice(0, 6).map((p) => {
+              const qtd = p.qtd.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+              return { nome: p.produto, qtd, valor: canSeePrices ? brlInteiro(p.valor) : qtd };
+            })}
             vazio="Nenhum item vendido ainda."
           />
         </BexCard>
@@ -1016,9 +1124,10 @@ function PainelCompleto({
           {usoDasMaquinas.error ? (
             <p role="alert" className="text-sm text-destructive">Não consegui ler os apontamentos agora: {mensagemErro(usoDasMaquinas.error)}</p>
           ) : usoDasMaquinas.data ? (
-            <BarrasComValor
-              dados={horasDasMaquinas.map((m) => ({ nome: m.maquina, valor: m.horas }))}
-              formatar={(n) => `${n.toLocaleString("pt-BR")} h`}
+            <Ranking
+              coluna="Máquina"
+              colunaValor="Horas"
+              linhas={horasDasMaquinas.map((m) => ({ nome: m.maquina, valor: `${m.horas.toLocaleString("pt-BR")} h` }))}
               vazio="Ninguém apontou hora de máquina nesse período. O gráfico aparece quando a equipe iniciar e encerrar o trabalho na OS."
             />
           ) : (
@@ -1027,57 +1136,7 @@ function PainelCompleto({
         </BexCard>
       </div>
 
-      {/* Row 4 */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <BexCard title="Retrabalho e perdas">
-          {(() => {
-            const nOcorrenciasRetrabalho = (dashboardData?.ocorrencias ?? []).filter((o: any) => o.retrabalho).length;
-            const nOsRetrabalho = os.filter((o: any) => o.status === "retrabalho").length;
-            const nPerdas = perdas.data?.n ?? 0;
-            const semNada = nOcorrenciasRetrabalho === 0 && nOsRetrabalho === 0 && nPerdas === 0;
-            return (
-              <>
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-md border border-border bg-muted/40 p-2">
-                    <div className="font-mono text-xl font-bold tabular-nums">{nOcorrenciasRetrabalho}</div>
-                    <div className="text-xs uppercase tracking-wider text-muted-foreground">retrabalhos</div>
-                  </div>
-                  <div className="rounded-md border border-border bg-muted/40 p-2">
-                    <div className="font-mono text-xl font-bold tabular-nums">{nOsRetrabalho}</div>
-                    <div className="text-xs uppercase tracking-wider text-muted-foreground">OS em retrabalho</div>
-                  </div>
-                  <div className="rounded-md border border-border bg-muted/40 p-2">
-                    <div className="font-mono text-xl font-bold tabular-nums">{nPerdas}</div>
-                    <div className="text-xs uppercase tracking-wider text-muted-foreground">
-                      perdas{canSeeFinancials && perdas.data ? ` · R$ ${perdas.data.custo.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}` : ""}
-                    </div>
-                  </div>
-                </div>
-                {retrabalhoPorSetor.length > 0 && (
-                  <ResponsiveContainer width="100%" height={160}>
-                    <BarChart data={retrabalhoPorSetor}>
-                      {grade}
-                      <XAxis dataKey="setor" {...eixo} />
-                      <YAxis {...eixo} width={32} allowDecimals={false} />
-                      <Tooltip {...chartTooltipStyle} />
-                      <Bar dataKey="qtd" name="Retrabalhos" fill="var(--chart-1)" maxBarSize={32} radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                )}
-                {semNada ? (
-                  // Zero honesto: o sistema não tem nenhuma ocorrência lançada, então
-                  // "sem retrabalho" (em verde) era afirmar o que ninguém registrou.
-                  <p className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs leading-relaxed">
-                    Nada registrado: retrabalho e perda só aparecem aqui quando alguém lança. Refez uma peça? Lance em{" "}
-                    <Link to="/ocorrencias" className="font-semibold underline underline-offset-2">Ocorrências</Link>. Perdeu material? Registre em{" "}
-                    <Link to="/perdas" className="font-semibold underline underline-offset-2">Perdas</Link>.
-                  </p>
-                ) : null}
-              </>
-            );
-          })()}
-        </BexCard>
-
+      <div className="grid gap-4 lg:grid-cols-2">
         <BexCard title="Conversas recentes do WhatsApp">
           <div className="space-y-2">
             {conversas.slice(0, 5).map((c: any) => (
