@@ -28,7 +28,7 @@ export function DataPanel({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-lg border border-border bg-card shadow-sm",
+        "painel-de-dados overflow-hidden rounded-lg border border-border bg-card shadow-sm",
         className,
       )}
     >

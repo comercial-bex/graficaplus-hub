@@ -79,7 +79,7 @@ export function MetasDaEquipe({ className }: { className?: string }) {
   const mes = data[0].mes;
 
   return (
-    <Card className={cn("border-l-4 border-l-[color:var(--bex-cyan)]", className)}>
+    <Card className={className}>
       <CardHeader className="gap-2 pb-3">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <CardTitle className="flex items-center gap-2 text-base">

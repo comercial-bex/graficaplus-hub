@@ -40,7 +40,7 @@ export function SectionHeader({
 }) {
   const trilha = trilhaDaTela(title, breadcrumb);
   return (
-    <header className={cn("mb-6 rounded-xl border border-border bg-card px-5 py-4 shadow-sm", className)}>
+    <header className={cn("cabecalho-da-tela mb-6 rounded-xl border border-border bg-card px-5 py-4 shadow-sm", className)}>
       <div
         className={cn(
           // As ações descem para baixo do título quando falta lugar: lado a lado, o

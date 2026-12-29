@@ -24,6 +24,7 @@ import { getRoutePermissions, permissionLabels } from "@/lib/permissions";
 // pedaço da URL, e o celular mostrava "Breakdown-3d" e "A-receber".
 import { nomeDaTela } from "@/lib/menu";
 import { ehTelaCheia } from "@/lib/tela-cheia";
+import { ehTelaDeVidro } from "@/lib/tela-vidro";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -175,6 +176,7 @@ function AuthenticatedLayout() {
           <main
             className={cn(
               "flex-1 bg-background",
+              canAccessRoute && ehTelaDeVidro(pathname) && "dark tela-vidro",
               // `relative`: o texto `sr-only` (position: absolute) de dentro de uma
               // lista que rola, sem um pai posicionado, tem a janela como bloco de
               // referência e fazia a PÁGINA rolar (medido no laboratório em

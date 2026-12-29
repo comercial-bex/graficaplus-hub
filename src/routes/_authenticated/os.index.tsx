@@ -5,7 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { fromFinancialView } from "@/lib/supabase-financial-views";
 import { SectionHeader } from "@/components/bex/SectionHeader";
 import { StatusChip } from "@/components/bex/StatusChip";
-import { KpiCard } from "@/components/bex/KpiCard";
+import { DestaqueDasOs } from "@/components/os/DestaqueDasOs";
+import { TrilhaDaOs } from "@/components/kanban/trilha-da-os";
 import { DataPanel } from "@/components/bex/DataPanel";
 
 import {
@@ -41,13 +42,9 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import { mensagemErro } from "@/lib/erros";
 import { rotuloDe } from "@/domain/os/etapas";
-import { formatarData } from "@/domain/os/prazo";
+import { formatarData, prazoEmPalavras } from "@/domain/os/prazo";
 
-import {
-  osEstaAberta,
-  osEstaEmProducao,
-  osFoiEntregue,
-} from "@/domain/os/etapas";
+import { osEstaAberta, osFoiEntregue } from "@/domain/os/etapas";
 import { DicaIcone } from "@/components/bex/Dica";
 import { dicaTela } from "@/lib/dicas";
 import { Carregando } from "@/components/bex/Carregando";
@@ -71,6 +68,12 @@ const toneOS = (status: string): "cyan" | "magenta" | "amber" | "muted" => {
   if (status === "pausado") return "muted";
   return "cyan";
 };
+
+/** "2 dias de atraso", "vence hoje": só na OS aberta e só quando o prazo aperta. */
+function SeloDoPrazo({ os }: { os: { status: string; prazo_entrega: string | null } }) {
+  const prazo = osEstaAberta(os.status) ? prazoEmPalavras(os.prazo_entrega) : null;
+  return prazo && prazo.tom !== "muted" ? <StatusChip compacto label={prazo.texto} tone={prazo.tom} /> : null;
+}
 
 function OSPage() {
   const qc = useQueryClient();
@@ -152,20 +155,6 @@ function OSPage() {
       );
   }, [os, buscaOS, mostrar, finalidades]);
 
-  const kpisOS = useMemo(() => {
-    const lista = os as any[];
-    const abertas = lista.filter((o) => osEstaAberta(o.status));
-    return {
-      abertas: abertas.length,
-      // `includes("producao")` pegava aguardando_producao, producao e
-      // em_producao mas perdia as cinco máquinas — em_impressao, em_corte,
-      // em_laser_cnc, em_3d, em_uv —, que é onde a peça de fato está.
-      producao: lista.filter((o) => osEstaEmProducao(o.status)).length,
-      entregues: lista.filter((o) => osFoiEntregue(o.status)).length,
-      valorAberto: abertas.reduce((a, o) => a + Number(o.valor_total ?? 0), 0),
-    };
-  }, [os]);
-
   // Trava contra o segundo toque (21/10/2026): o "Novo orçamento" sem trava gerou
   // #93 e #94 com 0,08 s de diferença, e o "Novo cliente" a YRLEN ×5. Aqui
   // seria a mesma OS duas vezes. A ref barra o toque antes do botão redesenhar.
@@ -215,7 +204,7 @@ function OSPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <SectionHeader
         ajuda={dicaTela("/os")}
         breadcrumb="Print OS · Produção"
@@ -361,20 +350,7 @@ function OSPage() {
         }
       />
 
-      {/* 2 colunas já no celular: 4 cartões empilhados empurravam a lista para ~500px abaixo. */}
-      <div className="grid grid-cols-2 gap-3 md:gap-6 xl:grid-cols-4">
-        <KpiCard label="OS em aberto" value={kpisOS.abertas} tone="cyan" />
-        <KpiCard label="Em produção" value={kpisOS.producao} tone="magenta" />
-        <KpiCard label="Entregues" value={kpisOS.entregues} tone="amber" />
-        {/* O valor em R$ (text-3xl) não cabe em meia coluna de 375px e o KpiCard
-            corta com overflow-hidden: este cartão ocupa a linha inteira no celular. */}
-        <KpiCard
-          label={canSeePrices ? "Valor em produção" : "Total de OS"}
-          value={canSeePrices ? moeda(kpisOS.valorAberto) : os.length}
-          tone="cyan"
-          className={canSeePrices ? "col-span-2 md:col-span-1" : undefined}
-        />
-      </div>
+      {isLoading ? <Carregando linhas={3} /> : <DestaqueDasOs os={os as any[]} canSeePrices={canSeePrices} />}
 
       {finalidades.size > 0 && (
         <div role="group" aria-label="Que OS mostrar" className="flex gap-1 text-xs">
@@ -441,6 +417,7 @@ function OSPage() {
                       <Badge variant="outline">{ROTULO_DA_FINALIDADE[finalidades.get(o.id)!.finalidade]}</Badge>
                     )}
                     <span>Prazo {formatarData(o.prazo_entrega)}</span>
+                    <SeloDoPrazo os={o} />
                   </div>
                 </div>
                 {canSeePrices && (
@@ -460,6 +437,7 @@ function OSPage() {
               <TableHead>Título</TableHead>
               <TableHead>Cliente</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead className="min-w-32">Andamento</TableHead>
               <TableHead>Prazo</TableHead>
               {canSeePrices && <TableHead>Valor</TableHead>}
             </TableRow>
@@ -467,14 +445,14 @@ function OSPage() {
           <TableBody>
             {isLoading && (
               <TableRow>
-                <TableCell colSpan={6} className="py-2">
+                <TableCell colSpan={7} className="py-2">
                   <Carregando />
                 </TableCell>
               </TableRow>
             )}
             {!isLoading && osFiltradas.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6} className="text-center text-muted-foreground">
+                <TableCell colSpan={7} className="text-center text-muted-foreground">
                   Nenhuma OS
                 </TableCell>
               </TableRow>
@@ -515,7 +493,15 @@ function OSPage() {
                       equipe usa. O rótulo vem da mesma fonte do quadro. */}
                   <StatusChip label={rotuloDe(o.status)} tone={toneOS(o.status)} />
                 </TableCell>
-                <TableCell>{formatarData(o.prazo_entrega)}</TableCell>
+                <TableCell>
+                  <TrilhaDaOs status={o.status} compacta semPasso />
+                </TableCell>
+                <TableCell>
+                  <span className="flex flex-wrap items-center gap-2">
+                    {formatarData(o.prazo_entrega)}
+                    <SeloDoPrazo os={o} />
+                  </span>
+                </TableCell>
                 {canSeePrices && (
                   <TableCell className="font-bold text-foreground">
                     {moeda(Number(o.valor_total))}

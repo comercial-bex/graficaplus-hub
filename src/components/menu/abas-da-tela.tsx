@@ -34,7 +34,7 @@ export function BarraDeAbas({ abas, compacta = false }: { abas: Abas; compacta?:
     <nav
       aria-label={`Telas de ${abas.item.title}`}
       className={cn(
-        "overflow-x-auto border-b border-border",
+        "abas-da-tela overflow-x-auto border-b border-border",
         compacta
           ? "shrink-0 bg-card px-2"
           : "-mx-4 mb-4 px-4 md:mx-0 md:mb-6 md:px-0",

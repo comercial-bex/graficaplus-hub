@@ -40,6 +40,9 @@ import { MinhasComissoes } from "@/components/painel/MinhasComissoes";
 import { MinhaMeta } from "@/components/metas/minha-meta";
 import { PainelProducao } from "@/components/painel/PainelProducao";
 import { MetaDoMes } from "@/components/painel/MetaDoMes";
+import { FaturamentoDoMes } from "@/components/painel/FaturamentoDoMes";
+import { ContasDoMes, SaldoDoMes } from "@/components/painel/ContasDoMes";
+import { Linha, Ranking } from "@/components/painel/pecas-do-painel";
 import { JanelasDeVencimento } from "@/components/painel/JanelasDeVencimento";
 import { MetasDaEquipe } from "@/components/painel/MetasDaEquipe";
 import { PrecoDoCatalogo } from "@/components/painel/PrecoDoCatalogo";
@@ -53,11 +56,6 @@ import {
   Area,
   BarChart,
   Bar,
-  PieChart,
-  Pie,
-  Cell,
-  LineChart,
-  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -65,7 +63,21 @@ import {
   ResponsiveContainer,
   Legend,
 } from "recharts";
+import { Carregando } from "@/components/bex/Carregando";
 import { percentual } from "@/lib/percentual";
+import {
+  contasDoMes,
+  diasDoMes,
+  diasPorEtapa,
+  entradasESaidas,
+  horasPorMaquina,
+  osPorEtapa,
+  saidasDasContas,
+  type ApontamentoFechado,
+  type ContaDoMes,
+  type LinhaDoFluxo,
+  type MudancaDeStatus,
+} from "@/domain/painel/graficos";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — BEX PRINT OS" }] }),
@@ -97,36 +109,94 @@ function useCount(table: any, filter?: (q: any) => any) {
 const brlInteiro = (n: number | string | null | undefined) =>
   `R$ ${Number(n ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`;
 
+/** Eixo em milhares: "15 mil" cabe onde "R$ 15.000" não cabe. */
+const mil = (n: number) => (Math.abs(n) >= 1000 ? `${(n / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : String(n));
+
+// Letra em --popover-foreground: o texto do balão nunca usa a cor da série.
 const chartTooltipStyle = {
   contentStyle: {
-    background: "var(--card)",
+    background: "var(--popover)",
+    color: "var(--popover-foreground)",
     border: "1px solid var(--border)",
-    borderRadius: "0.5rem",
-    fontSize: "12px",
-    fontFamily: "var(--font-mono)",
+    borderRadius: "0.75rem",
+    fontSize: "14px",
   },
+  itemStyle: { color: "var(--popover-foreground)" },
+  labelStyle: { color: "var(--popover-foreground)", fontWeight: 700 },
+  cursor: { fill: "var(--muted-foreground)", fillOpacity: 0.08 },
 };
+const eixo = { tick: { fontSize: 13, fill: "var(--muted-foreground)" }, tickLine: false, axisLine: false } as const;
+const grade = <CartesianGrid vertical={false} stroke="var(--border)" />;
+const legenda = (
+  <Legend
+    verticalAlign="top"
+    align="left"
+    height={32}
+    iconType="square"
+    wrapperStyle={{ fontSize: "14px" }}
+    formatter={(v) => <span style={{ color: "var(--foreground)" }}>{v}</span>}
+  />
+);
 
-const CMYK = {
-  cyan: "#00d4ff",
-  magenta: "#e91e63",
-  lime: "#a8ff2e",
-  amber: "#ffb020",
-  violet: "#8b5cf6",
-};
-const PIE_COLORS = [CMYK.cyan, CMYK.magenta, CMYK.lime, CMYK.amber, CMYK.violet, "#64748b"];
-
-function BexCard({ title, children }: { title: string; children: React.ReactNode }) {
+function BexCard({ title, nota, children }: { title: string; nota?: string; children: React.ReactNode }) {
   return (
     <Card className="bg-card border-border">
       <CardHeader className="pb-3">
-        <CardTitle className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">
-          {title}
-        </CardTitle>
+        <CardTitle className="text-base font-bold leading-snug">{title}</CardTitle>
+        {nota && <p className="text-sm text-muted-foreground">{nota}</p>}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
   );
+}
+
+/** Um assunto por vidro: vários números juntos, com o título em cima. */
+function GrupoDeIndicadores({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <section aria-label={titulo} className="grupo-de-indicadores vidro border p-5 md:p-6">
+      <h2 className="mb-4 text-base font-bold text-foreground">{titulo}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** Barras deitadas com o valor escrito na ponta: compara tamanho sem precisar de legenda. */
+function BarrasComValor({
+  dados,
+  formatar,
+  vazio,
+}: {
+  dados: { nome: string; valor: number }[];
+  formatar: (n: number) => string;
+  vazio: string;
+}) {
+  const maior = Math.max(...dados.map((d) => d.valor), 0);
+  if (maior <= 0) return <p className="text-sm text-muted-foreground">{vazio}</p>;
+  return (
+    <ul className="grid grid-cols-[fit-content(45%)_minmax(0,1fr)_auto] gap-x-3 gap-y-1">
+      {dados.map((d) => (
+        <li key={d.nome} className="col-span-3 grid min-h-9 grid-cols-subgrid items-center text-sm">
+          <span className="break-words leading-tight text-foreground">{d.nome}</span>
+          <span aria-hidden="true">
+            <span className="block h-3.5 rounded-r bg-[color:var(--chart-1)]" style={{ width: `${(100 * d.valor) / maior}%` }} />
+          </span>
+          <span className="whitespace-nowrap text-right font-bold tabular-nums text-foreground">{formatar(d.valor)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Lê uma tabela inteira em páginas: o PostgREST corta em 1.000 linhas sem avisar. */
+async function lerTudo<T>(pagina: (de: number, ate: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
+  const tudo: T[] = [];
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await pagina(de, de + 999);
+    if (error) throw error;
+    const linhas = (data ?? []) as T[];
+    tudo.push(...linhas);
+    if (linhas.length < 1000) return tudo;
+  }
 }
 
 /**
@@ -333,7 +403,7 @@ function PainelCompleto({
             ? supabase.from("vw_dashboard_custos_categoria").select("categoria, total")
             : Promise.resolve({ data: [] as { categoria: string | null; total: number | null }[] }),
           supabase.from("produtos").select("nome"),
-          supabase.from("maquinas").select("nome"),
+          supabase.from("maquinas").select("id, nome"),
           db.from("ocorrencias").select("setor, retrabalho"),
           // Mesmo nome da caixa de entrada (cliente → nome no WhatsApp → lead →
           // telefone) e da mais recente para a mais antiga. Antes o nome era só
@@ -376,6 +446,116 @@ function PainelCompleto({
     },
   });
 
+  // Passagem das OS pelas etapas e horas de máquina: saem do histórico e do
+  // apontamento de verdade. Consultas à parte para uma falha não derrubar o painel.
+  const tempoDasEtapas = useQuery({
+    queryKey: ["dash-tempo-por-etapa"],
+    staleTime: 300_000,
+    queryFn: async () => {
+      const desde = new Date(Date.now() - 90 * 86_400_000).toISOString();
+      return diasPorEtapa(
+        await lerTudo<MudancaDeStatus>((de, ate) =>
+          supabase
+            .from("os_status_historico")
+            .select("os_id, status_novo, mudou_em")
+            .gte("mudou_em", desde)
+            .order("mudou_em")
+            .order("id")
+            .range(de, ate),
+        ),
+      );
+    },
+  });
+  const usoDasMaquinas = useQuery({
+    queryKey: ["dash-horas-por-maquina"],
+    staleTime: 300_000,
+    queryFn: async () => {
+      const desde = new Date(Date.now() - 30 * 86_400_000).toISOString();
+      return lerTudo<ApontamentoFechado>((de, ate) =>
+        supabase
+          .from("apontamentos_producao")
+          .select("maquina_id, iniciado_em, finalizado_em")
+          .gte("iniciado_em", desde)
+          .not("finalizado_em", "is", null)
+          .order("iniciado_em")
+          .order("id")
+          .range(de, ate),
+      );
+    },
+  });
+  const horasDasMaquinas = horasPorMaquina(
+    usoDasMaquinas.data ?? [],
+    (dashboardData?.maquinas ?? []) as { id: string; nome: string }[],
+  );
+  const fluxo = useQuery({
+    queryKey: ["dash-entradas-e-saidas"],
+    enabled: canSeeFinancials,
+    refetchInterval: 120_000,
+    queryFn: async () => {
+      const [ano, mes] = today.split("-").map(Number);
+      const meses = Array.from({ length: 6 }, (_, i) => {
+        const d = new Date(ano, mes - 6 + i, 1);
+        return {
+          chave: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
+          rotulo: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""),
+        };
+      });
+      const inicio = `${meses[0].chave}-01`;
+      // A view põe a conta paga no dia do VENCIMENTO. Aqui é caixa: a conta entra no dia em que
+      // foi paga, por isso as contas vêm da tabela e a view traz só o resto.
+      const [movimentos, contasPagas] = await Promise.all([
+        lerTudo<LinhaDoFluxo>((de, ate) =>
+          supabase
+            .from("vw_fluxo_caixa")
+            .select("data, tipo, valor, realizado")
+            .eq("realizado", true)
+            .neq("origem", "conta_pagar")
+            .gte("data", inicio)
+            .lte("data", today)
+            .order("data")
+            .order("origem")
+            .order("valor")
+            .order("os_id")
+            .range(de, ate),
+        ),
+        lerTudo<ContaDoMes>((de, ate) =>
+          supabase
+            .from("contas_pagar")
+            .select("valor, vencimento, status, data_pagamento")
+            .eq("status", "paga")
+            .or(`data_pagamento.gte.${inicio},and(data_pagamento.is.null,vencimento.gte.${inicio})`)
+            .order("id")
+            .range(de, ate),
+        ),
+      ]);
+      return entradasESaidas([...movimentos, ...saidasDasContas(contasPagas)], meses);
+    },
+  });
+
+  // Todas as contas a pagar do mês, pagas ou não, cada uma no dia em que vence.
+  const contas = useQuery({
+    queryKey: ["dash-contas-do-mes", today],
+    enabled: canSeeFinancials,
+    refetchInterval: 120_000,
+    queryFn: async () => {
+      const dias = diasDoMes(today.slice(0, 7));
+      return contasDoMes(
+        await lerTudo<ContaDoMes>((de, ate) =>
+          supabase
+            .from("contas_pagar")
+            .select("valor, vencimento, status, data_pagamento")
+            .neq("status", "cancelada")
+            .gte("vencimento", dias[0])
+            .lte("vencimento", dias.at(-1)!)
+            .order("id")
+            .range(de, ate),
+        ),
+        today,
+      );
+    },
+  });
+  const caixaDoMes = fluxo.data?.at(-1);
+
   const os = dashboardData?.os ?? [];
   const custos = dashboardData?.custos ?? [];
   const conversas = dashboardData?.conversas ?? [];
@@ -395,7 +575,8 @@ function PainelCompleto({
   const osDoMes = (ano: number, mesIndice: number) =>
     os.filter((o: any) => {
       const d = new Date(o.created_at);
-      return d.getFullYear() === ano && d.getMonth() === mesIndice;
+      // Cancelada não é venda: contava no faturamento do mês em que foi criada.
+      return o.status !== "cancelado" && d.getFullYear() === ano && d.getMonth() === mesIndice;
     });
   const faturamentoMensal = janelaMeses.map(({ ano, mesIndice, rotulo }) => ({
     mes: rotulo,
@@ -421,12 +602,7 @@ function PainelCompleto({
     return { mes: rotulo, previsto, real, osComparadas };
   });
   const haComparacao = lucroPrevistoRealMensal.some((m) => m.osComparadas > 0);
-  const osPorStatus = Object.entries(
-    os.reduce(
-      (acc: Record<string, number>, o: any) => ({ ...acc, [o.status]: (acc[o.status] ?? 0) + 1 }),
-      {},
-    ),
-  ).map(([name, value], i) => ({ name, value, color: PIE_COLORS[i % PIE_COLORS.length] }));
+  const etapas = osPorEtapa(os as unknown as { status: string | null }[]);
   const custoPorCategoria = Object.entries(
     custos.reduce(
       (acc: Record<string, number>, c: any) => ({
@@ -435,8 +611,9 @@ function PainelCompleto({
       }),
       {},
     ),
-  ).map(([name, value], i) => ({ name, value, color: PIE_COLORS[i % PIE_COLORS.length] }));
-  const tempoMedioPorEtapa = osPorStatus.map((s) => ({ etapa: s.name, horas: s.value }));
+  )
+    .map(([nome, valor]) => ({ nome, valor: Number(valor) }))
+    .sort((x, y) => y.valor - x.valor);
   const itensOs = dashboardData?.itensOs ?? [];
   const produtosMaisVendidos = Object.entries(
     itensOs.reduce((acc: Record<string, { qtd: number; valor: number }>, i: any) => {
@@ -452,9 +629,6 @@ function PainelCompleto({
     .map(([produto, v]) => ({ produto, qtd: (v as any).qtd, valor: (v as any).valor }))
     // Sem preço (operacional) o valor é sempre 0: ordena pela quantidade.
     .sort((a, b) => (canSeePrices ? b.valor - a.valor : b.qtd - a.qtd))
-    .slice(0, 8);
-  const producaoPorMaquina = (dashboardData?.maquinas ?? [])
-    .map((m: any) => ({ maquina: m.nome, horas: 0 }))
     .slice(0, 8);
   const retrabalhoPorSetor = Object.entries(
     (dashboardData?.ocorrencias ?? [])
@@ -485,7 +659,7 @@ function PainelCompleto({
   const wppNaoLidas = conversas.reduce((s: number, c: any) => s + Number(c.nao_lidas ?? 0), 0);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       {/* Sem chips "Live"/"v4.2" nem "telemetria": o balcão e a oficina não
           leem isso, e o painel não é um monitor de servidor. */}
       <SectionHeader
@@ -512,6 +686,79 @@ function PainelCompleto({
         </nav>
       )}
 
+      {/* O destaque: o faturamento do mês, dia por dia. Quem não vê preço não recebe o cartão. */}
+      <div className={canSeePrices ? "grid gap-4 xl:grid-cols-[minmax(0,2.6fr)_minmax(0,1fr)]" : "grid gap-4"}>
+        {canSeePrices && (
+          <FaturamentoDoMes
+            os={os as any[]}
+            hoje={today}
+            lucro={canSeeFinancials ? lucroPrevistoRealMensal.at(-1) : undefined}
+          />
+        )}
+        <div className={canSeePrices ? "grid gap-4 md:grid-cols-2 xl:grid-cols-1" : "grid gap-4"}>
+          {canSeeFinancials && caixa.data && (
+            <BexCard title="A receber em atraso">
+              <p className="whitespace-nowrap text-3xl font-bold tabular-nums tracking-tight">{brlInteiro(caixa.data.atrasado)}</p>
+              <p className="mb-4 text-sm text-muted-foreground">
+                {caixa.data.em_aberto > 0
+                  ? `${percentual((100 * caixa.data.atrasado) / caixa.data.em_aberto)} de tudo o que há para receber`
+                  : "nada em aberto para receber"}
+              </p>
+              {caixa.data.em_aberto > 0 && (
+                <div aria-hidden="true" className="mb-2 flex h-9 gap-1">
+                  {caixa.data.atrasado > 0 && (
+                    <span className="min-w-2 rounded-lg bg-[color:var(--chart-1)]" style={{ flex: caixa.data.atrasado }} />
+                  )}
+                  {caixa.data.em_aberto > caixa.data.atrasado && (
+                    <span className="min-w-2 rounded-lg bg-[color:var(--chart-2)]" style={{ flex: caixa.data.em_aberto - caixa.data.atrasado }} />
+                  )}
+                </div>
+              )}
+              <Linha cor="var(--chart-1)" nome="Em atraso" valor={brlInteiro(caixa.data.atrasado)} />
+              <Linha cor="var(--chart-2)" nome="Ainda no prazo" valor={brlInteiro(caixa.data.em_aberto - caixa.data.atrasado)} />
+            </BexCard>
+          )}
+          <BexCard title="Retrabalho e perdas">
+            {(() => {
+              const nOcorrenciasRetrabalho = (dashboardData?.ocorrencias ?? []).filter((o: any) => o.retrabalho).length;
+              const nOsRetrabalho = os.filter((o: any) => o.status === "retrabalho").length;
+              const nPerdas = perdas.data?.n ?? 0;
+              const semNada = nOcorrenciasRetrabalho === 0 && nOsRetrabalho === 0 && nPerdas === 0;
+              return (
+                <>
+                  <Linha nome="Retrabalhos lançados" valor={nOcorrenciasRetrabalho} />
+                  <Linha nome="OS em retrabalho" valor={nOsRetrabalho} />
+                  <Linha
+                    nome="Perdas de material"
+                    valor={canSeeFinancials && perdas.data && nPerdas > 0 ? `${nPerdas} · ${brlInteiro(perdas.data.custo)}` : nPerdas}
+                  />
+                  {retrabalhoPorSetor.length > 0 && (
+                    <ResponsiveContainer width="100%" height={160}>
+                      <BarChart data={retrabalhoPorSetor}>
+                        {grade}
+                        <XAxis dataKey="setor" {...eixo} />
+                        <YAxis {...eixo} width={32} allowDecimals={false} />
+                        <Tooltip {...chartTooltipStyle} />
+                        <Bar dataKey="qtd" name="Retrabalhos" fill="var(--chart-1)" maxBarSize={32} radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                  {semNada ? (
+                    // Zero honesto: o sistema não tem nenhuma ocorrência lançada, então
+                    // "sem retrabalho" (em verde) era afirmar o que ninguém registrou.
+                    <p className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs leading-relaxed">
+                      Nada registrado: retrabalho e perda só aparecem aqui quando alguém lança. Refez uma peça? Lance em{" "}
+                      <Link to="/ocorrencias" className="font-semibold underline underline-offset-2">Ocorrências</Link>. Perdeu material? Registre em{" "}
+                      <Link to="/perdas" className="font-semibold underline underline-offset-2">Perdas</Link>.
+                    </p>
+                  ) : null}
+                </>
+              );
+            })()}
+          </BexCard>
+        </div>
+      </div>
+
       {/* Primeira coisa que quem responde pelo dinheiro tem de ver: falta
           quanto para pagar as contas do mês. No desktop fica logo abaixo do
           título; no celular os atalhos de ação continuam em cima, porque quem
@@ -520,6 +767,15 @@ function PainelCompleto({
 
       {/* Quanto entra e quanto sai: hoje, amanhã, 7 e 30 dias (Onda 4, 31/10/2026). */}
       {canSeeFinancials && <JanelasDeVencimento />}
+
+      {canSeeFinancials && (
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,2.6fr)_minmax(0,1fr)]">
+          <ContasDoMes contas={contas.data} hoje={today} erro={contas.error ? mensagemErro(contas.error) : undefined} />
+          {caixaDoMes && contas.data && (
+            <SaldoDoMes entrou={caixaDoMes.entradas} saiu={caixaDoMes.saidas} contas={contas.data} />
+          )}
+        </div>
+      )}
 
       {/* A meta de CADA vendedor, lado a lado (27/10/2026): só existia dentro de Financeiro. */}
       {canSeeFinancials && <MetasDaEquipe />}
@@ -576,13 +832,8 @@ function PainelCompleto({
       )}
 
       {/* KPIs operacionais */}
-      <section className="space-y-3">
-        <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.25em] text-muted-foreground">
-          <span className="h-px flex-1 bg-border" />
-          <span>Operação</span>
-          <span className="h-px flex-1 bg-border" />
-        </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <GrupoDeIndicadores titulo="Operação">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-6 lg:grid-cols-4">
           <KpiCard label="Clientes ativos" value={clientes.data ?? "—"} icon={Users} tone="cyan" />
           <KpiCard label="Orçamentos abertos" value={orcamentos.data ?? "—"} icon={FileText} tone="cyan" />
           <KpiCard label="OS em andamento" value={osAbertas.data ?? "—"} icon={ClipboardList} tone="lime" />
@@ -590,11 +841,9 @@ function PainelCompleto({
             label="OS atrasadas"
             value={osAtrasadas.data ?? 0}
             icon={AlertTriangle}
-            tone="magenta"
+            tone={Number(osAtrasadas.data ?? 0) > 0 ? "magenta" : "muted"}
             hint={osAtrasadas.data ? "requer atenção imediata" : "no prazo"}
           />
-        </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {/* Estes dois vinham escritos no código ("3/5" e "3") desde sempre e
               não mudavam com o banco. Número inventado em painel é pior que
               número ausente: ninguém confere, e ele contamina a leitura do
@@ -621,21 +870,16 @@ function PainelCompleto({
           />
           <KpiCard label="WhatsApp não lidas" value={wppNaoLidas} icon={MessageCircle} tone="lime" />
         </div>
-      </section>
+      </GrupoDeIndicadores>
 
       {canSeeFinancials && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.25em] text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            <span>Caixa · dinheiro que entrou</span>
-            <span className="h-px flex-1 bg-border" />
-          </div>
+        <GrupoDeIndicadores titulo="Caixa, dinheiro que entrou">
           {caixa.error ? (
             <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
               Não consegui ler o caixa agora: {mensagemErro(caixa.error)}
             </p>
           ) : (
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-5 gap-y-6 lg:grid-cols-4">
               <KpiCard
                 label="Recebido hoje"
                 value={caixa.data ? brlInteiro(caixa.data.recebido_hoje) : "—"}
@@ -683,18 +927,13 @@ function PainelCompleto({
               />
             </div>
           )}
-        </section>
+        </GrupoDeIndicadores>
       )}
 
       {/* KPIs financeiros — conectados às vw_dashboard_* */}
       {canSeeFinancials && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.25em] text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            <span>Financeiro · views oficiais</span>
-            <span className="h-px flex-1 bg-border" />
-          </div>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <GrupoDeIndicadores titulo="Financeiro, desde o início">
+          <div className="grid grid-cols-2 gap-x-5 gap-y-6 lg:grid-cols-4">
             <KpiCard
               label="Faturamento"
               value={dashViews?.financeiro?.faturamento != null ? `R$ ${Number(dashViews.financeiro.faturamento).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}` : "—"}
@@ -734,19 +973,14 @@ function PainelCompleto({
               hint={dashViews?.financeiro?.custo == null ? "nenhum custo lançado ainda" : "só o que foi lançado"}
             />
           </div>
-        </section>
+        </GrupoDeIndicadores>
       )}
 
       {/* KPIs 3D + prazos + qualidade */}
-      <section className="space-y-3">
-        <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.25em] text-muted-foreground">
-          <span className="h-px flex-1 bg-border" />
-          <span>Impressão 3D · Prazos · Qualidade</span>
-          <span className="h-px flex-1 bg-border" />
-        </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <GrupoDeIndicadores titulo="Impressão 3D, prazos e qualidade">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-6 lg:grid-cols-4">
           <KpiCard
-            label="Jobs 3D"
+            label="Impressões 3D"
             value={dashViews?.impressao3d?.jobs ?? 0}
             icon={Factory}
             tone="cyan"
@@ -760,11 +994,11 @@ function PainelCompleto({
             hint={dashViews?.impressao3d?.gramas_consumidas != null ? `${Number(dashViews.impressao3d.gramas_consumidas).toFixed(0)}g consumidos` : "—"}
           />
           <KpiCard
-            label="OS atrasadas (view)"
+            label="OS com prazo vencido"
             value={dashViews?.prazos?.atrasadas ?? 0}
             icon={AlertTriangle}
             tone={(dashViews?.prazos?.atrasadas ?? 0) > 0 ? "magenta" : "lime"}
-            hint="vw_dashboard_prazos"
+            hint="prazo de entrega já passou"
           />
           <KpiCard
             label="Inspeções aprovadas"
@@ -779,7 +1013,7 @@ function PainelCompleto({
             hint="qualidade"
           />
         </div>
-      </section>
+      </GrupoDeIndicadores>
 
 
       {/* Charts row 1 — dinheiro. Faturamento é preço de venda (canSeePrices);
@@ -789,26 +1023,29 @@ function PainelCompleto({
       // Vendedor vê só o faturamento: sem o card de lucro a linha fecha em
       // 1 coluna para o gráfico não ficar em meia largura ao lado de um vazio.
       <div className={canSeeFinancials ? "grid gap-4 lg:grid-cols-2" : "grid gap-4"}>
-        <BexCard title="Faturamento · 12 meses">
+        <BexCard title="Faturamento em 12 meses" nota="Valor das OS vendidas em cada mês">
           <ResponsiveContainer width="100%" height={280}>
-            <AreaChart data={faturamentoMensal}>
-              <defs>
-                <linearGradient id="fatGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={CMYK.cyan} stopOpacity={0.6} />
-                  <stop offset="95%" stopColor={CMYK.cyan} stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="mes" tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-              <YAxis tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-              <Tooltip {...chartTooltipStyle} />
-              <Area type="monotone" dataKey="faturamento" stroke={CMYK.cyan} strokeWidth={2} fill="url(#fatGrad)" />
+            <AreaChart data={faturamentoMensal} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              {grade}
+              <XAxis dataKey="mes" {...eixo} />
+              <YAxis {...eixo} width={56} tickFormatter={mil} />
+              <Tooltip {...chartTooltipStyle} formatter={(v) => [brlInteiro(Number(v)), "Faturamento"]} />
+              <Area
+                type="linear"
+                dataKey="faturamento"
+                stroke="var(--chart-1)"
+                strokeWidth={2.5}
+                fill="var(--chart-1)"
+                fillOpacity={0.14}
+                dot={{ r: 3, fill: "var(--chart-1)", strokeWidth: 0, fillOpacity: 1 }}
+                activeDot={{ r: 6 }}
+              />
             </AreaChart>
           </ResponsiveContainer>
         </BexCard>
 
         {canSeeFinancials && (
-        <BexCard title="Lucro · previsto vs real">
+        <BexCard title="Lucro previsto e real" nota="Só as OS com o custo completo, últimos 6 meses">
           {!haComparacao ? (
             <div className="flex h-[280px] flex-col items-center justify-center gap-1 px-6 text-center text-sm text-muted-foreground">
               <span className="font-medium text-foreground/80">Nenhuma OS com custo lançado para comparar nos últimos 6 meses</span>
@@ -821,14 +1058,14 @@ function PainelCompleto({
             </div>
           ) : (
           <ResponsiveContainer width="100%" height={280}>
-            <BarChart data={lucroPrevistoRealMensal}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="mes" tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-              <YAxis tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-              <Tooltip {...chartTooltipStyle} />
-              <Legend wrapperStyle={{ fontSize: "12px", fontFamily: "var(--font-mono)" }} formatter={(v) => <span style={{ color: "var(--foreground)" }}>{v}</span>} />
-              <Bar dataKey="previsto" fill="var(--muted-foreground)" radius={[3, 3, 0, 0]} />
-              <Bar dataKey="real" fill={CMYK.lime} radius={[3, 3, 0, 0]} />
+            <BarChart data={lucroPrevistoRealMensal} barGap={2} margin={{ top: 0, right: 8, bottom: 0, left: 0 }}>
+              {grade}
+              <XAxis dataKey="mes" {...eixo} />
+              <YAxis {...eixo} width={56} tickFormatter={mil} />
+              <Tooltip {...chartTooltipStyle} formatter={(v) => brlInteiro(Number(v))} />
+              {legenda}
+              <Bar dataKey="previsto" name="Previsto" fill="var(--chart-2)" maxBarSize={22} radius={[4, 4, 0, 0]} />
+              <Bar dataKey="real" name="Real" fill="var(--chart-1)" maxBarSize={22} radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
           )}
@@ -837,147 +1074,84 @@ function PainelCompleto({
       </div>
       )}
 
-      {/* Charts row 2 — "Custo · categoria" só para quem vê financeiro; sem
-          ele a linha fecha em 2 colunas para não sobrar buraco. */}
-      <div className={canSeeFinancials ? "grid gap-4 lg:grid-cols-3" : "grid gap-4 lg:grid-cols-2"}>
-        <BexCard title="OS por status">
-          <ResponsiveContainer width="100%" height={240}>
-            <PieChart>
-              <Pie data={osPorStatus} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} innerRadius={45}>
-                {osPorStatus.map((e) => (
-                  <Cell key={e.name} fill={e.color} />
-                ))}
-              </Pie>
-              <Tooltip {...chartTooltipStyle} />
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="flex flex-wrap gap-1.5 mt-3">
-            {osPorStatus.map((s) => (
-              <span key={s.name} className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
-                <span className="h-2 w-2 rounded-sm" style={{ background: s.color }} />
-                {s.name}
-              </span>
-            ))}
-            {osPorStatus.length === 0 && <StatusChip label="sem dados" tone="muted" />}
-          </div>
-        </BexCard>
+      {/* Entradas × saídas e custo só para quem vê financeiro; sem eles sobra
+          a linha da operação, que todos veem. */}
+      {canSeeFinancials && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <BexCard title="Entradas e saídas" nota="Dinheiro que entrou e saiu, últimos 6 meses">
+            {fluxo.error ? (
+              <p role="alert" className="text-sm text-destructive">Não consegui ler o caixa agora: {mensagemErro(fluxo.error)}</p>
+            ) : (
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart data={fluxo.data ?? []} barGap={2} margin={{ top: 0, right: 8, bottom: 0, left: 0 }}>
+                  {grade}
+                  <XAxis dataKey="mes" {...eixo} />
+                  <YAxis {...eixo} width={56} tickFormatter={mil} />
+                  <Tooltip {...chartTooltipStyle} formatter={(v) => brlInteiro(Number(v))} />
+                  {legenda}
+                  <Bar dataKey="entradas" name="Entradas" fill="var(--chart-1)" maxBarSize={22} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="saidas" name="Saídas" fill="var(--chart-2)" maxBarSize={22} radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </BexCard>
+          <BexCard title="Custo por categoria" nota="Só o que foi lançado">
+            <BarrasComValor dados={custoPorCategoria} formatar={brlInteiro} vazio="Nenhum custo lançado ainda." />
+          </BexCard>
+        </div>
+      )}
 
-        {canSeeFinancials && (
-        <BexCard title="Custo · categoria">
-          <ResponsiveContainer width="100%" height={240}>
-            <PieChart>
-              <Pie data={custoPorCategoria} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} innerRadius={45}>
-                {custoPorCategoria.map((e) => (
-                  <Cell key={e.name} fill={e.color} />
-                ))}
-              </Pie>
-              <Tooltip {...chartTooltipStyle} />
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="flex flex-wrap gap-1.5 mt-3">
-            {custoPorCategoria.map((s) => (
-              <span key={s.name} className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
-                <span className="h-2 w-2 rounded-sm" style={{ background: s.color }} />
-                {s.name}
-              </span>
-            ))}
-            {custoPorCategoria.length === 0 && <StatusChip label="sem dados" tone="muted" />}
-          </div>
-        </BexCard>
-        )}
-
-        <BexCard title="Tempo médio · etapa (h)">
-          <ResponsiveContainer width="100%" height={280}>
-            <LineChart data={tempoMedioPorEtapa}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="etapa" tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-              <YAxis tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-              <Tooltip {...chartTooltipStyle} />
-              <Line type="monotone" dataKey="horas" stroke={CMYK.magenta} strokeWidth={2} dot={{ fill: CMYK.magenta }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </BexCard>
-      </div>
-
-      {/* Charts row 3 */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <BexCard title="Produtos · mais vendidos">
-          <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={produtosMaisVendidos} layout="vertical">
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis type="number" tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-              <YAxis dataKey="produto" type="category" width={110} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-              <Tooltip {...chartTooltipStyle} />
-              <Bar dataKey="qtd" fill={CMYK.cyan} radius={[0, 3, 3, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+        <BexCard title="OS em aberto por etapa" nota="As mesmas colunas do Quadro de produção">
+          <BarrasComValor
+            dados={etapas.map((e) => ({ nome: e.etapa, valor: e.qtd }))}
+            formatar={(n) => `${n} OS`}
+            vazio="Nenhuma OS em aberto."
+          />
         </BexCard>
-
-        <BexCard title="Produção · horas por máquina">
-          <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={producaoPorMaquina}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="maquina" tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-              <YAxis tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-              <Tooltip {...chartTooltipStyle} />
-              <Bar dataKey="horas" fill={CMYK.amber} radius={[3, 3, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+        <BexCard title="Tempo médio por etapa" nota="Dias que a OS ficou em cada etapa, últimos 90 dias">
+          {tempoDasEtapas.error ? (
+            <p role="alert" className="text-sm text-destructive">Não consegui ler o histórico agora: {mensagemErro(tempoDasEtapas.error)}</p>
+          ) : tempoDasEtapas.data ? (
+            <BarrasComValor
+              dados={tempoDasEtapas.data.map((e) => ({ nome: e.etapa, valor: e.dias }))}
+              formatar={(n) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "dia" : "dias"}`}
+              vazio="Nenhuma OS mudou de etapa nesse período."
+            />
+          ) : (
+            <Carregando linhas={4} />
+          )}
+        </BexCard>
+        <BexCard title="Produtos mais vendidos" nota={canSeePrices ? "Valor vendido em cada produto" : "Quantidade vendida"}>
+          <Ranking
+            coluna="Produto"
+            colunaQtd={canSeePrices ? "Quantidade" : undefined}
+            colunaValor={canSeePrices ? "Vendido" : "Quantidade"}
+            linhas={produtosMaisVendidos.slice(0, 6).map((p) => {
+              const qtd = p.qtd.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+              return { nome: p.produto, qtd, valor: canSeePrices ? brlInteiro(p.valor) : qtd };
+            })}
+            vazio="Nenhum item vendido ainda."
+          />
+        </BexCard>
+        <BexCard title="Horas por máquina" nota="Apontamentos encerrados, últimos 30 dias">
+          {usoDasMaquinas.error ? (
+            <p role="alert" className="text-sm text-destructive">Não consegui ler os apontamentos agora: {mensagemErro(usoDasMaquinas.error)}</p>
+          ) : usoDasMaquinas.data ? (
+            <Ranking
+              coluna="Máquina"
+              colunaValor="Horas"
+              linhas={horasDasMaquinas.map((m) => ({ nome: m.maquina, valor: `${m.horas.toLocaleString("pt-BR")} h` }))}
+              vazio="Ninguém apontou hora de máquina nesse período. O gráfico aparece quando a equipe iniciar e encerrar o trabalho na OS."
+            />
+          ) : (
+            <Carregando linhas={4} />
+          )}
         </BexCard>
       </div>
 
-      {/* Row 4 */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <BexCard title="Retrabalho e perdas">
-          {(() => {
-            const nOcorrenciasRetrabalho = (dashboardData?.ocorrencias ?? []).filter((o: any) => o.retrabalho).length;
-            const nOsRetrabalho = os.filter((o: any) => o.status === "retrabalho").length;
-            const nPerdas = perdas.data?.n ?? 0;
-            const semNada = nOcorrenciasRetrabalho === 0 && nOsRetrabalho === 0 && nPerdas === 0;
-            return (
-              <>
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-md border border-border bg-muted/40 p-2">
-                    <div className="font-mono text-xl font-bold tabular-nums">{nOcorrenciasRetrabalho}</div>
-                    <div className="text-xs uppercase tracking-wider text-muted-foreground">retrabalhos</div>
-                  </div>
-                  <div className="rounded-md border border-border bg-muted/40 p-2">
-                    <div className="font-mono text-xl font-bold tabular-nums">{nOsRetrabalho}</div>
-                    <div className="text-xs uppercase tracking-wider text-muted-foreground">OS em retrabalho</div>
-                  </div>
-                  <div className="rounded-md border border-border bg-muted/40 p-2">
-                    <div className="font-mono text-xl font-bold tabular-nums">{nPerdas}</div>
-                    <div className="text-xs uppercase tracking-wider text-muted-foreground">
-                      perdas{canSeeFinancials && perdas.data ? ` · R$ ${perdas.data.custo.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}` : ""}
-                    </div>
-                  </div>
-                </div>
-                {retrabalhoPorSetor.length > 0 && (
-                  <ResponsiveContainer width="100%" height={160}>
-                    <BarChart data={retrabalhoPorSetor}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                      <XAxis dataKey="setor" tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                      <YAxis tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} allowDecimals={false} />
-                      <Tooltip {...chartTooltipStyle} />
-                      <Bar dataKey="qtd" fill={CMYK.magenta} radius={[3, 3, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                )}
-                {semNada ? (
-                  // Zero honesto: o sistema não tem nenhuma ocorrência lançada, então
-                  // "sem retrabalho" (em verde) era afirmar o que ninguém registrou.
-                  <p className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs leading-relaxed">
-                    Nada registrado: retrabalho e perda só aparecem aqui quando alguém lança. Refez uma peça? Lance em{" "}
-                    <Link to="/ocorrencias" className="font-semibold underline underline-offset-2">Ocorrências</Link>. Perdeu material? Registre em{" "}
-                    <Link to="/perdas" className="font-semibold underline underline-offset-2">Perdas</Link>.
-                  </p>
-                ) : null}
-              </>
-            );
-          })()}
-        </BexCard>
-
-        <BexCard title="WhatsApp · conversas recentes">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <BexCard title="Conversas recentes do WhatsApp">
           <div className="space-y-2">
             {conversas.slice(0, 5).map((c: any) => (
               <div key={c.id} className="flex items-center justify-between border-b border-border/60 pb-2 last:border-0">
@@ -994,7 +1168,7 @@ function PainelCompleto({
           </div>
         </BexCard>
 
-        <BexCard title="Estoque · críticos">
+        <BexCard title="Estoque crítico">
           <div className="space-y-2">
             {/* A mesma conta do cartão "Estoque crítico" (zerados + no mínimo com saldo): a lista
                 só mostrava os zerados e escondia os que ainda têm saldo e já pedem reposição. */}

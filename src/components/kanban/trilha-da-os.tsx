@@ -13,7 +13,16 @@ import { cn } from "@/lib/utils";
  * OS pausada ou cancelada não está em passo nenhum: a trilha diz isso em vez de
  * desenhar uma barra vazia.
  */
-export function TrilhaDaOs({ status, compacta = false }: { status: string | null | undefined; compacta?: boolean }) {
+export function TrilhaDaOs({
+  status,
+  compacta = false,
+  semPasso = false,
+}: {
+  status: string | null | undefined;
+  compacta?: boolean;
+  /** Só a barra, sem o nome do passo: na lista de OS ele já está na coluna Status. */
+  semPasso?: boolean;
+}) {
   const etapa = etapaDe(status);
   const foraDoFluxo = etapa === "fora_do_fluxo" || !etapa;
   const atual = foraDoFluxo ? -1 : ETAPAS_QUADRO.indexOf(etapa as Exclude<Etapa, "fora_do_fluxo">);
@@ -22,7 +31,7 @@ export function TrilhaDaOs({ status, compacta = false }: { status: string | null
 
   if (compacta) {
     return (
-      <div className="space-y-1" role="img" aria-label={foraDoFluxo ? detalhe : `Etapa ${atual + 1} de ${ETAPAS_QUADRO.length}: ${nomeAtual}`}>
+      <div className="trilha-compacta space-y-1" role="img" aria-label={foraDoFluxo ? detalhe : `Etapa ${atual + 1} de ${ETAPAS_QUADRO.length}: ${nomeAtual}`}>
         <div className="flex gap-0.5" aria-hidden>
           {ETAPAS_QUADRO.map((e, i) => (
             <span
@@ -42,7 +51,7 @@ export function TrilhaDaOs({ status, compacta = false }: { status: string | null
         </div>
         {/* O cartão já está dentro da coluna da etapa: repetir o nome dela é ruído. Fica só o passo
             exato, e só quando diz algo (todo cartão de "Atendimento" estava em "Entrada"). */}
-        {(foraDoFluxo || status !== "entrada") && detalhe && (
+        {!semPasso && (foraDoFluxo || status !== "entrada") && detalhe && (
           <div className="truncate text-xs font-medium text-foreground/85 md:text-xs">{detalhe}</div>
         )}
       </div>

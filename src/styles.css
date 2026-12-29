@@ -464,3 +464,206 @@
   outline-offset: 3px;
   border-radius: 0.5rem;
 }
+
+/* ---- início VIDRO: Painel, Ordens de serviço e Quadro (29/12/2026) ---- */
+/* Escolha do dono: vidro fumê sobre foto, com destaque magenta da marca. Regra
+   60-30-10: 60% fumê escuro, 30% magenta (cartão cheio, barra e ação) e 10%
+   azul-gelo (contagem e segunda série). Âmbar, verde e coral ficam só para estado.
+   As telas estão em src/lib/tela-vidro.ts; o <main> recebe "dark tela-vidro", para
+   valer nos dois temas. Diálogo e menu suspenso abrem fora daqui e ficam sólidos.
+   A foto vem num pseudo-elemento fixo: background-attachment: fixed não funciona
+   no iPhone. O clip-path prende a foto dentro do <main>, sem cobrir o menu. */
+.tela-vidro {
+  --background: #14171f;
+  --foreground: #f7f8fb;
+  --card: rgb(20 23 31 / 0.72);
+  --card-foreground: #f7f8fb;
+  --popover: #0d1017;
+  --popover-foreground: #f7f8fb;
+  --primary: #d10072;
+  --primary-foreground: #ffffff;
+  --secondary: #333846;
+  --secondary-foreground: #f7f8fb;
+  --muted: rgb(255 255 255 / 0.12);
+  --muted-foreground: #d3d7e0;
+  --accent: #3b2433;
+  --accent-foreground: #ffd9ec;
+  --surface-raised: #1c202a;
+  --surface-subtle: rgb(0 0 0 / 0.2);
+  --border: rgb(255 255 255 / 0.2);
+  --input: rgb(255 255 255 / 0.32);
+  --ring: #ffffff;
+  --link: #bfe9ff;
+  --destructive: #ffb3a8;
+  --destructive-foreground: #2a0703;
+  --success: #7be3b0;
+  --success-foreground: #06251a;
+  --positive: #7be3b0;
+  --warning: #ffd27a;
+  --info: #bfe9ff;
+  --bex-cyan: #bfe9ff;
+  --bex-magenta: #ff8a7a;
+  --bex-lime: #7be3b0;
+  --bex-amber: #ffd27a;
+  --status-cyan: #bfe9ff;
+  --status-magenta: #ffb3a8;
+  --status-amber: #ffd27a;
+  --status-positive: #7be3b0;
+  --chart-1: #e5147f;
+  --chart-2: #bfe9ff;
+  /* Ranking: medalha dos três primeiros e o selo do valor. */
+  --ouro: #ffd977;
+  --prata: #e8ebf0;
+  --bronze: #f0b083;
+  --selo-valor: rgb(92 0 56 / 0.8);
+  --selo-valor-borda: rgb(255 140 198 / 0.6);
+  --cheio-letra: #3d0025;
+  --vidro-brilho: linear-gradient(150deg, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.02) 45%);
+  --vidro-cheio: linear-gradient(168deg, #dd0078, #b80067 42%, #5c0038);
+  color: var(--foreground);
+  color-scheme: dark;
+  background-color: #0b0d12;
+  position: relative;
+  isolation: isolate;
+  clip-path: inset(0);
+}
+.tela-vidro::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(rgb(10 12 18 / 0.18), rgb(10 12 18 / 0.42)),
+    url("/marca/fundo-do-sistema.webp") right top / cover;
+}
+@media (max-width: 767px) {
+  .tela-vidro::before {
+    background:
+      linear-gradient(rgb(8 10 16 / 0.72), rgb(10 12 18 / 0.3) 420px),
+      url("/marca/fundo-do-sistema.webp") 76% top / cover;
+  }
+}
+/* O desfoque é caro: só o cartão de fora o recebe. O que mora dentro de outro
+   cartão e os cartões do quadro (dezenas) ficam com cor translúcida simples. */
+.tela-vidro :where(.bg-card, .vidro) {
+  border-color: var(--border);
+  border-radius: 1.5rem;
+  background-color: var(--card);
+  background-image: var(--vidro-brilho);
+  -webkit-backdrop-filter: blur(26px) saturate(1.25);
+  backdrop-filter: blur(26px) saturate(1.25);
+  box-shadow: 0 18px 40px -22px #000;
+}
+.tela-vidro :where(.bg-card, .vidro, .cartao-cheio) .bg-card:not(input) {
+  border-radius: 1rem;
+  background-color: rgb(255 255 255 / 0.1);
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.tela-vidro :where(input, select, textarea, button).bg-card {
+  border-radius: 0.75rem;
+  background-color: rgb(0 0 0 / 0.32);
+  background-image: none;
+}
+/* O cartão de destaque: cor cheia, letra branca. Um ou dois por tela. */
+.tela-vidro .cartao-cheio {
+  --foreground: #ffffff;
+  --card-foreground: #ffffff;
+  --muted-foreground: #ffffff;
+  --muted: rgb(0 0 0 / 0.26);
+  --border: rgb(255 255 255 / 0.28);
+  --chart-1: #ffffff;
+  border-radius: 1.5rem;
+  color: #ffffff;
+  background: var(--vidro-cheio);
+  box-shadow: 0 22px 48px -20px rgb(125 0 70 / 0.8);
+}
+/* Aviso, botão ou frase fora de um painel: fundo escuro próprio, para a letra não
+   cair direto sobre a parte clara da foto. */
+.tela-vidro
+  :is(.border, .sobre-a-foto):not(
+    :is(.bg-card, .vidro, .cartao-cheio, .cabecalho-da-tela),
+    :is(.bg-card, .vidro, .cartao-cheio, .cabecalho-da-tela) *
+  ) {
+  background-image: linear-gradient(rgb(12 14 20 / 0.8), rgb(12 14 20 / 0.8));
+}
+/* O selo escurece o que está atrás: sobre a capa clara do cartão a letra sumia. */
+.tela-vidro .selo {
+  background-image: linear-gradient(rgb(15 18 25 / 0.6), rgb(15 18 25 / 0.6));
+}
+/* Carregando: a tarja cinza some no fumê. */
+.tela-vidro .animate-pulse:empty {
+  background-color: rgb(255 255 255 / 0.16);
+}
+/* As abas também ficam sobre a foto. */
+.tela-vidro .abas-da-tela {
+  border-radius: 0.75rem;
+  background: rgb(10 12 18 / 0.72);
+}
+/* Uma letra só na tela: os números deixam a letra de máquina de escrever. */
+.tela-vidro .font-mono {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+/* O título fica direto sobre a foto; o escurecido atrás garante a leitura. */
+.tela-vidro .cabecalho-da-tela {
+  border-color: transparent;
+  background: linear-gradient(90deg, rgb(10 12 18 / 0.78), rgb(10 12 18 / 0.5));
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: none;
+}
+/* Vários números num vidro só, com o apoio escrito embaixo de cada um. */
+.tela-vidro .indicador {
+  border-left-width: 1px;
+}
+.tela-vidro .grupo-de-indicadores .indicador {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.tela-vidro .indicador[data-tom="magenta"] h3 {
+  color: var(--status-magenta);
+}
+.tela-vidro .indicador-brilho {
+  display: none;
+}
+/* Na barra da meta: recebido em magenta, a receber em azul-gelo. */
+.tela-vidro .meta-do-mes {
+  --bex-lime: #e5147f;
+}
+/* O quadro: a coluna é o vidro, e a cor cheia fica no cabeçalho dela. */
+.tela-vidro .cabecalho-da-coluna {
+  color: #ffffff;
+  background: linear-gradient(120deg, #d10072, #8f0050);
+}
+.tela-vidro .contagem {
+  color: #141821;
+  background: var(--bex-cyan);
+}
+.tela-vidro .trilha-compacta {
+  --bex-lime: #e5147f;
+}
+.tela-vidro .coluna-do-quadro .bg-card:hover {
+  background-color: rgb(255 255 255 / 0.17);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .tela-vidro {
+    --card: #1d212b;
+  }
+  .tela-vidro :where(.bg-card, .vidro) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .tela-vidro::before {
+    display: none;
+  }
+}
+/* ---- fim VIDRO ---- */

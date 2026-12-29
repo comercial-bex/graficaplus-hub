@@ -17,8 +17,9 @@ describe("meta geral do mês (27/10/2026)", () => {
     expect(equipe).toContain("useMetasDaEquipe(podeVer)");
   });
 
-  it("a barra tem verde (recebido), azul (vendido a receber) e vermelho (falta), com o ponto de equilíbrio como marco", () => {
-    expect(card).toContain("bg-red-500/75");
+  it("a barra tem verde (recebido), azul (vendido a receber) e cinza (falta; vermelho é só alerta, visual aprovado em 28/12/2026), com o ponto de equilíbrio como marco", () => {
+    expect(card).toContain("bg-muted-foreground/25");
+    expect(card).not.toContain("bg-red-500");
     expect(card).toContain("bg-[color:var(--bex-cyan)]/60");
     expect(card).toContain("marcoEquilibrio");
     expect(card).toContain("empata em");
