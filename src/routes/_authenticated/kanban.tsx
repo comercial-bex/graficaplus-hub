@@ -976,7 +976,7 @@ function Coluna({
             {legendaDeMaquinas().map((m) => (
               <span
                 key={m.chave}
-                className="flex items-center gap-0.5 text-xs text-[color:color-mix(in_srgb,var(--cor)_40%,var(--card-foreground))] dark:text-[color:var(--cor)]"
+                className="flex items-center gap-0.5 text-xs text-[color:color-mix(in_srgb,var(--cor)_40%,var(--card-foreground))] dark:text-[color:color-mix(in_srgb,var(--cor)_60%,var(--card-foreground))]"
                 style={{ "--cor": m.cor } as CSSProperties}
               >
                 <IconeDaMaquina identidade={m} className="h-2.5 w-2.5" />

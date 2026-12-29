@@ -14,15 +14,15 @@ const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curr
 /** Um cartão: "Total a receber" ou "Total a pagar", com hoje em destaque e o atrasado à parte. */
 function CartaoDaJanela({ titulo, janela, tom }: { titulo: string; janela: JanelaDoDinheiro; tom: "receber" | "pagar" }) {
   return (
-    <section aria-label={titulo} className="rounded-xl border border-border bg-card shadow-sm">
+    <section aria-label={titulo} className="@container rounded-xl border border-border bg-card shadow-sm">
       <h3 className="border-b border-border px-5 py-3 text-base font-bold text-foreground">{titulo}</h3>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-4 px-5 py-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-4 px-5 py-4 @[38rem]:grid-cols-4">
         {COLUNAS_DA_JANELA.map((c) => (
           <div key={c.chave} className="min-w-0">
             <p className="text-sm text-muted-foreground">{c.rotulo}</p>
             <p
               className={cn(
-                "mt-1 truncate font-extrabold tabular-nums",
+                "mt-1 whitespace-nowrap font-extrabold tabular-nums",
                 c.chave === "hoje"
                   ? cn("text-2xl", tom === "receber" ? "text-success" : "text-destructive")
                   : "text-lg text-foreground",

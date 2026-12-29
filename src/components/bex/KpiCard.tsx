@@ -54,8 +54,9 @@ export function KpiCard({
 
   return (
     <div
+      data-tom={tone}
       className={cn(
-        "@container relative overflow-hidden rounded-lg border border-border border-l-4 bg-card p-4 shadow-sm transition-shadow hover:shadow-md",
+        "indicador @container relative overflow-hidden rounded-lg border border-border border-l-4 bg-card p-4 shadow-sm transition-shadow hover:shadow-md",
         a.border,
         className,
       )}
@@ -91,7 +92,7 @@ export function KpiCard({
           </div>
         )}
       </div>
-      <div className={cn("absolute -mt-10 -mr-10 top-0 right-0 h-24 w-24 rounded-full", a.glow)} />
+      <div className={cn("indicador-brilho absolute -mt-10 -mr-10 top-0 right-0 h-24 w-24 rounded-full", a.glow)} />
     </div>
   );
 }

@@ -464,3 +464,134 @@
   outline-offset: 3px;
   border-radius: 0.5rem;
 }
+
+/* ---- início VIDRO: Painel, Ordens de serviço e Quadro (28/12/2026) ---- */
+/* Escolha do dono entre três propostas. Regra 60-30-10: 60% branco gelo, 30%
+   azul-marinho (menu e topo) e 10% verde-água (cabeçalho da tela, ação e gráfico).
+   Magenta e âmbar ficam só para alerta. A classe entra no <main> pelas telas de
+   src/lib/tela-vidro.ts; diálogo, menu suspenso e PDF ficam sólidos. Contraste
+   medido na tela: texto 14:1 e apoio 7,7:1 no cartão; 7,9:1 no cabeçalho.
+   Gráficos validados para daltonismo: #0a8f7c com #4566ad; no escuro, #0a9cb5
+   com #8b7cf0. O escuro usa o mesmo vidro em azul-noite com ciano. */
+.tela-vidro {
+  --foreground: #121f3b;
+  --card: rgb(255 255 255 / 0.62);
+  --card-foreground: #121f3b;
+  --muted: rgb(18 31 59 / 0.08);
+  --muted-foreground: #3d4a63;
+  --surface-subtle: rgb(18 31 59 / 0.05);
+  --border: rgb(18 31 59 / 0.14);
+  --accent: #d8f3ee;
+  --accent-foreground: #075f55;
+  --link: #075f55;
+  --destructive: #b3154f;
+  --bex-cyan: #0ebfa6;
+  --status-cyan: #075f55;
+  --bex-lime: #0a7d6c;
+  --chart-1: #0a8f7c;
+  --chart-2: #4566ad;
+  --vidro-tabela: rgb(255 255 255 / 0.9);
+  --vidro-borda: rgb(255 255 255 / 0.95);
+  --vidro-sombra: 0 14px 34px -18px rgb(18 31 59 / 0.38);
+  --vidro-titulo: linear-gradient(100deg, #21c4ae, #65dacc);
+  --vidro-titulo-letra: #0d1a36;
+  color: var(--foreground);
+  background-color: #e8f0f5;
+  background-image:
+    radial-gradient(46rem 34rem at 100% 0, rgb(127 220 207 / 0.6), transparent 70%),
+    radial-gradient(48rem 34rem at 0 100%, rgb(143 171 224 / 0.55), transparent 70%);
+  background-attachment: fixed;
+}
+.dark .tela-vidro {
+  --foreground: #eef3fd;
+  --card: rgb(150 178 232 / 0.15);
+  --card-foreground: #eef3fd;
+  --background: #0f1a34;
+  --muted: rgb(200 220 255 / 0.1);
+  --muted-foreground: #b9c6e0;
+  --surface-subtle: rgb(200 220 255 / 0.05);
+  --border: rgb(200 220 255 / 0.2);
+  --input: rgb(200 220 255 / 0.3);
+  --primary: #00d3f2;
+  --primary-foreground: #07122a;
+  --secondary: #24365f;
+  --secondary-foreground: #eef3fd;
+  --accent: #1d4263;
+  --accent-foreground: #7fe9fa;
+  --link: #7fe9fa;
+  --destructive: #ffa3c4;
+  --destructive-foreground: #07122a;
+  --ring: #00d3f2;
+  --bex-cyan: #00d3f2;
+  --status-cyan: #7fe9fa;
+  --status-magenta: #ff9fd0;
+  --bex-lime: #45d4a0;
+  --chart-1: #0a9cb5;
+  --chart-2: #8b7cf0;
+  --vidro-tabela: rgb(22 35 66 / 0.88);
+  --vidro-borda: rgb(200 220 255 / 0.24);
+  --vidro-sombra: 0 18px 40px -20px rgb(0 0 0 / 0.7);
+  --vidro-titulo: linear-gradient(100deg, #00c8e6, #46a8dc);
+  --vidro-titulo-letra: #07122a;
+  background-color: #0f1a34;
+  background-image:
+    radial-gradient(46rem 34rem at 100% 0, rgb(28 111 156 / 0.6), transparent 70%),
+    radial-gradient(48rem 34rem at 0 100%, rgb(42 63 143 / 0.6), transparent 70%);
+}
+/* Sem backdrop-filter: atrás do cartão só há o fundo em degradê, que já é liso.
+   O desfoque não mudaria nada na tela e pesaria no quadro com dezenas de OS. */
+.tela-vidro :where(.bg-card) {
+  border-color: var(--vidro-borda);
+  box-shadow: var(--vidro-sombra);
+}
+.tela-vidro :where(.bg-card) .bg-card {
+  box-shadow: none;
+}
+.tela-vidro .painel-de-dados {
+  background-color: var(--vidro-tabela);
+}
+.tela-vidro .indicador {
+  border-left-width: 1px;
+  border-left-color: var(--vidro-borda);
+}
+/* A tarja lateral fica só no indicador em alerta. */
+.tela-vidro .indicador[data-tom="magenta"] {
+  border-left-width: 4px;
+  border-left-color: var(--bex-magenta);
+}
+.tela-vidro .indicador-brilho {
+  display: none;
+}
+.tela-vidro .cabecalho-da-tela {
+  --foreground: var(--vidro-titulo-letra);
+  --muted-foreground: var(--vidro-titulo-letra);
+  --background: rgb(255 255 255 / 0.6);
+  --card: rgb(255 255 255 / 0.6);
+  --secondary: rgb(255 255 255 / 0.6);
+  --secondary-foreground: var(--vidro-titulo-letra);
+  --accent: #ffffff;
+  --accent-foreground: var(--vidro-titulo-letra);
+  --primary: #121f3b;
+  --primary-foreground: #ffffff;
+  --ring: #121f3b;
+  color: var(--vidro-titulo-letra);
+  background: var(--vidro-titulo);
+}
+/* O selo translúcido perderia leitura sobre o verde-água. */
+.tela-vidro .cabecalho-da-tela .selo {
+  color: #121f3b;
+  background-color: rgb(255 255 255 / 0.86);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .tela-vidro {
+    --card: #ffffff;
+    --vidro-tabela: #ffffff;
+    background-image: none;
+  }
+  .dark .tela-vidro {
+    --card: #22335f;
+    --vidro-tabela: #16233f;
+    background-image: none;
+  }
+}
+/* ---- fim VIDRO ---- */

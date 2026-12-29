@@ -364,7 +364,7 @@ function OSPage() {
       {/* 2 colunas já no celular: 4 cartões empilhados empurravam a lista para ~500px abaixo. */}
       <div className="grid grid-cols-2 gap-3 md:gap-6 xl:grid-cols-4">
         <KpiCard label="OS em aberto" value={kpisOS.abertas} tone="cyan" />
-        <KpiCard label="Em produção" value={kpisOS.producao} tone="magenta" />
+        <KpiCard label="Em produção" value={kpisOS.producao} tone="cyan" />
         <KpiCard label="Entregues" value={kpisOS.entregues} tone="amber" />
         {/* O valor em R$ (text-3xl) não cabe em meia coluna de 375px e o KpiCard
             corta com overflow-hidden: este cartão ocupa a linha inteira no celular. */}

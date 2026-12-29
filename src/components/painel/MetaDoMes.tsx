@@ -112,6 +112,27 @@ function PorQueZero({
   );
 }
 
+/** O único anel do Painel: quanto da meta já foi vendido. O número vai escrito ao lado. */
+function AnelDaMeta({ atingido }: { atingido: number }) {
+  const volta = 2 * Math.PI * 24;
+  const parte = Math.min(Math.max(atingido, 0), 100) / 100;
+  return (
+    <svg viewBox="-30 -30 60 60" className="h-16 w-16 shrink-0" aria-hidden="true">
+      <circle r="24" fill="none" stroke="var(--border)" strokeWidth="8" />
+      {parte > 0 && (
+        <circle
+          r="24"
+          fill="none"
+          stroke="var(--chart-1)"
+          strokeWidth="8"
+          strokeDasharray={`${volta * parte} ${volta}`}
+          transform="rotate(-90)"
+        />
+      )}
+    </svg>
+  );
+}
+
 export function MetaDoMes({ className }: { className?: string }) {
   const { canSeeFinancials } = useAuth();
 
@@ -195,7 +216,7 @@ export function MetaDoMes({ className }: { className?: string }) {
   const hojeCurto = mesDeHoje && diaDeHoje ? `${diaDeHoje}/${mesDeHoje}` : "";
 
   // Barra: verde = já entrou no caixa, azul = vendido e ainda a receber (completa até o vendido) e
-  // vermelho = o que falta vender para bater a meta. Meta batida: a barra inteira fica verde.
+  // cinza = o que falta vender para bater a meta. Meta batida: a barra inteira fica verde.
   const fatiaRecebido = temMeta ? Math.min((100 * Math.min(recebido, vendido)) / metaDaBarra, 100) : 0;
   const fatiaVendido = temMeta ? Math.max(Math.min((100 * vendido) / metaDaBarra, 100) - fatiaRecebido, 0) : 0;
   const fatiaFalta = temMeta ? Math.max(100 - fatiaRecebido - fatiaVendido, 0) : 0;
@@ -257,13 +278,14 @@ export function MetaDoMes({ className }: { className?: string }) {
                   {brl(vendido)}
                   <span className="ml-2 text-sm font-normal text-muted-foreground">vendido no mês</span>
                 </span>
-                <span className="font-mono text-sm tabular-nums text-muted-foreground">
+                <span className="flex items-center gap-3 text-sm tabular-nums text-muted-foreground">
+                  <AnelDaMeta atingido={atingido} />
                   {pct(atingido)} de {brl(metaDaBarra)}
                 </span>
               </div>
 
-              {/* Barra própria em vez do Progress da ui: são três fatias e cores da casa. O vermelho é o
-                  que falta; o marcador é o ponto de equilíbrio (o mínimo para pagar as contas). */}
+              {/* Barra própria em vez do Progress da ui: são três fatias e cores da casa. O cinza é o
+                  que falta (vermelho fica só para alerta); o marcador é o ponto de equilíbrio (o mínimo para pagar as contas). */}
               <div className="relative pb-5">
                 <div
                   className="flex h-3 w-full overflow-hidden rounded-full bg-muted"
@@ -278,7 +300,7 @@ export function MetaDoMes({ className }: { className?: string }) {
                     className="h-full bg-[color:var(--bex-cyan)]/60"
                     style={{ width: `${fatiaVendido}%` }}
                   />
-                  <div className="h-full bg-red-500/75" style={{ width: `${fatiaFalta}%` }} />
+                  <div className="h-full bg-muted-foreground/25" style={{ width: `${fatiaFalta}%` }} />
                 </div>
                 {marcoEquilibrio != null && (
                   <div
@@ -296,7 +318,7 @@ export function MetaDoMes({ className }: { className?: string }) {
               <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <li className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[color:var(--bex-lime)]" /> recebido</li>
                 <li className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[color:var(--bex-cyan)]/60" /> vendido, a receber</li>
-                <li className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-red-500/75" /> falta vender</li>
+                <li className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-muted-foreground/25" /> falta vender</li>
               </ul>
             </div>
 
@@ -341,20 +363,20 @@ export function MetaDoMes({ className }: { className?: string }) {
                 {faltaVenderParaEmpatar != null && metaGeral > 0 && (
                   <div className="min-w-0 rounded-lg border border-border bg-muted/40 p-3">
                     <p className="text-xs uppercase tracking-wider text-muted-foreground">Faltam vender para empatar</p>
-                    <p className={cn("font-mono text-xl font-bold tabular-nums xl:text-2xl", faltaVenderParaEmpatar > 0 ? "text-red-500" : "text-emerald-500")}>
+                    <p className={cn("font-mono text-xl font-bold tabular-nums xl:text-2xl", faltaVenderParaEmpatar > 0 ? "text-destructive" : "text-emerald-500")}>
                       {faltaVenderParaEmpatar > 0 ? brl(faltaVenderParaEmpatar) : "Empatou"}
                     </p>
                   </div>
                 )}
-                <div className="min-w-0 rounded-lg border border-red-500/40 bg-red-500/5 p-3">
+                <div className="min-w-0 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
                   <p className="text-xs uppercase tracking-wider text-muted-foreground">
                     {metaGeral > 0 ? `Faltam vender para a meta de ${brl(metaGeral)}` : "Faltam vender para empatar"}
                   </p>
-                  <p className="font-mono text-xl font-bold tabular-nums xl:text-2xl text-red-500">{brl(faltaVender)}</p>
+                  <p className="font-mono text-xl font-bold tabular-nums xl:text-2xl text-destructive">{brl(faltaVender)}</p>
                 </div>
                 <div className="min-w-0 rounded-lg border border-border bg-muted/40 p-3">
                   <p className="text-xs uppercase tracking-wider text-muted-foreground">Faltam receber para pagar as contas</p>
-                  <p className={cn("font-mono text-xl font-bold tabular-nums xl:text-2xl", (faltaReceber ?? 0) > 0 ? "text-red-500" : "text-emerald-500")}>
+                  <p className={cn("font-mono text-xl font-bold tabular-nums xl:text-2xl", (faltaReceber ?? 0) > 0 ? "text-destructive" : "text-emerald-500")}>
                     {faltaReceber != null && faltaReceber > 0 ? brl(faltaReceber) : "Pagas"}
                   </p>
                 </div>
