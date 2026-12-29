@@ -72,7 +72,9 @@ import {
   entradasESaidas,
   horasPorMaquina,
   osPorEtapa,
+  saidasDasContas,
   type ApontamentoFechado,
+  type ContaDoMes,
   type LinhaDoFluxo,
   type MudancaDeStatus,
 } from "@/domain/painel/graficos";
@@ -498,21 +500,35 @@ function PainelCompleto({
           rotulo: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""),
         };
       });
-      const linhas = await lerTudo<LinhaDoFluxo>((de, ate) =>
-        supabase
-          .from("vw_fluxo_caixa")
-          .select("data, tipo, valor, realizado")
-          .eq("realizado", true)
-          .gte("data", `${meses[0].chave}-01`)
-          // Até o fim do mês: a conta paga adiantada fica na data do vencimento e já saiu do caixa.
-          .lte("data", diasDoMes(today.slice(0, 7)).at(-1)!)
-          .order("data")
-          .order("origem")
-          .order("valor")
-          .order("os_id")
-          .range(de, ate),
-      );
-      return entradasESaidas(linhas, meses);
+      const inicio = `${meses[0].chave}-01`;
+      // A view põe a conta paga no dia do VENCIMENTO. Aqui é caixa: a conta entra no dia em que
+      // foi paga, por isso as contas vêm da tabela e a view traz só o resto.
+      const [movimentos, contasPagas] = await Promise.all([
+        lerTudo<LinhaDoFluxo>((de, ate) =>
+          supabase
+            .from("vw_fluxo_caixa")
+            .select("data, tipo, valor, realizado")
+            .eq("realizado", true)
+            .neq("origem", "conta_pagar")
+            .gte("data", inicio)
+            .lte("data", today)
+            .order("data")
+            .order("origem")
+            .order("valor")
+            .order("os_id")
+            .range(de, ate),
+        ),
+        lerTudo<ContaDoMes>((de, ate) =>
+          supabase
+            .from("contas_pagar")
+            .select("valor, vencimento, status, data_pagamento")
+            .eq("status", "paga")
+            .or(`data_pagamento.gte.${inicio},and(data_pagamento.is.null,vencimento.gte.${inicio})`)
+            .order("id")
+            .range(de, ate),
+        ),
+      ]);
+      return entradasESaidas([...movimentos, ...saidasDasContas(contasPagas)], meses);
     },
   });
 
@@ -524,16 +540,14 @@ function PainelCompleto({
     queryFn: async () => {
       const dias = diasDoMes(today.slice(0, 7));
       return contasDoMes(
-        await lerTudo<LinhaDoFluxo>((de, ate) =>
+        await lerTudo<ContaDoMes>((de, ate) =>
           supabase
-            .from("vw_fluxo_caixa")
-            .select("data, tipo, valor, realizado")
-            .eq("origem", "conta_pagar")
-            .gte("data", dias[0])
-            .lte("data", dias.at(-1)!)
-            .order("data")
-            .order("valor")
-            .order("os_id")
+            .from("contas_pagar")
+            .select("valor, vencimento, status, data_pagamento")
+            .neq("status", "cancelada")
+            .gte("vencimento", dias[0])
+            .lte("vencimento", dias.at(-1)!)
+            .order("id")
             .range(de, ate),
         ),
         today,

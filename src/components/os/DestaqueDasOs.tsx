@@ -31,7 +31,7 @@ export function DestaqueDasOs({ os, canSeePrices }: { os: readonly Os[]; canSeeP
             <li key={e.etapa} className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-3 md:grid-cols-1 md:gap-1.5 md:self-start">
               <span className="text-sm leading-tight md:order-2 md:text-xs">{e.etapa}</span>
               <span
-                className="flex h-9 min-w-9 max-w-full items-center justify-center rounded-lg text-base font-bold tabular-nums text-[#3d0025] max-md:w-(--largura)"
+                className="flex h-9 min-w-9 max-w-full items-center justify-center rounded-lg text-base font-bold tabular-nums text-[color:var(--cheio-letra)] max-md:w-(--largura)"
                 style={
                   {
                     "--largura": `${(100 * e.qtd) / maior}%`,

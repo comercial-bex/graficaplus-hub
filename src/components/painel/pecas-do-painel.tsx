@@ -34,9 +34,9 @@ export function Linha({ nome, valor, cor }: { nome: ReactNode; valor: ReactNode;
 }
 
 const MEDALHA = [
-  "border-[#ffd977] bg-[#d2a01e]/45",
-  "border-[#e8ebf0] bg-[#c8cdd7]/35",
-  "border-[#f0b083] bg-[#be6e37]/45",
+  "border-[color:var(--ouro)] bg-[color:var(--ouro)]/25",
+  "border-[color:var(--prata)] bg-[color:var(--prata)]/25",
+  "border-[color:var(--bronze)] bg-[color:var(--bronze)]/25",
 ];
 
 /** Tabela com posição (1º, 2º, 3º), quantidade e o valor em selo. */
@@ -81,7 +81,7 @@ export function Ranking({
             </td>
             {colunaQtd && <td className="hidden whitespace-nowrap px-2 py-2 tabular-nums sm:table-cell">{l.qtd}</td>}
             <td className="py-2">
-              <span className="inline-block whitespace-nowrap rounded-lg border border-[#ff8cc6]/60 bg-[#5c0038]/80 px-2.5 py-1 font-semibold tabular-nums">
+              <span className="inline-block whitespace-nowrap rounded-lg border border-[color:var(--selo-valor-borda)] bg-[color:var(--selo-valor)] px-2.5 py-1 font-semibold tabular-nums">
                 {l.valor}
               </span>
             </td>

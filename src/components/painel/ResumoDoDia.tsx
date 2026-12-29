@@ -33,7 +33,7 @@ export function ResumoDoDia({ className }: { className?: string }) {
   if (numeros.length === 0) {
     return (
       <p
-        className={cn("flex items-center gap-2 text-sm text-muted-foreground", className)}
+        className={cn("sobre-a-foto flex items-center gap-2 rounded-lg p-3 text-sm text-muted-foreground", className)}
         data-testid="resumo-do-dia"
       >
         <CheckCircle2 className="h-4 w-4" /> Seu dia está em dia: nada pendente para o seu papel.

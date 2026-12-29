@@ -138,10 +138,19 @@ export function picos(dias: readonly ValorDoDia[], max = 5, distancia = 3): numb
     .sort((a, b) => a - b);
 }
 
+export type ContaDoMes = { valor: number | string | null; vencimento: string | null; status: string | null; data_pagamento: string | null };
+
+/** A conta paga como saída de caixa: no dia em que foi paga (sem essa data, no vencimento). */
+export function saidasDasContas(contas: readonly ContaDoMes[]): LinhaDoFluxo[] {
+  return contas
+    .filter((c) => c.status === "paga")
+    .map((c) => ({ data: c.data_pagamento ?? c.vencimento, tipo: "saida", valor: c.valor, realizado: true }));
+}
+
 export type ContasDoDia = { data: string; rotulo: string; pagas: number; abertas: number; folga: boolean };
 
-/** As contas a pagar do mês de `hoje`, cada uma no dia em que vence, separando o que já foi pago. */
-export function contasDoMes(linhas: readonly LinhaDoFluxo[], hoje: string) {
+/** As contas a pagar do mês de `hoje`, cada uma no dia em que vence, separando o que já foi pago. Cancelada não conta. */
+export function contasDoMes(contas: readonly ContaDoMes[], hoje: string) {
   const dias: ContasDoDia[] = diasDoMes(hoje.slice(0, 7)).map((data) => ({
     data,
     rotulo: diaMes(data),
@@ -151,11 +160,11 @@ export function contasDoMes(linhas: readonly LinhaDoFluxo[], hoje: string) {
   }));
   const porData = new Map(dias.map((d) => [d.data, d]));
   const r = { pago: 0, vencido: 0, deHoje: 0, aVencer: 0 };
-  for (const l of linhas) {
-    const dia = l.tipo === "saida" ? porData.get(String(l.data ?? "").slice(0, 10)) : undefined;
+  for (const c of contas) {
+    const dia = c.status === "cancelada" ? undefined : porData.get(String(c.vencimento ?? "").slice(0, 10));
     if (!dia) continue;
-    const valor = Number(l.valor ?? 0);
-    if (l.realizado) {
+    const valor = Number(c.valor ?? 0);
+    if (c.status === "paga") {
       dia.pagas += valor;
       r.pago += valor;
       continue;

@@ -1,7 +1,7 @@
 # Project architecture rules
 
 - Theme roles belong in `src/styles.css`; shared and feature components consume semantic tokens so light and dark modes remain consistent.
-- Telas de vidro fumê (`src/lib/tela-vidro.ts`): cores só no bloco VIDRO de `src/styles.css`, na regra 60-30-10 (fumê, magenta, azul-gelo). `vidro` é o painel, `cartao-cheio` é o destaque (um ou dois por tela); âmbar, verde e coral só para estado. Desfoque só no cartão de fora.
+- Telas de vidro fumê (`src/lib/tela-vidro.ts`): cores só no bloco VIDRO de `src/styles.css`, na regra 60-30-10 (fumê, magenta, azul-gelo). `vidro` é o painel, `cartao-cheio` é o destaque (um ou dois por tela); âmbar, verde e coral só para estado, e ouro, prata e bronze só para as medalhas do ranking. Desfoque só no cartão de fora.
 - CRM screens read persisted lead types through a narrow, RLS-scoped supplemental query with fallback only for a missing type column; this preserves existing RPCs and explicit WhatsApp projections before schema approval.
 - The application sidebar always uses the dark sidebar token set, independently of the selected content theme, because navigation must keep its established identity.
 - Contextual help copy is centralized in `src/lib/dicas.ts`, while shared tooltip behavior lives in `src/components/bex/Dica.tsx`, so explanations remain consistent across mouse, keyboard, and touch.

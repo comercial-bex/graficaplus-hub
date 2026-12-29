@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { osQuePedemAtencao } from "../src/domain/os/atencao";
-import { contasDoMes, diasPorEtapa, entradasESaidas, horasPorMaquina, osPorEtapa, picos, vendidoPorDia } from "../src/domain/painel/graficos";
+import { contasDoMes, diasPorEtapa, entradasESaidas, horasPorMaquina, osPorEtapa, picos, saidasDasContas, vendidoPorDia } from "../src/domain/painel/graficos";
 import { ehTelaDeVidro } from "../src/lib/tela-vidro";
 
 /** Vidro fumê no Painel, nas OS e no Quadro, e os gráficos que mentiam (29/12/2026). */
@@ -92,10 +92,16 @@ describe("gráficos do Painel", () => {
   });
 
   it("contas do mês separa paga, vencida, de hoje e a vencer, no dia do vencimento", () => {
-    const c = (dia: string, valor: number, realizado: boolean, tipo = "saida") => ({ data: `2026-12-${dia}`, tipo, valor, realizado });
-    const r = contasDoMes([c("01", 10, true), c("02", 20, false), c("04", 30, false), c("31", 40, false), c("30", 5, true), c("04", 99, true, "entrada")], "2026-12-04");
+    const c = (dia: string, valor: number, status: string) => ({ vencimento: `2026-12-${dia}`, valor, status, data_pagamento: null });
+    const r = contasDoMes([c("01", 10, "paga"), c("02", 20, "atrasada"), c("04", 30, "aberta"), c("31", 40, "aberta"), c("30", 5, "paga"), c("04", 99, "cancelada")], "2026-12-04");
     expect([r.pago, r.vencido, r.deHoje, r.aVencer, r.dias.length]).toEqual([15, 20, 30, 70, 31]);
     expect(r.dias.filter((d) => d.folga).slice(0, 2).map((d) => d.rotulo)).toEqual(["05/12", "06/12"]);
+  });
+
+  it("no caixa, a conta sai no mês em que foi paga, não no do vencimento", () => {
+    const c = (vencimento: string, data_pagamento: string | null, valor: number, status = "paga") => ({ vencimento, data_pagamento, valor, status });
+    const linhas = saidasDasContas([c("2026-11-28", "2026-12-02", 100), c("2027-01-05", "2026-12-20", 50), c("2026-12-10", null, 7), c("2026-12-11", null, 999, "aberta")]);
+    expect(entradasESaidas(linhas, [{ chave: "2026-11", rotulo: "nov" }, { chave: "2026-12", rotulo: "dez" }]).map((m) => m.saidas)).toEqual([0, 157]);
   });
 
   it("OS que pedem atenção: só as abertas, e a sem prazo fica à parte", () => {
